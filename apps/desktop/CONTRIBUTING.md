@@ -185,8 +185,9 @@ unsigned, until the repository variable `SIGNPATH_PROJECT_SLUG` is set. To turn 
 1. Apply at <https://signpath.org/apply>. The project must already be released in the form to be
    signed, so release `app-v0.1.0` unsigned first. Everyone with access to the repository and to
    SignPath must use two-factor authentication. The README's
-   [code signing policy](README.md#code-signing-policy) is the page SignPath asks for; once
-   approved, change its Windows entry to say releases are signed.
+   [code signing policy](README.md#code-signing-policy) is the page SignPath asks for, and every
+   release page links to it. Once approved, change the policy's Windows entry, and the "Code
+   signing" paragraph of the release notes in `app-release.yml`, to say releases are signed.
 2. In SignPath, link the predefined trusted build system "GitHub.com" to the project, and create:
    - an artifact configuration whose root is a zip file holding the Authenticode-signed PE file
      `car-scanner.exe`, with its product name restricted to `Car Scanner` (the name
