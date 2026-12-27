@@ -1227,6 +1227,8 @@ class CarScanner(private val app: Application) {
                     session.scanModulesWithReport(candidates) { checked, total ->
                         updateCheck { copy(step = uiText(R.string.msg_check_step_modules, checked.coerceAtLeast(1), total)) }
                     }
+                } catch (e: CancellationException) {
+                    throw e // It is an IllegalStateException too.
                 } catch (_: IllegalStateException) {
                     moduleScanProblem = uiText(R.string.msg_check_module_scan_needs_can)
                     null
