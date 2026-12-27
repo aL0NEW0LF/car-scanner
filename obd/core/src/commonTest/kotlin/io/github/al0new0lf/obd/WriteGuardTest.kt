@@ -20,18 +20,27 @@ class WriteGuardTest {
         "10 02", "10 82",
         // Adapter commands that carry a message of their own: keep-alive, flow control and OBDLink's.
         "AT WM C1 33 F1 04", "AT FC SD 01 04", "STPX H:7DF, D:04", "STPPMA 250, 7DF, 04", "STIFI 25, 25, C133F104E9",
+        // Flow control data that is a request: to the module at extended address 12, the start of a longer one,
+        // and 30 00 00 to modules that use no such addresses.
+        "AT FC SD 12 02 11 01", "AT FC SD 10 08 2E F1 90", "AT FC SD 07 30 00 00",
     )
 
     private val reads = listOf(
         "0100", "010C", "02 0C 00", "03", "07", "09 02", "0A", "10 01", "10 03", "18 00 FF 00", "19 02 FF",
-        "1A 90", "21 01", "22 F1 90", "33 01", "3A 01", "3E 00", "ATRV", "AT SH 7E0", "AT FC SD 30 00 00",
-        "STDI", "STPRS", "STP 53",
+        "1A 90", "21 01", "22 F1 90", "33 01", "3A 01", "3E 00", "ATRV", "AT SH 7E0",
+        "AT FC SD 30 00 00", "AT FC SD 12 30 08 00", "AT FC SD 00 30 00 00", // the last two with an address
+        "AT CEA", "AT CEA 12", "AT CEA F1", "STDI", "STPRS", "STP 53", "STCAF 0", "STCAF 1, 12", "STCAF 2, F1",
     )
 
-    /** After these the guard would misread what follows: `0100|04`, or `0104` as a raw frame, clears the codes. */
+    /**
+     * After these the guard would misread what follows: `0100|04`, `0104` as a raw frame, or any four bytes
+     * behind an extended address of 01 to 07 clear the codes.
+     */
     private val settingsThatHideWrites = listOf(
         "AT CAF0", "AT SP B", "AT SP AC", "AT TP A", "AT PP 2C SV 81", "AT PP FF ON",
-        "STBC 1", "STP 31", "STP 41", "STP 52", "STP 61",
+        "STBC 1", "STP 21", "STP 31", "STP 41", "STP 52", "STP 61",
+        "AT CEA 01", "AT CEA 04", "STCAF 1, 04", "STCAF 2, 07",
+        "AT CEA 7", "AT CEA 004", "STCAF 1, 7", "STCAF 01 04", // not as documented, in case an adapter takes them
     )
 
     @Test
@@ -104,6 +113,48 @@ class WriteGuardTest {
 
             ObdClient(adapter, ObdOptions(allowWrites = true)).elm.send(command)
             assertEquals(1, adapter.sent.size, command)
+        }
+    }
+
+    /**
+     * With ATCEA or STCAF a frame holds an address, the request's length and the request. A module that uses
+     * no such addresses reads it from the address on, and may find a service there that the guard hasn't seen.
+     */
+    @Test
+    fun exactlyTheExtendedAddressesThatHideAWriteAreRefused() = runTest {
+        val guard = ObdClient(ScriptedAdapter())
+        fun isWrite(request: List<Int>) = guard.isWrite(request.joinToString("") { it.toHex2() })
+        val readServices = (0x00..0xFF).filterNot { isWrite(listOf(it)) }
+
+        for (address in 0x00..0xFF) {
+            // The address and the length leave room for six bytes.
+            val hidesAWrite = (1..6).any { length ->
+                readServices.any { service -> isWrite(messageIn(listOf(address, length, service, 0, 0, 0, 0, 0))) }
+            }
+            for (setAddress in listOf("ATCEA", "STCAF1,", "STCAF2,")) {
+                val command = setAddress + address.toHex2()
+                val adapter = ScriptedAdapter()
+                val client = ObdClient(adapter)
+
+                if (hidesAWrite) {
+                    assertFailsWith<WriteNotAllowedException>(command) { client.elm.send(command) }
+                    assertFailsWith<IllegalArgumentException>(command) { client.sendRaw(command) }
+                } else {
+                    client.elm.send(command)
+                    client.sendRaw(command)
+                }
+                assertEquals(if (hidesAWrite) 0 else 2, adapter.sent.size, command)
+            }
+        }
+    }
+
+    /** What a module that uses no extended addresses finds in a CAN frame (ISO 15765-2): a message or its start. */
+    private fun messageIn(frame: List<Int>): List<Int> {
+        val low = frame[0] and 0x0F
+        return when (frame[0] shr 4) {
+            0 -> if (low in 1..7) frame.subList(1, 1 + low) else emptyList()
+            1 -> if ((low shl 8) + frame[1] > 7) frame.drop(2) else emptyList() // shorter ones fit in one frame
+            else -> emptyList() // the rest of a longer message (2), flow control (3), or undefined
         }
     }
 

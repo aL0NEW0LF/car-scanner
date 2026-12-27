@@ -219,6 +219,9 @@ reproduce a timeout; in `runTest` they run in virtual time.
   `ObdOptions(allowWrites = true)`. The raw console (`sendRaw`) and the adapter driver (`client.elm`)
   are guarded the same way, and `client.isWrite("04")` tells an app that allows writes when to ask the
   user first. Only an `Elm327` you create yourself, without a client, has no guard.
+  Adapter settings after which a harmless request could change the car are refused too: raw frames,
+  several commands per line, and the CAN extended addresses 01 to 07. Address 07 is the high-voltage
+  battery of some BMW and Mini models: reading it takes `client.elm` and `allowWrites = true`.
 - **Low-level access** when you need it: `client.request(0x22, 0xF1, 0x90)` returns each ECU's
   positive reply; `client.elm.send("ATRV")` returns the adapter's raw lines, and also takes settings
   that `sendRaw` refuses because the client relies on them, such as `ATZ`. `client.request` and
