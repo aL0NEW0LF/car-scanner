@@ -1,7 +1,9 @@
 package io.github.al0new0lf.obd
 
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -17,7 +19,7 @@ import kotlin.time.Duration.Companion.seconds
  * - **Serialised:** concurrent callers are queued; only one command is on the wire at a time.
  * - **Cancellation-safe:** once a command has been sent, its reply is read up to the `>` prompt even
  *   if the caller is cancelled. Otherwise the unread reply would be taken as the answer to the next
- *   command, and every reply after it would be shifted by one.
+ *   command, and every reply after it would be shifted by one. No further command is sent.
  * - **Timeout recovery:** if the prompt doesn't arrive in time, a late reply is swallowed before the
  *   next command is sent. If none comes, the adapter is interrupted first: while it is busy, it would
  *   take the start of that command for an interruption and carry out only the rest.
@@ -59,6 +61,8 @@ public class Elm327 internal constructor(
     internal suspend fun sendUnguarded(command: String, timeout: Duration): List<String> {
         require(command.none { it == '\r' || it == '\n' }) { "Send one command at a time, without CR" }
         return mutex.withLock {
+            // Neither a free lock nor NonCancellable checks this: a cancelled module scan would run to its end.
+            currentCoroutineContext().ensureActive()
             withContext(NonCancellable) { exchange(command, timeout) }
         }
     }

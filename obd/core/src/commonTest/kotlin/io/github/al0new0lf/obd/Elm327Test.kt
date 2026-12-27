@@ -3,7 +3,9 @@ package io.github.al0new0lf.obd
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -119,6 +121,20 @@ class Elm327Test {
 
         // Without the cancellation guard this would return "010C-reply".
         assertEquals(listOf("010D-reply"), elm.send("010D"))
+    }
+
+    @Test
+    fun aCancelledCallerSendsNoFurtherCommand() = runTest {
+        val transport = ScriptedTransport({ testScheduler.currentTime }) { command ->
+            "$command-reply\r\r>" to 100.milliseconds
+        }
+        val elm = Elm327(transport)
+
+        val reading = launch { for (command in listOf("010C", "010D", "0105")) elm.send(command) }
+        delay(150.milliseconds) // the second request is on the wire
+        reading.cancelAndJoin()
+
+        assertEquals(listOf("010C", "010D"), transport.sent)
     }
 
     @Test
