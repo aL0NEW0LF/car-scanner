@@ -133,6 +133,8 @@
     <string name="msg_car_silent">لم تستجب السيارة. شغّل الإشعال (أو شغّل المحرك) ثم أعد المحاولة.</string>
     <string name="msg_car_refused_the_request">رفضت السيارة الطلب: %1$s</string>
     <string name="msg_car_refused_a_request">رفضت السيارة أحد الطلبات: %1$s</string>
+    <!-- %1$s: one of the msg_reason_ texts. -->
+    <string name="msg_request_failed">فشل أحد الطلبات الموجّهة إلى السيارة: %1$s</string>
     <string name="msg_modules_none_answered">لم تستجب أي وحدة تحكم. تحقق من أن الإشعال في وضع التشغيل. وحدات التحكم خارج العناوين القياسية تحتاج إلى إضافة زوج عناوينها أدناه.</string>
     <string name="msg_modules_not_checked">تعذّر فحص العناوين: أرسل المحوّل أخطاء أو ردودًا غير مكتملة. اقطع الاتصال، وافصل المحوّل ثم أعد توصيله، وابحث من جديد.</string>
     <string name="msg_scan_stopped">توقف البحث.</string>

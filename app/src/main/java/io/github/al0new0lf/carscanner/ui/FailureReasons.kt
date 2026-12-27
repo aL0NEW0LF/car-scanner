@@ -1,10 +1,12 @@
 package io.github.al0new0lf.carscanner.ui
 
+import androidx.annotation.StringRes
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.obd.AdapterErrorException
 import io.github.al0new0lf.obd.EcuNotRespondingException
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.ModuleScanReport
+import io.github.al0new0lf.obd.NegativeResponseException
 import io.github.al0new0lf.obd.NoDataException
 import io.github.al0new0lf.obd.ObdException
 import io.github.al0new0lf.obd.ObdProtocol
@@ -43,6 +45,16 @@ fun failureReason(e: ObdException): UiText = when (e) {
     // The prefix is the library's, in English; "replied" already says it.
     is AdapterErrorException -> uiText(R.string.msg_reason_adapter_replied, e.reply.removePrefix("unexpected reply: "))
     else -> rawText(e.message ?: e.javaClass.simpleName)
+}
+
+/**
+ * The message for a request that failed on a working connection. Only a negative response is the car
+ * refusing, said with [refused] (its %1$s is the library's reason); anything else is about the adapter
+ * or the bus.
+ */
+fun requestFailedMessage(e: ObdException, @StringRes refused: Int): UiText = when (e) {
+    is NegativeResponseException -> uiText(refused, e.message.orEmpty())
+    else -> uiText(R.string.msg_request_failed, failureReason(e))
 }
 
 /** The message for a connection that found the adapter but not the car. */

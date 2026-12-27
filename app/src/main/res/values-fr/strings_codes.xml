@@ -9,8 +9,8 @@
     <string name="codes_section_permanent">Permanents</string>
     <string name="codes_section_title">%1$s (%2$s)</string>
     <string name="codes_none">Aucun code</string>
-    <string name="codes_pending_unknown">Codes en attente\u00A0: le calculateur ne les a pas indiqués, il peut donc y en avoir.</string>
-    <string name="codes_permanent_unsupported">Codes permanents\u00A0: non pris en charge par ce calculateur</string>
+    <string name="codes_pending_unknown">Codes en attente\u00A0: ils n’ont pas pu être lus, il peut donc y en avoir.</string>
+    <string name="codes_permanent_unknown">Codes permanents\u00A0: non indiqués</string>
     <string name="codes_readiness_no_answer">Moniteurs de préparation\u00A0: le calculateur n’a pas répondu.</string>
 
     <string name="codes_clear_confirm_title">Effacer les codes défaut\u00A0?</string>

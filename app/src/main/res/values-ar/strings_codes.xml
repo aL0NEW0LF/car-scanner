@@ -9,8 +9,8 @@
     <string name="codes_section_permanent">دائمة</string>
     <string name="codes_section_title">%1$s (%2$s)</string>
     <string name="codes_none">لا توجد رموز</string>
-    <string name="codes_pending_unknown">الرموز المعلَّقة: لم تُبلغ عنها وحدة التحكم، لذا قد يوجد بعضها.</string>
-    <string name="codes_permanent_unsupported">الرموز الدائمة: غير مدعومة في وحدة التحكم هذه</string>
+    <string name="codes_pending_unknown">الرموز المعلَّقة: تعذّرت قراءتها، لذا قد يوجد بعضها.</string>
+    <string name="codes_permanent_unknown">الرموز الدائمة: لم يُبلَّغ عنها</string>
     <string name="codes_readiness_no_answer">مراقبات الجاهزية: لم تستجب وحدة التحكم.</string>
 
     <string name="codes_clear_confirm_title">مسح رموز الأعطال؟</string>

@@ -983,7 +983,7 @@ class CarScanner(private val app: Application) {
                 // Without the codes read before: under this message, they could pass for the car's answer.
                 DtcState(message = uiText(R.string.msg_car_silent))
             } catch (e: ObdException) {
-                _state.value.dtc.copy(loading = false, message = uiText(R.string.msg_car_refused_the_request, e.message.orEmpty()))
+                _state.value.dtc.copy(loading = false, message = requestFailedMessage(e, R.string.msg_car_refused_the_request))
             }
             _state.update { it.copy(dtc = result) }
         }
@@ -1255,7 +1255,7 @@ class CarScanner(private val app: Application) {
             } catch (_: NoDataException) {
                 updateCheck { copy(message = uiText(R.string.msg_car_silent)) }
             } catch (e: ObdException) {
-                updateCheck { copy(message = uiText(R.string.msg_car_refused_a_request, e.message.orEmpty())) }
+                updateCheck { copy(message = requestFailedMessage(e, R.string.msg_car_refused_a_request)) }
             } finally {
                 updateCheck { copy(running = false, step = null) }
             }

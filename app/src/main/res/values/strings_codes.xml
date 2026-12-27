@@ -10,8 +10,8 @@
     <!-- Section title, then the number of codes in it. -->
     <string name="codes_section_title">%1$s (%2$s)</string>
     <string name="codes_none">No codes</string>
-    <string name="codes_pending_unknown">Pending codes: the ECU didn\'t report them, so there may be some.</string>
-    <string name="codes_permanent_unsupported">Permanent codes: not supported by this ECU</string>
+    <string name="codes_pending_unknown">Pending codes: they couldn\'t be read, so there may be some.</string>
+    <string name="codes_permanent_unknown">Permanent codes: not reported</string>
     <string name="codes_readiness_no_answer">Readiness monitors: the ECU didn\'t answer.</string>
 
     <!-- Confirmation before a write to the car: the codes, freeze frame and readiness are erased. -->
