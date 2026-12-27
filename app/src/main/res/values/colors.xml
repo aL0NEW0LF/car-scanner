@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind the icon while the app starts. Android looks it up by id there: a literal in the theme is ignored. -->
+    <color name="window_background">#FFFFFF</color>
+</resources>
