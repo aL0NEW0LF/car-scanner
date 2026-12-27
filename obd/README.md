@@ -217,8 +217,9 @@ run in virtual time.
 
 - **Cancellation-safe.** Once a request is on the wire, its reply is always read to the `>` prompt,
   even if the caller is cancelled (e.g. a screen closes). Otherwise every later reply is shifted by
-  one: the classic "my RPM shows the coolant temperature" bug. After a timeout, an adapter that is still
-  busy is interrupted first, because it would cut the next command short.
+  one: the classic "my RPM shows the coolant temperature" bug. Nothing more is sent for that caller. After
+  a timeout, an adapter that is still busy is interrupted first, because it would cut the next command
+  short.
 - **Several ECUs.** Headers are on (`ATH1`), so replies from the engine, gearbox, ABS… are kept apart
   per ECU address, and CAN multi-frame (ISO-TP) messages are reassembled per ECU. Padding bytes and
   "response pending" (`7F xx 78`) replies are handled.
