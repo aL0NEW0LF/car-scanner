@@ -3,7 +3,9 @@ package io.github.al0new0lf.carscanner.ui
 import kotlin.math.max
 import kotlin.math.min
 
-/** Layout of a phone in landscape, as in a car mount, where height is scarce. Sizes are in dp. */
+/**
+ * Layout in landscape: of a phone, as in a car mount, where height is scarce, and of a tablet. Sizes are in dp.
+ */
 object LandscapeLayout {
     /** Space between the round gauges and the tiles. */
     const val GAP = 8f
@@ -17,6 +19,9 @@ object LandscapeLayout {
     /** Below this, the reading on a round gauge would be too small to be of use. */
     private const val MIN_GAUGE = 120f
 
+    /** On a tablet, a larger one would only take the room of the tiles. */
+    private const val MAX_GAUGE = 360f
+
     /** About the size of a round gauge on a phone held upright. */
     private const val USUAL_GAUGE = 170f
 
@@ -26,18 +31,22 @@ object LandscapeLayout {
      */
     fun isLow(windowHeight: Float): Boolean = windowHeight < 560f
 
-    /** Whether the Live tab puts the round gauges beside the tiles, so that both are visible without scrolling. */
-    fun isSideBySide(windowWidth: Float, windowHeight: Float): Boolean = isLow(windowHeight) && windowWidth >= 560f
+    /**
+     * Whether the Live tab puts the round gauges beside the tiles, so that both are visible without scrolling:
+     * above them, they would fill most of a window that is wider than high.
+     */
+    fun isSideBySide(windowWidth: Float, windowHeight: Float): Boolean =
+        windowWidth >= 560f && (isLow(windowHeight) || windowWidth > windowHeight)
 
     /**
      * Size of each of [gauges] round gauges in a [width] × [height] area that they share with the tiles, or with an
-     * open chart: as large as fits, but smaller if that makes room for a second column of tiles.
+     * open chart: as large as fits, up to [MAX_GAUGE], but smaller if that makes room for a second column of tiles.
      */
     fun gaugeSize(width: Float, height: Float, gauges: Int, chartOpen: Boolean): Float {
         // 1 dp is for rounding to pixels: the grid drops a column that lacks a single one.
         fun beside(others: Float) = min(height, (width - others - 1f) / gauges - GAP)
         val besideTwoColumns = beside(2 * MIN_TILE + GAP)
-        if (besideTwoColumns >= min(height, USUAL_GAUGE)) return besideTwoColumns
+        if (besideTwoColumns >= min(height, USUAL_GAUGE)) return min(besideTwoColumns, MAX_GAUGE)
         return max(beside(if (chartOpen) MIN_CHART else MIN_TILE), min(height, MIN_GAUGE))
     }
 
