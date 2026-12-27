@@ -16,12 +16,12 @@
     </plurals>
 
     <string name="modules_unnamed">Calculateur sans nom</string>
-    <string name="modules_no_identification">Ne s’est pas identifié.</string>
+    <string name="modules_identification_unknown">Son identification n’a pas pu être lue.</string>
     <string name="modules_part_number">Référence</string>
     <string name="modules_software">Logiciel</string>
     <string name="modules_hardware">Matériel</string>
     <string name="modules_serial_number">Numéro de série</string>
-    <string name="modules_no_uds_codes">Ne transmet pas ses codes défaut de cette façon. Pour les codes OBD-II du moteur, voir l’onglet Codes.</string>
+    <string name="modules_codes_unknown">Ses codes défaut n’ont pas pu être lus de cette façon. Pour les codes OBD-II du moteur, voir l’onglet Codes.</string>
     <string name="modules_no_fault_codes">Aucun code défaut</string>
     <string name="modules_fault_codes_title">Codes défaut (%1$s)</string>
     <string name="modules_manufacturer_specific">Code propre au constructeur\u00A0: sa signification dépend de la marque.</string>

@@ -57,10 +57,10 @@
     <!-- %1$s: the adapter's version, e.g. ELM327 v1.5. -->
     <string name="connect_adapter_version">Adapter: %1$s</string>
     <string name="connect_protocol">Protocol: %1$s</string>
-    <!-- %1$s: e.g. 12.4 V, or connect_not_reported. -->
+    <!-- %1$s: e.g. 12.4 V, or connect_value_unknown. -->
     <string name="connect_battery">Battery (at OBD port): %1$s</string>
     <string name="connect_vin">VIN: %1$s</string>
-    <string name="connect_not_reported">not reported</string>
+    <string name="connect_value_unknown">couldn\'t be read</string>
     <string name="connect_supported_pids">Supported live PIDs: %1$s</string>
     <!-- %1$s: CAN addresses of the ECUs, e.g. 7E8, 7E9. -->
     <string name="connect_ecus_answering">ECUs answering: %1$s</string>

@@ -483,7 +483,7 @@ private fun ConnectionStatusCard(
 
                 is ConnectionState.Connected -> {
                     val info = connection.info
-                    val notReported = stringResource(R.string.connect_not_reported)
+                    val unknown = stringResource(R.string.connect_value_unknown)
                     Text(
                         stringResource(R.string.connect_connected_to, isolated(connection.deviceName)),
                         style = MaterialTheme.typography.titleMedium,
@@ -491,8 +491,8 @@ private fun ConnectionStatusCard(
                     Text(stringResource(R.string.connect_adapter_version, ltr(info.adapterVersion)))
                     Text(stringResource(R.string.connect_protocol, ltr(info.protocol)))
                     val battery = info.batteryVoltage?.let { ltr(String.format(Locale.ROOT, "%.1f V", it)) }
-                    Text(stringResource(R.string.connect_battery, battery ?: notReported))
-                    Text(stringResource(R.string.connect_vin, info.vin?.let(::ltr) ?: notReported))
+                    Text(stringResource(R.string.connect_battery, battery ?: unknown))
+                    Text(stringResource(R.string.connect_vin, info.vin?.let(::ltr) ?: unknown))
                     Text(stringResource(R.string.connect_supported_pids, info.supportedPids.size.toString()))
                     if (info.ecus.size > 1) {
                         Text(stringResource(R.string.connect_ecus_answering, ltr(info.ecus.joinToString())))

@@ -156,9 +156,9 @@
         <item quantity="other">%1$s requêtes</item>
     </plurals>
     <plurals name="msg_car_data_refused">
-        <item quantity="one">%1$s requête refusée par la voiture : ces valeurs n’existent pas sur ce moteur ou cette finition.</item>
-        <item quantity="many">%1$s requêtes refusées par la voiture : ces valeurs n’existent pas sur ce moteur ou cette finition.</item>
-        <item quantity="other">%1$s requêtes refusées par la voiture : ces valeurs n’existent pas sur ce moteur ou cette finition.</item>
+        <item quantity="one">%1$s requête refusée par la voiture : ces valeurs n’existent peut-être pas sur ce moteur ou cette finition.</item>
+        <item quantity="many">%1$s requêtes refusées par la voiture : ces valeurs n’existent peut-être pas sur ce moteur ou cette finition.</item>
+        <item quantity="other">%1$s requêtes refusées par la voiture : ces valeurs n’existent peut-être pas sur ce moteur ou cette finition.</item>
     </plurals>
     <plurals name="msg_car_data_no_answer">
         <item quantity="one">%1$s requête vers des calculateurs qui n’ont pas répondu : ils ne sont peut-être pas dans cette voiture.</item>

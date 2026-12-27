@@ -10,8 +10,8 @@
     <string name="codes_section_title">%1$s (%2$s)</string>
     <string name="codes_none">Aucun code</string>
     <string name="codes_pending_unknown">Codes en attente\u00A0: ils n’ont pas pu être lus, il peut donc y en avoir.</string>
-    <string name="codes_permanent_unknown">Codes permanents\u00A0: non indiqués</string>
-    <string name="codes_readiness_no_answer">Moniteurs de préparation\u00A0: le calculateur n’a pas répondu.</string>
+    <string name="codes_permanent_unknown">Codes permanents\u00A0: ils n’ont pas pu être lus. Les voitures anciennes ne les transmettent souvent pas.</string>
+    <string name="codes_readiness_unknown">Moniteurs de préparation\u00A0: ils n’ont pas pu être lus.</string>
 
     <string name="codes_clear_confirm_title">Effacer les codes défaut\u00A0?</string>
     <string name="codes_clear_confirm_text">Moteur à l’arrêt, contact mis. Cela efface aussi les données figées et réinitialise les moniteurs de préparation. Vous devrez rouler avec la voiture avant un contrôle antipollution (contrôle technique). Si le défaut est toujours présent, le code reviendra.</string>
@@ -19,11 +19,11 @@
     <string name="codes_cancel">Annuler</string>
 
     <string name="codes_freeze_frame_title">Données figées</string>
-    <string name="codes_freeze_frame_unavailable">Non disponibles sur ce calculateur.</string>
+    <string name="codes_freeze_frame_unknown">Elles n’ont pas pu être lues.</string>
     <string name="codes_freeze_frame_none">Aucune mémorisée. Le calculateur en enregistre quand il confirme un code défaut.</string>
     <string name="codes_freeze_frame_heading">Conditions du moteur enregistrées à l’apparition de %1$s</string>
     <string name="codes_freeze_frame_hint">Indique si le défaut est apparu à froid ou à chaud, au ralenti ou en charge, à quelle vitesse…</string>
-    <string name="codes_freeze_frame_no_values">Le calculateur n’a renvoyé aucune valeur pour ce code.</string>
+    <string name="codes_freeze_frame_values_unknown">Les valeurs n’ont pas pu être lues.</string>
 
     <string name="codes_readiness_title">Moniteurs de préparation</string>
     <string name="codes_readiness_intro">Les autotests antipollution du calculateur moteur. Les centres de contrôle technique les lisent via l’OBD.</string>

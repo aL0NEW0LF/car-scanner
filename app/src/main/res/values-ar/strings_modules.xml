@@ -22,12 +22,12 @@
     </plurals>
 
     <string name="modules_unnamed">وحدة تحكم بلا اسم</string>
-    <string name="modules_no_identification">لم تُعرِّف بنفسها.</string>
+    <string name="modules_identification_unknown">تعذّرت قراءة بيانات تعريفها.</string>
     <string name="modules_part_number">رقم القطعة</string>
     <string name="modules_software">البرنامج</string>
     <string name="modules_hardware">العتاد</string>
     <string name="modules_serial_number">الرقم التسلسلي</string>
-    <string name="modules_no_uds_codes">لا تُبلغ عن رموز الأعطال بهذه الطريقة. لرموز OBD-II الخاصة بالمحرك، راجع تبويب «رموز الأعطال».</string>
+    <string name="modules_codes_unknown">تعذّرت قراءة رموز أعطالها بهذه الطريقة. لرموز OBD-II الخاصة بالمحرك، راجع تبويب «رموز الأعطال».</string>
     <string name="modules_no_fault_codes">لا توجد رموز أعطال</string>
     <string name="modules_fault_codes_title">رموز الأعطال (%1$s)</string>
     <string name="modules_manufacturer_specific">رمز خاص بالشركة المصنّعة: يعتمد معناه على صانع السيارة.</string>

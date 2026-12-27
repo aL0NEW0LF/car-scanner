@@ -134,7 +134,7 @@ private fun ModuleCard(module: ModuleScanResult) {
                 Text(formatModuleAddress(module.address), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium.ltr())
             }
             if (identification == null) {
-                Muted(stringResource(R.string.modules_no_identification))
+                Muted(stringResource(R.string.modules_identification_unknown))
             } else {
                 identification.partNumber?.let { Detail(stringResource(R.string.modules_part_number), it) }
                 identification.softwareVersion?.let { Detail(stringResource(R.string.modules_software), it) }
@@ -143,7 +143,7 @@ private fun ModuleCard(module: ModuleScanResult) {
             }
             HorizontalDivider()
             when {
-                codes == null -> Muted(stringResource(R.string.modules_no_uds_codes))
+                codes == null -> Muted(stringResource(R.string.modules_codes_unknown))
                 codes.isEmpty() -> Text(stringResource(R.string.modules_no_fault_codes), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> {
                     Text(stringResource(R.string.modules_fault_codes_title, codes.size), style = MaterialTheme.typography.titleSmall)

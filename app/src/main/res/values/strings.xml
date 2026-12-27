@@ -158,8 +158,8 @@
         <item quantity="other">%1$s requests</item>
     </plurals>
     <plurals name="msg_car_data_refused">
-        <item quantity="one">%1$s request refused by the car: those values aren\'t on this engine or trim.</item>
-        <item quantity="other">%1$s requests refused by the car: those values aren\'t on this engine or trim.</item>
+        <item quantity="one">%1$s request refused by the car: those values may not be on this engine or trim.</item>
+        <item quantity="other">%1$s requests refused by the car: those values may not be on this engine or trim.</item>
     </plurals>
     <plurals name="msg_car_data_no_answer">
         <item quantity="one">%1$s request to modules that didn\'t answer: they may not be in this car.</item>

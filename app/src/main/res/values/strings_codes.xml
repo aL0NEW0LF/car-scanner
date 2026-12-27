@@ -11,8 +11,8 @@
     <string name="codes_section_title">%1$s (%2$s)</string>
     <string name="codes_none">No codes</string>
     <string name="codes_pending_unknown">Pending codes: they couldn\'t be read, so there may be some.</string>
-    <string name="codes_permanent_unknown">Permanent codes: not reported</string>
-    <string name="codes_readiness_no_answer">Readiness monitors: the ECU didn\'t answer.</string>
+    <string name="codes_permanent_unknown">Permanent codes: they couldn\'t be read. Older cars often don\'t report them.</string>
+    <string name="codes_readiness_unknown">Readiness monitors: they couldn\'t be read.</string>
 
     <!-- Confirmation before a write to the car: the codes, freeze frame and readiness are erased. -->
     <string name="codes_clear_confirm_title">Clear fault codes?</string>
@@ -21,12 +21,12 @@
     <string name="codes_cancel">Cancel</string>
 
     <string name="codes_freeze_frame_title">Freeze frame</string>
-    <string name="codes_freeze_frame_unavailable">Not available from this ECU.</string>
+    <string name="codes_freeze_frame_unknown">No freeze frame could be read.</string>
     <string name="codes_freeze_frame_none">None stored. The ECU saves one when it confirms a fault code.</string>
     <!-- %1$s: the fault code, e.g. P0301. -->
     <string name="codes_freeze_frame_heading">Engine conditions saved when %1$s was set</string>
     <string name="codes_freeze_frame_hint">Shows whether the fault appeared cold or hot, at idle or under load, at what speed…</string>
-    <string name="codes_freeze_frame_no_values">The ECU didn\'t return any values for it.</string>
+    <string name="codes_freeze_frame_values_unknown">Its values couldn\'t be read.</string>
 
     <string name="codes_readiness_title">Readiness monitors</string>
     <string name="codes_readiness_intro">The engine ECU\'s emissions self-tests. Inspection stations read them over OBD.</string>
