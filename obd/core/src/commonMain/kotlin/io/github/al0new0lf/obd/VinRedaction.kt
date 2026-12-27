@@ -59,9 +59,13 @@ internal object VinRedaction {
         return vin.takeIf { it.length == VIN_LENGTH && it.all { c -> c in '0'..'9' || c in 'A'..'Z' } }
     }
 
-    /** The received text after the request at [index], up to the `>` prompt or the next request. */
+    /**
+     * The received text after the request at [index], up to the `>` prompt or the next request. A slow
+     * reply can go on after [Elm327.INTERRUPT], which is no request.
+     */
     private fun replyAfter(events: List<TranscriptEvent>, index: Int): String = buildString {
         for (event in events.subList(index + 1, events.size)) {
+            if (event.kind == TranscriptEvent.Kind.SENT && event.data == Elm327.INTERRUPT) continue
             if (event.kind != TranscriptEvent.Kind.RECEIVED) break
             val prompt = event.data.indexOf('>')
             if (prompt >= 0) {
