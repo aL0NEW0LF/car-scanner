@@ -50,6 +50,9 @@ public class ObdClient(
     public val elm: Elm327 = Elm327(transport, guard = ::checkWriteAllowed)
 
     private var bus = Bus.CAN_11
+
+    /** The adapter's number for the protocol in use, if it could tell. */
+    private var protocolNumber: Char? = null
     private var headers = false
 
     /** A reply to a multi-PID request held several PIDs: the ECU handles them. */
@@ -69,7 +72,7 @@ public class ObdClient(
 
         data class Module(val address: ModuleAddress) : Target
 
-        /** Changed with [sendRaw]: left alone by OBD requests, as before modules existed. */
+        /** Where the settings typed for [sendRaw] point. Only its requests use this. */
         data object Custom : Target
 
         /** A switch was interrupted: anything is possible, so set everything again. */
@@ -79,6 +82,12 @@ public class ObdClient(
     /** Held from pointing the adapter at a target until the request to that target is answered. */
     private val targetLock = Mutex()
     private var target: Target = Target.AllEcus // guarded by targetLock
+
+    /** The adapter settings that make up [Target.Custom], by kind, in the order typed. Guarded by targetLock. */
+    private val typedSettings = LinkedHashMap<String, String>()
+
+    /** Commands that undo what was typed, beyond setting the header and the filter back. Guarded by targetLock. */
+    private val undoTyped = LinkedHashSet<String>()
 
     /**
      * Resets and configures the adapter, finds the car's protocol and reads basic vehicle info.
@@ -93,7 +102,11 @@ public class ObdClient(
         groupingWorks = false
         groupingStrikes = 0
         // ATZ restores the adapter's default header and filters.
-        targetLock.withLock { target = Target.AllEcus }
+        targetLock.withLock {
+            target = Target.AllEcus
+            typedSettings.clear()
+            undoTyped.clear()
+        }
         val version = (sendOrNull("ATZ", RESET_TIMEOUT) ?: sendOrNull("ATI"))
             ?.firstNotNullOfOrNull { ELM_VERSION.find(it)?.value }
             ?: "ELM327 (version unknown)"
@@ -341,8 +354,10 @@ public class ObdClient(
      * Sends a command typed by a user, e.g. `ATRV` or `0902`, and returns the adapter's reply lines
      * joined with '\n'. Requests that change the car's state need [ObdOptions.allowWrites].
      *
-     * Requests go to all ECUs, as with [request], even after a module request. A header or filter set
-     * here, e.g. `ATSH7E0`, stays in effect until a module request or [connect].
+     * Requests go to all ECUs, as with [request], even after a module request. A header, filter or other
+     * setting of where requests go, e.g. `ATSH7E0`, applies to what is sent here, until [connect]: the
+     * client's other requests put the adapter's defaults back first, and the next request sent here sets
+     * it again.
      *
      * @throws IllegalArgumentException for adapter commands that would change settings this client
      *   relies on (reset, headers off, protocol): reconnect instead. Also for those after which a
@@ -359,14 +374,15 @@ public class ObdClient(
         require(!unsafe) { "$command changes adapter settings this session relies on; reconnect instead" }
         require(!HIDES_WRITES.matches(command)) { "After $command, a harmless request could change the car's state" }
         checkWriteAllowed(command)
-        val setsTarget = TARGET_AT_PREFIXES.any { command.startsWith(it) }
+        val setting = TARGET_SETTINGS.keys.firstOrNull { command.startsWith(it) }
         return targetLock.withLock {
             // A module request leaves its header and receive filter in the adapter. A request must not go
             // to that module, and a header typed here must not keep its filter. AT commands about the
             // adapter itself, such as ATRV, depend on neither.
-            if (setsTarget || !command.startsWith("AT")) pointAt(Target.AllEcus)
-            if (setsTarget) target = Target.Custom
-            elm.sendUnguarded(command, timeout)
+            if (setting != null || !command.startsWith("AT")) {
+                pointAt(if (typedSettings.isEmpty()) Target.AllEcus else Target.Custom)
+            }
+            if (setting == null) elm.sendUnguarded(command, timeout) else changeSetting(setting, command, timeout)
         }.joinToString("\n")
     }
 
@@ -413,6 +429,7 @@ public class ObdClient(
             ?.let { if (it.length == 2 && it[0] == 'A') it[1] else it.lastOrNull() }
             ?.takeIf { it.isHexDigit() && it != '0' }
             ?: selected.elmNumber.takeIf { selected != ObdProtocol.AUTO }
+        protocolNumber = number
         if (number != null) return Bus.fromProtocolNumber(number)
         val line = firstReply.map { line -> line.filterNot { it == ' ' } }.firstOrNull { it.isHex() } ?: return Bus.CAN_11
         return if (headers) Bus.guess(line) else Bus.CAN_11
@@ -531,18 +548,25 @@ public class ObdClient(
     /** Called with [targetLock] held. */
     private suspend fun pointAt(to: Target) {
         val from = target
-        if (from == to || (to == Target.AllEcus && from == Target.Custom)) return
+        if (from == to) return
+        if (to == Target.Custom) return pointAtCustom()
         // Until every setting below is confirmed, the adapter's state is unknown (a timeout, or the
         // caller cancelled between two commands).
         target = Target.Unknown
         val customFlowControlWasOn = when (from) {
-            Target.AllEcus -> false
+            Target.AllEcus, Target.Custom -> false
             is Target.Module -> !from.address.isStandardPair
-            Target.Custom, Target.Unknown -> true
+            Target.Unknown -> true
+        }
+        if (from == Target.Custom || from == Target.Unknown) {
+            // An adapter may not know one of these, but a timeout says nothing: it fails the request.
+            for (command in undoTyped) elm.sendUnguarded(command, options.commandTimeout)
         }
         when (to) {
             Target.AllEcus -> {
-                setUp("ATSH${ModuleAddress.FUNCTIONAL_ID.toHex3()}")
+                // The priority bits come first: a header typed with 8 digits changes them too.
+                if (bus == Bus.CAN_29) setUpOptional("ATCP18")
+                functionalHeader()?.let { setUp("ATSH$it") }
                 setUp("ATAR")
                 if (customFlowControlWasOn) setUpOptional("ATFCSM0")
             }
@@ -563,6 +587,43 @@ public class ObdClient(
             Target.Custom, Target.Unknown -> error("Not a target to point at: $to")
         }
         target = to
+    }
+
+    /** Sets again what was typed for [sendRaw], on top of the defaults. */
+    private suspend fun pointAtCustom() {
+        pointAt(Target.AllEcus)
+        target = Target.Unknown
+        for (command in typedSettings.values) setUp(command)
+        target = Target.Custom
+    }
+
+    /** Sends [command], typed for [sendRaw], which changes the [setting] of that kind. */
+    private suspend fun changeSetting(setting: String, command: String, timeout: Duration): List<String> {
+        target = Target.Unknown // until the adapter confirms it
+        TARGET_SETTINGS.getValue(setting)?.let { undoTyped += it }
+        val lines = elm.sendUnguarded(command, timeout)
+        if (lines.any { it.trim() == "OK" }) {
+            typedSettings.remove(setting) // the latest goes last: ATAR and ATCRA replace each other
+            typedSettings[setting] = command
+            target = Target.Custom
+        }
+        return lines
+    }
+
+    /**
+     * The header the adapter uses by default for OBD requests on this protocol. Null if it couldn't say
+     * which K-line or J1850 protocol it is: a typed header then stays, as a wrong one would reach no ECU.
+     */
+    private fun functionalHeader(): String? = when (bus) {
+        Bus.CAN_11 -> ModuleAddress.FUNCTIONAL_ID.toHex3()
+        Bus.CAN_29 -> "DB33F1"
+        Bus.LEGACY -> when (protocolNumber) {
+            '1' -> "616AF1"
+            '2', '3' -> "686AF1"
+            // The adapter puts the length in place of the 1. With a 0 there, it would add a fourth byte for it.
+            '4', '5' -> "C133F1"
+            else -> null
+        }
     }
 
     /** Sends an AT command that must be accepted. */
@@ -663,8 +724,16 @@ public class ObdClient(
                 "(ATCEA|STCAF0*[12],?)0*[1-7]",
         )
 
-        /** AT commands that change where requests go or which replies are shown. */
-        val TARGET_AT_PREFIXES = listOf("ATSH", "ATCRA", "ATAR", "ATCF", "ATCM", "ATCP", "ATFC", "ATCEA", "ATTA", "ATSR", "ATRA")
+        /**
+         * Adapter commands that change where requests go or which replies are shown, each with the command
+         * that undoes it; null if setting the header and ATAR does. ATCFC comes before ATCF, its prefix.
+         */
+        val TARGET_SETTINGS = mapOf(
+            "ATSH" to null, "ATCRA" to null, "ATAR" to null, "ATSR" to null, "ATRA" to null,
+            "ATCFC" to "ATCFC1", "ATCF" to "ATCRA", "ATCM" to "ATCRA", "ATCP" to "ATCP18", "ATTA" to "ATTAF1",
+            "ATFCSH" to "ATFCSM0", "ATFCSD" to "ATFCSM0", "ATFCSM" to "ATFCSM0",
+            "ATCEA" to "ATCEA", "STCAF" to "STCAF0",
+        )
 
         /** The main ECU's response: the engine has the lowest address (7E8, 18DAF110, 10). */
         fun primary(responses: List<EcuResponse>): EcuResponse = responses.minBy { it.ecu }

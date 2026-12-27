@@ -238,6 +238,17 @@ class SimulatedModulesTest {
     }
 
     @Test
+    fun codesAreStillReadAfterAHeaderIsTyped() = runBlocking {
+        val client = connected()
+        val before = client.readTroubleCodes()
+        client.sendRaw("ATSH7E1")
+
+        assertTrue(before.stored.isNotEmpty())
+        assertEquals(before, client.readTroubleCodes())
+        assertTrue(client.sendRaw("3E00").startsWith("7E9"), "the Console still talks to the gearbox")
+    }
+
+    @Test
     fun liveDataAndModuleRequestsDoNotMix() = runBlocking {
         val client = connected()
         // Live data polled while modules are read, as when the dashboard is open during a scan.

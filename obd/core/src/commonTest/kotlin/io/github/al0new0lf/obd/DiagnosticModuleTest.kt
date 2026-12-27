@@ -81,15 +81,19 @@ class DiagnosticModuleTest {
     }
 
     @Test
-    fun aHeaderSetFromTheConsoleIsLeftAloneByObdRequests() = runTest {
-        val adapter = ScriptedAdapter(mapOf("010D" to listOf("41 0D 00")))
+    fun aHeaderSetFromTheConsoleOnlyAppliesToTheConsole() = runTest {
+        val adapter = ScriptedAdapter(mapOf("7DF 010D" to listOf("41 0D 00"), "7E1 010D" to listOf("41 0D 01")))
         val client = ObdClient(adapter)
 
-        client.sendRaw("AT SH 7E0")
-        client.request(0x01, 0x0D)
+        client.sendRaw("AT SH 7E1")
+        assertEquals(listOf(0x41, 0x0D, 0x00), client.request(0x01, 0x0D).single().data)
+        assertEquals("41 0D 01", client.sendRaw("010D"))
         client.sendRaw("010D")
 
-        assertEquals(listOf("ATSH7E0", "010D", "010D"), adapter.sent)
+        assertEquals(
+            listOf("ATSH7E1", "ATSH7DF", "ATAR", "010D", "ATSH7E1", "010D", "010D"),
+            adapter.sent,
+        )
     }
 
     @Test
