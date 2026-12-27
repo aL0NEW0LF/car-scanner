@@ -41,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -60,6 +61,7 @@ import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.obd.DiagnosticsReport
 import io.github.al0new0lf.carscanner.obd.SessionOutcome
+import io.github.al0new0lf.carscanner.obd.localNetworkPermission
 import io.github.al0new0lf.carscanner.obd.sessionLogFileName
 import io.github.al0new0lf.carscanner.ui.BleAdapter
 import io.github.al0new0lf.carscanner.ui.ConnectionState
@@ -114,9 +116,13 @@ fun ConnectScreen(
         }
     }
     val bluetoothPermissions = arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+    var bluetoothRefused by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { onRefresh() }
+    ) { answers ->
+        onRefresh()
+        answers[Manifest.permission.BLUETOOTH_CONNECT]?.let { granted -> bluetoothRefused = !granted }
+    }
     // Asked when the user taps Scan without the scan permission (e.g. granted CONNECT in an older version).
     val scanPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -128,7 +134,32 @@ fun ConnectScreen(
         ActivityResultContracts.StartActivityForResult(),
     ) { onRefresh() }
 
-    // Refresh when coming back from the system Bluetooth settings (e.g. after pairing).
+    // Android 17 and later ask the user before the app may reach a Wi-Fi adapter. The address is kept
+    // to connect once they have allowed it.
+    var requestedHost by rememberSaveable { mutableStateOf("") }
+    var requestedPort by rememberSaveable { mutableIntStateOf(0) }
+    var localNetworkRefused by rememberSaveable { mutableStateOf(false) }
+    val localNetworkLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { answers ->
+        onRefresh()
+        // Empty if Android was already asking, e.g. after a double tap: that question still gets its answer.
+        val granted = answers.values.firstOrNull() ?: return@rememberLauncherForActivityResult
+        localNetworkRefused = !granted
+        if (granted) onConnectWifi(requestedHost, requestedPort)
+    }
+    fun connectWifi(host: String, port: Int) {
+        val permission = localNetworkPermission()
+        if (permission == null || state.localNetworkAllowed) {
+            onConnectWifi(host, port)
+        } else {
+            requestedHost = host
+            requestedPort = port
+            localNetworkLauncher.launch(arrayOf(permission))
+        }
+    }
+
+    // Refresh when coming back from the system settings (e.g. after pairing, or allowing Wi-Fi adapters).
     // A scan is only useful while this screen is visible.
     LifecycleResumeEffect(Unit) {
         onRefresh()
@@ -188,6 +219,7 @@ fun ConnectScreen(
                     Button(onClick = { permissionLauncher.launch(bluetoothPermissions) }) {
                         Text(stringResource(R.string.connect_grant_permission))
                     }
+                    if (bluetoothRefused) OpenAppSettings()
                 }
             }
 
@@ -242,12 +274,14 @@ fun ConnectScreen(
             }
         }
 
-        item {
+        // The key keeps a typed address when the items above change, e.g. once Bluetooth is allowed.
+        item(key = "wifi") {
             WifiSection(
                 savedHost = state.wifiHost,
                 savedPort = state.wifiPort,
                 enabled = !connecting,
-                onConnect = onConnectWifi,
+                blocked = localNetworkRefused && !state.localNetworkAllowed,
+                onConnect = ::connectWifi,
             )
         }
 
@@ -310,12 +344,16 @@ private fun LazyListScope.bleSection(
     }
 }
 
-/** Wi-Fi adapters: the phone joins the adapter's own network, then connects over TCP. */
+/**
+ * Wi-Fi adapters: the phone joins the adapter's own network, then connects over TCP. [blocked]: the user
+ * didn't let the app reach devices on that network.
+ */
 @Composable
 private fun WifiSection(
     savedHost: String,
     savedPort: Int,
     enabled: Boolean,
+    blocked: Boolean,
     onConnect: (host: String, port: Int) -> Unit,
 ) {
     val context = LocalContext.current
@@ -364,8 +402,27 @@ private fun WifiSection(
                 modifier = Modifier.weight(1f),
             )
         }
+        // Above the button, so it shows up where the user just tapped.
+        if (blocked) {
+            Text(stringResource(R.string.connect_wifi_blocked), color = MaterialTheme.colorScheme.error)
+            OpenAppSettings()
+        }
         Button(onClick = connect, enabled = enabled && valid) { Text(stringResource(R.string.connect_wifi_connect)) }
     }
+}
+
+/**
+ * The way out after a refusal: Android stops asking after two, and counts those for Bluetooth and for Wi-Fi
+ * adapters together. From then on, only its settings can allow either.
+ */
+@Composable
+private fun OpenAppSettings() {
+    val context = LocalContext.current
+    Text(stringResource(R.string.connect_allow_in_settings))
+    OutlinedButton(onClick = {
+        val app = "package:${context.packageName}".toUri()
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
+    }) { Text(stringResource(R.string.connect_open_app_settings)) }
 }
 
 @Composable

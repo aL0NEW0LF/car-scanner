@@ -20,6 +20,7 @@ import io.github.al0new0lf.carscanner.obd.BATTERY_VOLTAGE
 import io.github.al0new0lf.carscanner.obd.DASHBOARD_PIDS
 import io.github.al0new0lf.carscanner.obd.LinkSession
 import io.github.al0new0lf.carscanner.obd.LivePid
+import io.github.al0new0lf.carscanner.obd.LocalNetworkBlockedException
 import io.github.al0new0lf.carscanner.obd.availableDashboardPids
 import io.github.al0new0lf.carscanner.obd.batteryVoltageValue
 import io.github.al0new0lf.carscanner.obd.NoWifiNetworkException
@@ -33,6 +34,7 @@ import io.github.al0new0lf.carscanner.obd.SessionOutcome
 import io.github.al0new0lf.carscanner.obd.WifiAdapterUnreachableException
 import io.github.al0new0lf.carscanner.obd.connectWifiAdapter
 import io.github.al0new0lf.carscanner.obd.errorDetail
+import io.github.al0new0lf.carscanner.obd.isLocalNetworkAllowed
 import io.github.al0new0lf.carscanner.obd.sessionLogFileName
 import io.github.al0new0lf.carscanner.obd.sessionLogText
 import io.github.al0new0lf.carscanner.obdb.CarDataMemory
@@ -237,6 +239,8 @@ data class UiState(
     /** Address of the Wi-Fi adapter, last used or the usual default (persisted). */
     val wifiHost: String = "",
     val wifiPort: Int = 0,
+    /** Android lets the app reach a Wi-Fi adapter; from Android 17 on, only once the user allowed it. */
+    val localNetworkAllowed: Boolean = false,
     val connection: ConnectionState = ConnectionState.Disconnected,
     /** Supported dashboard PIDs in the user's order. */
     val dashboardPids: List<LivePid> = emptyList(),
@@ -394,9 +398,11 @@ class CarScanner(private val app: Application) {
     private fun hasPermission(permission: String): Boolean =
         ContextCompat.checkSelfPermission(app, permission) == PackageManager.PERMISSION_GRANTED
 
-    /** Re-reads permission, adapter on/off state and the list of paired devices. */
+    /** Re-reads the permissions, Bluetooth's on/off state and the list of paired devices. */
     @SuppressLint("MissingPermission") // checked via hasConnectPermission()
     fun refreshBluetooth() {
+        // First, because a device without Bluetooth can still use Wi-Fi adapters.
+        _state.update { it.copy(localNetworkAllowed = isLocalNetworkAllowed(app)) }
         val adapter = bluetoothAdapter ?: return
         val granted = hasConnectPermission()
         val enabled = adapter.isEnabled
@@ -1360,6 +1366,7 @@ class CarScanner(private val app: Application) {
     private fun shortReason(e: Exception): UiText = when (e) {
         is EcuNotRespondingException -> carNotReachedReason(e)
         is ConnectionLostException -> uiText(R.string.msg_reason_dropped_again)
+        is LocalNetworkBlockedException -> uiText(R.string.msg_reason_local_network_blocked)
         else -> rawText(e.message ?: e.javaClass.simpleName)
     }
 
@@ -1383,6 +1390,7 @@ class CarScanner(private val app: Application) {
         is EcuNotRespondingException -> carNotReachedMessage(e)
         is BleConnectException -> uiText(R.string.msg_connect_ble_failed, deviceName, e.message.orEmpty())
         is NoWifiNetworkException -> uiText(R.string.msg_connect_no_wifi)
+        is LocalNetworkBlockedException -> uiText(R.string.msg_connect_local_network_blocked)
         is WifiAdapterUnreachableException -> uiText(R.string.msg_connect_wifi_unreachable, "${e.host}:${e.port}")
         is IOException, is ConnectionLostException -> uiText(R.string.msg_connect_failed_device, deviceName)
         else -> uiText(R.string.msg_connect_failed, e.message ?: e.javaClass.simpleName)
