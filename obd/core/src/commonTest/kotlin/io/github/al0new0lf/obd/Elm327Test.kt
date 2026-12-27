@@ -48,6 +48,52 @@ private class ScriptedTransport(
     override fun close() = Unit
 }
 
+/**
+ * An adapter that never finishes [slowCommand] by itself. As the ELM327 datasheet says, any character
+ * interrupts it and is discarded; when idle, it ignores spaces and a CR alone repeats the last command.
+ */
+private class BusyAdapter(private val slowCommand: String) : ObdTransport {
+    private val pending = ArrayDeque<Byte>()
+    private val line = StringBuilder()
+    private var last = ""
+    private var busy = false
+    var written = ""
+    val carriedOut = mutableListOf<String>()
+
+    override suspend fun write(bytes: ByteArray) {
+        for (c in bytes.decodeToString()) {
+            written += c
+            when {
+                busy -> {
+                    busy = false
+                    print("STOPPED\r\r>")
+                }
+                c == '\r' -> carryOut()
+                c != ' ' -> line.append(c)
+            }
+        }
+    }
+
+    private fun carryOut() {
+        val command = line.toString().ifEmpty { last }
+        line.clear()
+        last = command
+        carriedOut += command
+        if (command == slowCommand) busy = true else print("$command-reply\r\r>")
+    }
+
+    private fun print(text: String) = text.encodeToByteArray().forEach { pending.addLast(it) }
+
+    override suspend fun read(buffer: ByteArray): Int {
+        while (pending.isEmpty()) delay(10.milliseconds)
+        var n = 0
+        while (n < buffer.size && pending.isNotEmpty()) buffer[n++] = pending.removeFirst()
+        return n
+    }
+
+    override fun close() = Unit
+}
+
 @OptIn(ExperimentalCoroutinesApi::class) // TestCoroutineScheduler.currentTime
 class Elm327Test {
 
@@ -84,6 +130,50 @@ class Elm327Test {
 
         assertFailsWith<ObdTimeoutException> { elm.send("010C", timeout = 5.seconds) }
         assertEquals(listOf("010D-reply"), elm.send("010D"))
+        assertEquals(listOf("010C", "010D"), transport.sent, "nothing to interrupt")
+    }
+
+    @Test
+    fun aBusyAdapterIsInterruptedBeforeTheNextCommand() = runTest {
+        val adapter = BusyAdapter(slowCommand = "ATMA")
+        val elm = Elm327(adapter)
+
+        assertFailsWith<ObdTimeoutException> { elm.send("ATMA") }
+        // Without the interruption, the adapter would drop the 0 and carry out 104.
+        assertEquals(listOf("0104-reply"), elm.send("0104"))
+        assertEquals(listOf("010D-reply"), elm.send("010D"))
+
+        assertEquals(listOf("ATMA", "0104", "010D"), adapter.carriedOut)
+        assertEquals("ATMA\r 0104\r010D\r", adapter.written)
+    }
+
+    @Test
+    fun anIdleAdapterIgnoresTheInterruption() = runTest {
+        val adapter = BusyAdapter(slowCommand = "")
+        val elm = Elm327(adapter)
+        elm.send("010C")
+
+        elm.markDesynchronised() // no late reply comes after all
+
+        assertEquals(listOf("010D-reply"), elm.send("010D"))
+        assertEquals(listOf("010C", "010D"), adapter.carriedOut)
+    }
+
+    @Test
+    fun aReplyThatComesAfterTheInterruptionIsSwallowed() = runTest {
+        // 010C is answered 6.2 s after it was sent: 5 s of timeout, 1 s of waiting, then the interruption.
+        val transport = ScriptedTransport({ testScheduler.currentTime }) { command ->
+            when (command) {
+                "010C" -> "late\r\r>" to 6_200.milliseconds
+                Elm327.INTERRUPT -> "" to Duration.ZERO
+                else -> "$command-reply\r\r>" to 50.milliseconds
+            }
+        }
+        val elm = Elm327(transport)
+
+        assertFailsWith<ObdTimeoutException> { elm.send("010C", timeout = 5.seconds) }
+        assertEquals(listOf("010D-reply"), elm.send("010D"))
+        assertEquals(listOf("010C", " ", "010D"), transport.sent)
     }
 
     @Test

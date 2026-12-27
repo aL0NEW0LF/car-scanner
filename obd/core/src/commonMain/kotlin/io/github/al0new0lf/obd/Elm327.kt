@@ -19,7 +19,8 @@ import kotlin.time.Duration.Companion.seconds
  *   if the caller is cancelled. Otherwise the unread reply would be taken as the answer to the next
  *   command, and every reply after it would be shifted by one.
  * - **Timeout recovery:** if the prompt doesn't arrive in time, a late reply is swallowed before the
- *   next command is sent.
+ *   next command is sent. If none comes, the adapter is interrupted first: while it is busy, it would
+ *   take the start of that command for an interruption and carry out only the rest.
  *
  * Most apps use [ObdClient], which builds on this class and checks what its own driver, [ObdClient.elm],
  * sends. A driver created without a client has no write guard: it sends whatever it is given.
@@ -78,7 +79,11 @@ public class Elm327 internal constructor(
     private suspend fun exchange(command: String, timeout: Duration): List<String> {
         if (desynchronised) {
             // Swallow the late reply to the command that timed out, if it comes.
-            withTimeoutOrNull(RESYNC_WAIT) { readUntilPrompt() }
+            if (withTimeoutOrNull(RESYNC_WAIT) { readUntilPrompt() } == null) {
+                // A busy adapter now stops and shows its prompt; an idle one ignores this, and stays silent.
+                transport.write(INTERRUPT.encodeToByteArray())
+                withTimeoutOrNull(INTERRUPT_WAIT) { readUntilPrompt() }
+            }
             desynchronised = false
         }
         transport.write("$command\r".encodeToByteArray())
@@ -111,6 +116,13 @@ public class Elm327 internal constructor(
         /** Default time to wait for the `>` prompt. */
         public val DEFAULT_TIMEOUT: Duration = 5.seconds
         private val RESYNC_WAIT = 1.seconds
+        private val INTERRUPT_WAIT = 500.milliseconds
+
+        /**
+         * Any character stops a busy adapter, which discards it; an idle one ignores spaces. Not a CR:
+         * that would make an idle adapter repeat its last command.
+         */
+        internal const val INTERRUPT: String = " "
 
         /** Splits a raw reply into lines, dropping blank lines, the command echo and progress messages. */
         internal fun replyLines(reply: String, command: String): List<String> {

@@ -114,6 +114,25 @@ class TranscriptTest {
         assertEquals("7E8 10 14 62 F1 90 54 45 53\r7E8 21 58 58 58 58 58 58 58\r7E8 22 58 58 58 58 58 58 58\r\r>", udsRedacted)
     }
 
+    /** A slow reply to 0902 goes on after the space that interrupts the adapter. */
+    @Test
+    fun redactsAVinWhoseReplyWasInterrupted() {
+        for (split in listOf(0, 30)) {
+            val reply = canReply(VIN, spaces = true)
+            val transcript = Transcript(
+                listOfNotNull(
+                    TranscriptEvent(0.milliseconds, SENT, "0902\r"),
+                    TranscriptEvent(100.milliseconds, RECEIVED, reply.take(split)).takeIf { split > 0 },
+                    TranscriptEvent(6000.milliseconds, SENT, Elm327.INTERRUPT),
+                    TranscriptEvent(6100.milliseconds, RECEIVED, reply.drop(split)),
+                ),
+            )
+
+            val redacted = transcript.withVinRedacted().events.filter { it.kind == RECEIVED }.joinToString("") { it.data }
+            assertEquals(canReply(MASKED, spaces = true), redacted)
+        }
+    }
+
     @Test
     fun redactsVinReadOnlyThroughUds() {
         // A car that doesn't answer mode 09: the VIN is only ever read from a module.

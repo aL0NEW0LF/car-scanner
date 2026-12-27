@@ -99,6 +99,48 @@ class ReplayTransportTest {
         )
     }
 
+    /** 010C never gets its prompt, recorded by a version that [interrupts] the adapter after that or not. */
+    private fun timedOutSession(interrupts: Boolean) = Transcript(
+        buildList {
+            add(event(0, SENT, "010C\r"))
+            if (interrupts) {
+                add(event(6000, SENT, " "))
+                add(event(6050, RECEIVED, "STOPPED\r\r>"))
+            }
+            add(event(6100, SENT, "010D\r"))
+            add(event(6150, RECEIVED, "41 0D 39\r\r>"))
+        },
+    )
+
+    @Test
+    fun aTimeoutReplaysWithOrWithoutTheInterruption() = runTest {
+        for (interrupts in listOf(true, false)) for (timing in listOf(true, false)) {
+            val transport = ReplayTransport(timedOutSession(interrupts), timing, testScheduler.timeSource)
+            val elm = Elm327(transport)
+
+            assertFailsWith<ObdTimeoutException> { elm.send("010C") }
+            assertEquals(listOf("41 0D 39"), elm.send("010D"), "recorded: $interrupts, timing: $timing")
+            assertTrue(transport.isComplete)
+        }
+    }
+
+    @Test
+    fun onlyALoneSpaceIsIgnored() = runTest {
+        val transport = ReplayTransport(timedOutSession(interrupts = false))
+        assertFailsWith<TranscriptMismatchException> { transport.write(" 010C\r".encodeToByteArray()) }
+        transport.write("01".encodeToByteArray())
+        assertFailsWith<TranscriptMismatchException> { transport.write(" ".encodeToByteArray()) } // inside a request
+    }
+
+    @Test
+    fun anInterruptionAfterTheLastRequestIsIgnored() = runTest {
+        val elm = Elm327(ReplayTransport(Transcript(listOf(event(0, SENT, "010C\r")))))
+        assertFailsWith<ObdTimeoutException> { elm.send("010C") }
+
+        val error = assertFailsWith<TranscriptMismatchException> { elm.send("010D") }
+        assertTrue("sent \"010D" in error.message!!, error.message)
+    }
+
     @Test
     fun requestsPastTheEndAreAMismatch() = runTest {
         val transport = ReplayTransport(Transcript(listOf(event(0, SENT, "ATI\r"), event(5, RECEIVED, "ELM327 v2.1\r\r>"))))

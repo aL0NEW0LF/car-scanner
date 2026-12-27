@@ -75,8 +75,9 @@ Layers, bottom to top:
    `StreamTransport` (JVM streams), `SimulatedElm327`.
 2. **`Elm327`** — serialises commands with a `Mutex` and runs each exchange in `NonCancellable`, so
    a reply is always read to the `>` prompt even if the caller is cancelled. After a timeout it is
-   marked desynchronised and swallows the late reply before the next command. This is what prevents
-   the "replies shifted by one" bug — preserve it when touching this code.
+   marked desynchronised and swallows the late reply before the next command; if none comes, it sends
+   a space, which stops a busy adapter (an idle one ignores it) so that it doesn't cut the next command
+   short. This is what prevents the "replies shifted by one" bug — preserve it when touching this code.
 3. **`FrameParser`** — headers are on (`ATH1`), so replies are split per ECU address; CAN ISO-TP
    multi-frame reassembly, padding, and `7F xx 78` (response pending) are handled here. Legacy
    protocols (ISO 9141, KWP, J1850) are parsed but untested on real cars.

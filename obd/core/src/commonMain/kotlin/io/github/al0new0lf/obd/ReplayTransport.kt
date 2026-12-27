@@ -27,7 +27,9 @@ public class TranscriptMismatchException(message: String) : IllegalStateExceptio
  * ```
  *
  * The client must send exactly the recorded bytes, in order; anything else throws
- * [TranscriptMismatchException]. Each recorded reply becomes readable once the client has sent
+ * [TranscriptMismatchException]. The one exception is the single space that [Elm327] sends to interrupt
+ * the adapter after a timeout: it is ignored where the recording has none, because older versions
+ * didn't send it. Each recorded reply becomes readable once the client has sent
  * everything that came before it in the recording. A recorded `LOST` makes reads and writes throw
  * [ConnectionLostException] from that point. After the last recorded reply, reads wait until
  * cancelled, like a silent adapter.
@@ -74,6 +76,7 @@ public class ReplayTransport(
 
     override suspend fun write(bytes: ByteArray) {
         checkOpen()
+        if (isUnrecordedInterrupt(bytes)) return
         for ((i, byte) in bytes.withIndex()) {
             val cursor = txCursor
             val event = events.getOrNull(cursor)
@@ -90,6 +93,13 @@ public class ReplayTransport(
                 changes.update { it + 1 }
             }
         }
+    }
+
+    /** The recorded client was older and sent nothing here, so its adapter had nothing to say to it either. */
+    private fun isUnrecordedInterrupt(bytes: ByteArray): Boolean {
+        if (bytes.decodeToString() != Elm327.INTERRUPT || txOffset != 0) return false
+        val event = events.getOrNull(txCursor) ?: return true
+        return event.kind == TranscriptEvent.Kind.SENT && !event.data.startsWith(Elm327.INTERRUPT)
     }
 
     override suspend fun read(buffer: ByteArray): Int {

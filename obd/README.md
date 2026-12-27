@@ -201,14 +201,17 @@ obd-transcript 1
 Replay is strict: the client must send exactly the recorded requests in order, or it throws
 `TranscriptMismatchException` (not an `ObdException`, so no fallback hides it). A replay can stop
 early: replaying only `connect()` from a longer session is fine. Each reply is readable as soon as
-the request before it is written. Pass `useRecordedTiming = true` to keep the recorded delays, e.g. to
-reproduce a timeout; in `runTest` they run in virtual time.
+the request before it is written. The space that the driver sends to interrupt a busy adapter after a
+timeout is ignored if the recording doesn't have it, as in recordings of older versions. Pass
+`useRecordedTiming = true` to keep the recorded delays, e.g. to reproduce a timeout; in `runTest` they
+run in virtual time.
 
 ## What it does differently
 
 - **Cancellation-safe.** Once a request is on the wire, its reply is always read to the `>` prompt,
   even if the caller is cancelled (e.g. a screen closes). Otherwise every later reply is shifted by
-  one: the classic "my RPM shows the coolant temperature" bug.
+  one: the classic "my RPM shows the coolant temperature" bug. After a timeout, an adapter that is still
+  busy is interrupted first, because it would cut the next command short.
 - **Several ECUs.** Headers are on (`ATH1`), so replies from the engine, gearbox, ABS… are kept apart
   per ECU address, and CAN multi-frame (ISO-TP) messages are reassembled per ECU. Padding bytes and
   "response pending" (`7F xx 78`) replies are handled.
