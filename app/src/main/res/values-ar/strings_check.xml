@@ -4,6 +4,7 @@
     <!-- Used-car check: verdict, findings (check/UsedCarCheck.kt) and the shared report. -->
     <string name="check_verdict_problems">وُجدت مشكلات</string>
     <string name="check_verdict_closer_look">تستحق فحصًا أدق</string>
+    <string name="check_verdict_incomplete">لم يُبلَّغ عن أي مشكلة، لكن الفحص غير مكتمل</string>
     <string name="check_verdict_nothing">لم يُبلَّغ عن أي مشكلة</string>
     <string name="check_limits">يقرأ هذا الفحص ما تُبلغ عنه إلكترونيات السيارة. لا يمكنه رؤية التآكل الميكانيكي أو الصدأ أو أضرار الحوادث، ولا يمكنه التحقق من عدد الكيلومترات. اطلب من ميكانيكي فحص السيارة قبل الشراء.</string>
     <string name="check_mil_on_title">ضوء فحص المحرك مضاء</string>
@@ -31,7 +32,7 @@
     </plurals>
     <string name="check_pending_detail">ظهر مرة واحدة ولم يتأكد بعد. وغالبًا ما يكون أول علامة على عودة عطل بعد مسح الرموز: %1$s</string>
     <string name="check_pending_unknown_title">تعذّرت قراءة رموز الأعطال المعلَّقة</string>
-    <string name="check_pending_unknown_detail">لم تُبلغ وحدة تحكم المحرك هل لديها رموز معلَّقة. وقد يغيب هنا عطل ظهر مرة واحدة فقط.</string>
+    <string name="check_pending_unknown_detail">قد يوجد بعضها. وقد يغيب هنا عطل ظهر مرة واحدة فقط.</string>
     <string name="check_readiness_missing_title">لم يُبلغ المحرك عن اختباراته الذاتية</string>
     <string name="check_readiness_missing_detail">لم تأتِ إجابة عن مراقبات الجاهزية (PID 01).</string>
     <string name="check_clear_unknown_title">لا تُبيّن السيارة متى مُسحت الرموز آخر مرة</string>
