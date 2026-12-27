@@ -57,6 +57,15 @@ fun requestFailedMessage(e: ObdException, @StringRes refused: Int): UiText = whe
     else -> uiText(R.string.msg_request_failed, failureReason(e))
 }
 
+/**
+ * The same for requests to a single module, which need commands that some clone adapters don't know. Only
+ * a `?` to one of those is the adapter refusing, said with [refused] (its %1$s is the command and reply).
+ */
+fun moduleRequestFailedMessage(e: ObdException, @StringRes refused: Int): UiText = when {
+    e is AdapterErrorException && e.command.startsWith("AT") && "?" in e.reply -> uiText(refused, e.message.orEmpty())
+    else -> uiText(R.string.msg_request_failed, failureReason(e))
+}
+
 /** The message for a connection that found the adapter but not the car. */
 fun carNotReachedMessage(e: EcuNotRespondingException): UiText {
     return when {

@@ -96,7 +96,7 @@ fun DtcScreen(
             item { FreezeFrameCard(dtc.freezeFrame) }
             item {
                 dtc.readiness?.let { ReadinessCard(it) } ?: Text(
-                    stringResource(R.string.codes_readiness_no_answer),
+                    stringResource(R.string.codes_readiness_unknown),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -144,7 +144,7 @@ private fun FreezeFrameCard(freezeFrame: FreezeFrame?) {
             // A local copy: properties from another module (the OBD library) can't be smart-cast.
             val dtc = freezeFrame?.dtc
             when {
-                freezeFrame == null -> Muted(stringResource(R.string.codes_freeze_frame_unavailable))
+                freezeFrame == null -> Muted(stringResource(R.string.codes_freeze_frame_unknown))
                 dtc == null -> Muted(stringResource(R.string.codes_freeze_frame_none))
                 else -> {
                     Text(
@@ -154,7 +154,7 @@ private fun FreezeFrameCard(freezeFrame: FreezeFrame?) {
                     DtcDescriptions.describe(dtc).description?.let { Muted("$dtc: $it") }
                     Muted(stringResource(R.string.codes_freeze_frame_hint))
                     if (freezeFrame.values.isEmpty()) {
-                        Muted(stringResource(R.string.codes_freeze_frame_no_values))
+                        Muted(stringResource(R.string.codes_freeze_frame_values_unknown))
                     }
                     val units = LocalUnits.current
                     freezeFrame.values.forEach { value ->

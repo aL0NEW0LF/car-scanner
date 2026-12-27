@@ -52,7 +52,7 @@
     <string name="connect_protocol">Protocole\u00A0: %1$s</string>
     <string name="connect_battery">Batterie (à la prise OBD)\u00A0: %1$s</string>
     <string name="connect_vin">VIN\u00A0: %1$s</string>
-    <string name="connect_not_reported">non communiqué</string>
+    <string name="connect_value_unknown">lecture impossible</string>
     <string name="connect_supported_pids">PID en direct pris en charge\u00A0: %1$s</string>
     <string name="connect_ecus_answering">Calculateurs qui répondent\u00A0: %1$s</string>
     <string name="connect_disconnect">Déconnecter</string>

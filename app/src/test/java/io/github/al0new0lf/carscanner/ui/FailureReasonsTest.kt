@@ -84,6 +84,27 @@ class FailureReasonsTest {
     }
 
     @Test
+    fun onlyAnUnknownCommandIsTheAdapterRefusing() {
+        fun message(e: ObdException) = moduleRequestFailedMessage(e, R.string.msg_check_adapter_refused_module_command).inEnglish()
+
+        assertEquals(
+            "The adapter refused a command needed to address a single module (ATCRA7E8: ?).",
+            message(AdapterErrorException("ATCRA7E8", "?")),
+        )
+        assertEquals("A request to the car failed: the adapter didn't finish its reply", message(ObdTimeoutException("ATSH7E0")))
+        assertEquals(
+            "A request to the car failed: the adapter replied \"STOPPED\"",
+            message(AdapterErrorException("ATSH7E0", "STOPPED")),
+        )
+        assertEquals(
+            "A request to the car failed: the adapter replied \"CAN ERROR\"",
+            message(AdapterErrorException("22F190", "CAN ERROR")),
+        )
+        // Not a command to address a module, but the request itself.
+        assertEquals("A request to the car failed: the adapter replied \"?\"", message(AdapterErrorException("22F190", "?")))
+    }
+
+    @Test
     fun aCanErrorIsShownUnlessTheSearchHeardNothingEither() {
         val canError = AdapterErrorException("0100", "CAN ERROR")
         val asleep = notReached(can to canError, ObdProtocol.AUTO to AdapterErrorException("0100", "UNABLE TO CONNECT"))

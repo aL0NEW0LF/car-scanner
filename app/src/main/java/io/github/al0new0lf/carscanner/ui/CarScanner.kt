@@ -1027,7 +1027,7 @@ class CarScanner(private val app: Application) {
                 }
             } catch (e: ObdException) {
                 updateModules {
-                    copy(message = uiText(R.string.msg_adapter_refused_module_command, e.message.orEmpty()))
+                    copy(message = moduleRequestFailedMessage(e, R.string.msg_adapter_refused_module_command))
                 }
             } finally {
                 updateModules { copy(scanning = false) }
@@ -1189,7 +1189,7 @@ class CarScanner(private val app: Application) {
                 }
             } catch (e: ObdException) {
                 updateCarData {
-                    copy(message = uiText(R.string.msg_adapter_refused_module_command, e.message.orEmpty()))
+                    copy(message = moduleRequestFailedMessage(e, R.string.msg_adapter_refused_module_command))
                 }
             } finally {
                 updateCarData { copy(reading = false) }
@@ -1234,7 +1234,7 @@ class CarScanner(private val app: Application) {
                     null
                 } catch (e: ObdException) {
                     if (e is ConnectionLostException) throw e
-                    moduleScanProblem = uiText(R.string.msg_check_adapter_refused_module_command, e.message.orEmpty())
+                    moduleScanProblem = moduleRequestFailedMessage(e, R.string.msg_check_adapter_refused_module_command)
                     null
                 }
                 val readings = UsedCarReadings(
