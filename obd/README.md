@@ -228,8 +228,9 @@ reproduce a timeout; in `runTest` they run in virtual time.
 - **Low-level access** when you need it: `client.request(0x22, 0xF1, 0x90)` returns each ECU's
   positive reply; `client.elm.send("ATRV")` returns the adapter's raw lines, and also takes settings
   that `sendRaw` refuses because the client relies on them, such as `ATZ`. `client.request` and
-  requests sent with `sendRaw` go to all ECUs (7DF) after a module request; a header set with
-  `sendRaw("ATSH…")` stays in effect until a module request or a reconnect.
+  requests sent with `sendRaw` go to all ECUs (7DF) after a module request. A header, filter or
+  extended address set with `sendRaw("ATSH…")` applies to the requests sent with `sendRaw`, until a
+  reconnect: the client sets the defaults back for its other requests.
 
 ## Protocol support
 
