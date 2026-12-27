@@ -197,6 +197,9 @@ version can be downloaded a few minutes later. A released version must never be 
 fix mistakes with a new version. Don't push to `maven-repo` by hand. To redeploy the site, run the
 Docs workflow by hand from the release tag; it always includes the whole repository.
 
+The workflow doesn't make a release page for the library. If you write one, untick "Set as the latest
+release": GitHub shows the latest release on the repository's front page, where people look for the app.
+
 ### One-time setup
 
 Repository secrets (Settings → Secrets and variables → Actions):
