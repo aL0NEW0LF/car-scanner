@@ -12,6 +12,8 @@
     <string name="check_mil_on_driven">قُطعت بالسيارة مسافة %1$s والضوء مضاء.</string>
     <string name="check_mil_recent_title">كان ضوء فحص المحرك مضاءً مؤخرًا</string>
     <string name="check_mil_recent_detail">قُطعت بالسيارة مسافة %1$s وهو مضاء. ينطفئ من تلقاء نفسه عندما يتوقف العطل عن الظهور لفترة. اسأل البائع عن سببه.</string>
+    <string name="check_mil_recent_unread_title">تعذّرت قراءة المسافة المقطوعة وضوء فحص المحرك مضاء</string>
+    <string name="check_mil_recent_unread_detail">ربما كان الضوء مضاءً مؤخرًا ثم انطفأ من تلقاء نفسه.</string>
     <plurals name="check_stored_codes">
         <item quantity="zero">%1$s رمز عطل مخزَّن</item>
         <item quantity="one">رمز عطل مخزَّن واحد</item>
@@ -33,10 +35,12 @@
     <string name="check_pending_detail">ظهر مرة واحدة ولم يتأكد بعد. وغالبًا ما يكون أول علامة على عودة عطل بعد مسح الرموز: %1$s</string>
     <string name="check_pending_unknown_title">تعذّرت قراءة رموز الأعطال المعلَّقة</string>
     <string name="check_pending_unknown_detail">قد يوجد بعضها. وقد يغيب هنا عطل ظهر مرة واحدة فقط.</string>
-    <string name="check_readiness_missing_title">لم يُبلغ المحرك عن اختباراته الذاتية</string>
-    <string name="check_readiness_missing_detail">لم تأتِ إجابة عن مراقبات الجاهزية (PID 01).</string>
+    <string name="check_readiness_missing_title">تعذّرت قراءة الاختبارات الذاتية للمحرك</string>
+    <string name="check_readiness_missing_detail">لم تُعطِ مراقبات الجاهزية (PID 01) ردًا صالحًا.</string>
     <string name="check_clear_unknown_title">لا تُبيّن السيارة متى مُسحت الرموز آخر مرة</string>
     <string name="check_clear_unknown_detail">فهي لا تُبلغ عن المسافة ولا عن دورات التسخين منذ ذلك الحين.</string>
+    <string name="check_clear_unread_title">تعذّرت قراءة موعد آخر مسح للرموز</string>
+    <string name="check_clear_unread_detail">تحسب السيارة المسافة أو دورات التسخين منذ ذلك الحين، لكن القراءة فشلت. ربما مُسحت الرموز مؤخرًا: أعد الفحص.</string>
     <string name="check_cleared_recently_title">مُسحت الرموز مؤخرًا</string>
     <string name="check_cleared_recently_detail">منذ ذلك الحين: %1$s. مسح الرموز، أو فصل البطارية، يُطفئ أيضًا ضوء فحص المحرك، لذا قد يبقى العطل مخفيًا لفترة. اسأل البائع عن السبب، أو أعد الفحص بعد بضعة أيام من القيادة.</string>
     <string name="check_not_cleared_recently_title">لم تُمسح الرموز مؤخرًا</string>
@@ -83,7 +87,7 @@
     <string name="check_modules_unchecked_title">تعذّر فحص بعض العناوين</string>
     <string name="check_modules_unchecked_detail">أرسل المحوّل أخطاء أو ردودًا غير مكتملة عند %1$s. قد توجد هناك وحدة تحكم لها رموز أعطال لم يرها هذا الفحص: أعد تشغيله.</string>
     <string name="check_modules_unread_title">تعذّرت قراءة رموز أعطال بعض وحدات التحكم</string>
-    <string name="check_modules_unread_detail">استجابت وحدات التحكم هذه لكنها لم تُبلغ عن رموز أعطالها: %1$s. قد تكون لديها رموز لم يرها هذا الفحص.</string>
+    <string name="check_modules_unread_detail">استجابت وحدات التحكم هذه، لكن تعذّرت قراءة رموز أعطالها: %1$s. قد تكون لديها رموز لم يرها هذا الفحص.</string>
 
     <!-- %1$s: module name, %2$s: number of fault codes (also picks the plural). -->
     <plurals name="check_module_codes">
@@ -113,7 +117,7 @@
     <string name="check_report_stored">المخزَّنة: %1$s</string>
     <string name="check_report_pending">المعلَّقة: %1$s</string>
     <string name="check_report_permanent">الدائمة: %1$s</string>
-    <string name="check_report_codes_not_reported">لا تُبلغ عنها هذه السيارة</string>
+    <string name="check_report_codes_not_read">لم تُقرأ</string>
     <string name="check_report_none">لا يوجد</string>
     <string name="check_report_self_tests">الاختبارات الذاتية: اكتمل %1$s من %2$s</string>
     <string name="check_report_since_clear">منذ آخر مسح للرموز: %1$s</string>
@@ -121,7 +125,7 @@
 
     <!-- %1$s: module name, %2$s: its address pair, %3$s: its fault codes. -->
     <string name="check_report_module">%1$s (%2$s): %3$s</string>
-    <string name="check_report_module_codes_unknown">لم يُبلَّغ عن رموز الأعطال</string>
+    <string name="check_report_module_codes_unknown">لم تُقرأ رموز الأعطال</string>
     <string name="check_report_module_no_codes">لا رموز أعطال</string>
     <string name="check_report_made_with">أُنشئ باستخدام Car Scanner %1$s</string>
 </resources>

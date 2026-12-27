@@ -34,15 +34,23 @@ internal const val RECENT_CLEAR_KM = 200
 internal const val RECENT_CLEAR_WARM_UPS = 15
 internal const val RECENT_CLEAR_ENGINE_MINUTES = 300
 
+internal const val KM_WITH_MIL_ON_PID = 0x21
+internal const val WARM_UPS_SINCE_CLEAR_PID = 0x30
+internal const val KM_SINCE_CLEAR_PID = 0x31
+internal const val MINUTES_SINCE_CLEAR_PID = 0x4E
+private val SINCE_CLEAR_PIDS = setOf(WARM_UPS_SINCE_CLEAR_PID, KM_SINCE_CLEAR_PID, MINUTES_SINCE_CLEAR_PID)
+
 /** What the car reported for a used-car check. */
 data class UsedCarReadings(
     val codes: TroubleCodes,
     /** Null if the engine didn't answer PID 01. */
     val readiness: Readiness?,
-    /** PID 21, distance driven with the check-engine light on; null if not supported. */
+    /** PID 21, distance driven with the check-engine light on; null if not supported or not read. */
     val kmWithMilOn: Int? = null,
-    /** PID 4E, engine running time since the codes were cleared; null if not supported. */
+    /** PID 4E, engine running time since the codes were cleared; null if not supported or not read. */
     val minutesSinceClear: Int? = null,
+    /** The mode 01 PIDs that the car says it has: tells a value that wasn't read from one it doesn't report. */
+    val supportedPids: Set<Int> = emptySet(),
     /** The modules found by the module scan; null if it couldn't run, see [moduleScanProblem]. */
     val modules: List<ModuleScanResult>? = null,
     val moduleScanProblem: UiText? = null,
@@ -114,6 +122,8 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
                 uiText(R.string.check_mil_recent_detail, distanceUnit.text(kmWithMil)),
             ),
         )
+    } else if (r.kmWithMilOn == null && KM_WITH_MIL_ON_PID in r.supportedPids) {
+        add(notRead(uiText(R.string.check_mil_recent_unread_title), uiText(R.string.check_mil_recent_unread_detail)))
     }
 
     if (codes.stored.isNotEmpty()) {
@@ -156,7 +166,11 @@ private fun clearFindings(r: UsedCarReadings, distanceUnit: DistanceUnit): List<
     val warmUps = r.readiness?.warmUpsSinceClear
     val minutes = r.minutesSinceClear
     val since = sinceClear(km, warmUps, minutes, distanceUnit) ?: return listOf(
-        Finding(Severity.Info, uiText(R.string.check_clear_unknown_title), uiText(R.string.check_clear_unknown_detail)),
+        if (r.supportedPids.any { it in SINCE_CLEAR_PIDS }) {
+            notRead(uiText(R.string.check_clear_unread_title), uiText(R.string.check_clear_unread_detail))
+        } else {
+            Finding(Severity.Info, uiText(R.string.check_clear_unknown_title), uiText(R.string.check_clear_unknown_detail))
+        },
     )
     val recent = (km != null && km < RECENT_CLEAR_KM) ||
         (warmUps != null && warmUps < RECENT_CLEAR_WARM_UPS) ||
@@ -310,10 +324,10 @@ fun usedCarReportText(check: UsedCarCheck, appVersion: String, strings: StringSo
     appendLine()
     appendLine(words(R.string.check_report_engine_codes))
     appendLine("  " + words(R.string.check_report_stored, reportCodes(r.codes.stored)))
-    val notReported = uiText(R.string.check_report_codes_not_reported)
-    val pending = if (r.codes.pendingKnown) reportCodes(r.codes.pending) else notReported
+    val unread = uiText(R.string.check_report_codes_not_read)
+    val pending = if (r.codes.pendingKnown) reportCodes(r.codes.pending) else unread
     appendLine("  " + words(R.string.check_report_pending, pending))
-    appendLine("  " + words(R.string.check_report_permanent, r.codes.permanent?.let(::reportCodes) ?: notReported))
+    appendLine("  " + words(R.string.check_report_permanent, r.codes.permanent?.let(::reportCodes) ?: unread))
 
     r.readiness?.let { readiness ->
         appendLine()

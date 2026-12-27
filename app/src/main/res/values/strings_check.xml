@@ -13,6 +13,8 @@
     <string name="check_mil_on_driven">The car has been driven %1$s with the light on.</string>
     <string name="check_mil_recent_title">The check-engine light was on recently</string>
     <string name="check_mil_recent_detail">The car was driven %1$s with it on. It goes out by itself when a fault stops showing up for a while. Ask the seller what it was.</string>
+    <string name="check_mil_recent_unread_title">The distance driven with the check-engine light on couldn\'t be read</string>
+    <string name="check_mil_recent_unread_detail">The light may have been on recently and gone out by itself.</string>
     <plurals name="check_stored_codes">
         <item quantity="one">%1$s stored fault code</item>
         <item quantity="other">%1$s stored fault codes</item>
@@ -26,10 +28,12 @@
     <string name="check_pending_detail">Seen once, not confirmed yet. Often the first sign of a fault coming back after the codes were cleared: %1$s</string>
     <string name="check_pending_unknown_title">Pending fault codes couldn\'t be read</string>
     <string name="check_pending_unknown_detail">There may be some. A fault that has only been seen once may be missing here.</string>
-    <string name="check_readiness_missing_title">The engine didn\'t report its self-tests</string>
-    <string name="check_readiness_missing_detail">Readiness monitors (PID 01) weren\'t answered.</string>
+    <string name="check_readiness_missing_title">The engine\'s self-tests couldn\'t be read</string>
+    <string name="check_readiness_missing_detail">The readiness monitors (PID 01) gave no usable reply.</string>
     <string name="check_clear_unknown_title">The car doesn\'t say when the codes were last cleared</string>
     <string name="check_clear_unknown_detail">It doesn\'t report the distance or warm-ups since then.</string>
+    <string name="check_clear_unread_title">When the codes were last cleared couldn\'t be read</string>
+    <string name="check_clear_unread_detail">The car counts the distance or warm-ups since then, but reading them failed. The codes may have been cleared recently: run the check again.</string>
     <string name="check_cleared_recently_title">The codes were cleared recently</string>
     <string name="check_cleared_recently_detail">Since then: %1$s. Clearing the codes, or disconnecting the battery, also turns off the check-engine light, so a fault can stay hidden for a while. Ask the seller why, or check again after a few days of driving.</string>
     <string name="check_not_cleared_recently_title">The codes weren\'t cleared recently</string>
@@ -66,7 +70,7 @@
     <string name="check_modules_unchecked_detail">The adapter gave errors or unfinished replies at %1$s. A module there may have fault codes that this check didn\'t see: run it again.</string>
     <string name="check_modules_unread_title">Some modules\' fault codes couldn\'t be read</string>
     <!-- %1$s: module names. -->
-    <string name="check_modules_unread_detail">These modules answered, but didn\'t report their fault codes: %1$s. They may have some that this check didn\'t see.</string>
+    <string name="check_modules_unread_detail">These modules answered, but their fault codes couldn\'t be read: %1$s. They may have some that this check didn\'t see.</string>
 
     <!-- %1$s: module name, %2$s: number of fault codes (also picks the plural). -->
     <plurals name="check_module_codes">
@@ -89,7 +93,7 @@
     <string name="check_report_stored">Stored: %1$s</string>
     <string name="check_report_pending">Pending: %1$s</string>
     <string name="check_report_permanent">Permanent: %1$s</string>
-    <string name="check_report_codes_not_reported">not reported by this car</string>
+    <string name="check_report_codes_not_read">not read</string>
     <string name="check_report_none">none</string>
     <string name="check_report_self_tests">Self-tests: %1$s of %2$s complete</string>
     <string name="check_report_since_clear">Since the codes were last cleared: %1$s</string>
@@ -97,7 +101,7 @@
 
     <!-- %1$s: module name, %2$s: its address pair, %3$s: its fault codes. -->
     <string name="check_report_module">%1$s (%2$s): %3$s</string>
-    <string name="check_report_module_codes_unknown">fault codes not reported</string>
+    <string name="check_report_module_codes_unknown">fault codes not read</string>
     <string name="check_report_module_no_codes">no fault codes</string>
     <string name="check_report_made_with">Made with Car Scanner %1$s</string>
 </resources>
