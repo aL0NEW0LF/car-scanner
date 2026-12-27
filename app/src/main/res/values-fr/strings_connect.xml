@@ -4,6 +4,8 @@
     <string name="connect_no_bluetooth">Cet appareil n’a pas de Bluetooth.</string>
     <string name="connect_permission_needed">L’autorisation Bluetooth est nécessaire pour communiquer avec l’adaptateur ELM327.</string>
     <string name="connect_grant_permission">Autoriser le Bluetooth</string>
+    <string name="connect_allow_in_settings">Si Android ne pose plus la question, ouvrez les paramètres de l’application et autorisez «\u00A0Appareils à proximité\u00A0» dans Autorisations.</string>
+    <string name="connect_open_app_settings">Ouvrir les paramètres de l’application</string>
     <string name="connect_turn_on_bluetooth">Activer le Bluetooth</string>
 
     <!-- Setup instructions -->
@@ -34,6 +36,7 @@
     <string name="connect_wifi_address">Adresse</string>
     <string name="connect_wifi_port">Port</string>
     <string name="connect_wifi_connect">Connecter en Wi-Fi</string>
+    <string name="connect_wifi_blocked">Android ne laisse l’application joindre un adaptateur Wi-Fi qu’avec votre autorisation. Touchez de nouveau «\u00A0Connecter en Wi-Fi\u00A0» et acceptez.</string>
 
     <!-- Demo -->
     <string name="connect_demo_title">Adaptateurs de démo (sans voiture)</string>

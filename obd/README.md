@@ -76,10 +76,13 @@ ObdClient(transport).use { client -> /* same as above */ }
 ```
 
 `WifiConnector` is in `obd-core` (JVM), so it also works on desktop, e.g. against an ELM327
-emulator. On Android the app needs the `INTERNET` permission. The adapter's network has no internet
-access, so Android may route the connection over mobile data instead: bind it to the Wi-Fi network
-with `WifiConnector(socketFactory = network.socketFactory)`, where `network` comes from a
-`NetworkRequest` with `TRANSPORT_WIFI`.
+emulator. On Android the app needs the `INTERNET` permission. If it targets Android 17 (API 37) or
+later, it also needs `ACCESS_LOCAL_NETWORK` there, a runtime permission the user has to grant:
+without it, `connect()` times out as if the adapter were off.
+
+The adapter's network has no internet access, so Android may route the connection over mobile data
+instead: bind it to the Wi-Fi network with `WifiConnector(socketFactory = network.socketFactory)`,
+where `network` comes from a `NetworkRequest` with `TRANSPORT_WIFI`.
 
 ### Bluetooth LE adapters
 

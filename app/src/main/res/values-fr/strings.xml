@@ -89,6 +89,7 @@
     <string name="msg_connect_automatic_search">recherche automatique</string>
     <string name="msg_connect_ble_failed">Impossible de se connecter à %1$s en Bluetooth LE : %2$s. Vérifiez qu’il est branché, que le contact est mis et qu’aucune autre application n’y est connectée.</string>
     <string name="msg_connect_no_wifi">Le téléphone n’est pas connecté au Wi-Fi. Rejoignez le réseau Wi-Fi de l’adaptateur (souvent appelé « WiFi_OBDII » ou « V-LINK ») et réessayez.</string>
+    <string name="msg_connect_local_network_blocked">Android bloque la connexion à l’adaptateur Wi-Fi. Autorisez «\u00A0Appareils à proximité\u00A0» pour cette application dans les paramètres du téléphone et réessayez.</string>
     <string name="msg_connect_wifi_unreachable">Aucun adaptateur n’a répondu à %1$s. Vérifiez que le téléphone est sur le réseau Wi-Fi de l’adaptateur, que l’adaptateur est branché avec le contact mis, qu’aucune autre application n’y est connectée, et l’adresse (en général 192.168.0.10, port 35000).</string>
     <string name="msg_connect_failed_device">Impossible de se connecter à %1$s. Vérifiez qu’il est branché, que le contact est mis et qu’aucune autre application n’y est connectée.</string>
     <string name="msg_connect_failed">Échec de la connexion : %1$s</string>
@@ -107,6 +108,7 @@
     <string name="msg_reason_adapter_unfinished">l’adaptateur n’a pas terminé sa réponse</string>
     <string name="msg_reason_adapter_replied">l’adaptateur a répondu «\u00A0%1$s\u00A0»</string>
     <string name="msg_reason_dropped_again">la connexion a de nouveau été coupée</string>
+    <string name="msg_reason_local_network_blocked">Android bloque la connexion («\u00A0Appareils à proximité\u00A0» n’est pas autorisé)</string>
     <string name="msg_trip_start_failed">Impossible de démarrer l’enregistrement : %1$s</string>
     <string name="msg_trip_write_failed">Enregistrement arrêté : %1$s</string>
     <string name="msg_trip_connection_not_restored">La connexion à l’adaptateur a été perdue et n’a pas pu être rétablie.</string>

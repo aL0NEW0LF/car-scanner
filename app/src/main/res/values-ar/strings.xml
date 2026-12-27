@@ -89,6 +89,7 @@
     <string name="msg_connect_automatic_search">البحث التلقائي</string>
     <string name="msg_connect_ble_failed">تعذّر الاتصال بـ %1$s عبر Bluetooth LE: %2$s. تحقق من أنه موصول، وأن الإشعال في وضع التشغيل، وأنه لا يوجد تطبيق آخر متصل به.</string>
     <string name="msg_connect_no_wifi">الهاتف غير متصل بشبكة Wi-Fi. انضم إلى شبكة Wi-Fi الخاصة بالمحوّل (تُسمّى غالبًا «WiFi_OBDII» أو «V-LINK») ثم أعد المحاولة.</string>
+    <string name="msg_connect_local_network_blocked">يحظر Android الاتصال بمحوّل Wi-Fi. اسمح بإذن «الأجهزة المجاورة» لهذا التطبيق من إعدادات الهاتف ثم أعد المحاولة.</string>
     <string name="msg_connect_wifi_unreachable">لم يستجب أي محوّل على العنوان %1$s. تحقق من أن الهاتف على شبكة Wi-Fi الخاصة بالمحوّل، وأن المحوّل موصول والإشعال في وضع التشغيل، وأنه لا يوجد تطبيق آخر متصل به، ومن العنوان (عادةً 192.168.0.10، المنفذ 35000).</string>
     <string name="msg_connect_failed_device">تعذّر الاتصال بـ %1$s. تحقق من أنه موصول، وأن الإشعال في وضع التشغيل، وأنه لا يوجد تطبيق آخر متصل به.</string>
     <string name="msg_connect_failed">فشل الاتصال: %1$s</string>
@@ -110,6 +111,7 @@
     <string name="msg_reason_adapter_unfinished">لم يُكمل المحوّل رده</string>
     <string name="msg_reason_adapter_replied">ردّ المحوّل بـ «%1$s»</string>
     <string name="msg_reason_dropped_again">انقطع الاتصال مرة أخرى</string>
+    <string name="msg_reason_local_network_blocked">يحظر Android الاتصال (إذن «الأجهزة المجاورة» غير ممنوح)</string>
     <string name="msg_trip_start_failed">تعذّر بدء التسجيل: %1$s</string>
     <string name="msg_trip_write_failed">توقف التسجيل: %1$s</string>
     <string name="msg_trip_connection_not_restored">انقطع الاتصال بالمحوّل وتعذّرت استعادته.</string>

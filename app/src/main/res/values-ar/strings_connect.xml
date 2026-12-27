@@ -4,6 +4,8 @@
     <string name="connect_no_bluetooth">لا يحتوي هذا الجهاز على Bluetooth.</string>
     <string name="connect_permission_needed">يلزم إذن Bluetooth للتواصل مع محوّل ELM327.</string>
     <string name="connect_grant_permission">منح إذن Bluetooth</string>
+    <string name="connect_allow_in_settings">إذا لم يعد Android يسألك، فافتح إعدادات التطبيق واسمح بإذن «الأجهزة المجاورة» ضمن الأذونات.</string>
+    <string name="connect_open_app_settings">فتح إعدادات التطبيق</string>
     <string name="connect_turn_on_bluetooth">تشغيل Bluetooth</string>
 
     <!-- Setup instructions -->
@@ -34,6 +36,7 @@
     <string name="connect_wifi_address">العنوان</string>
     <string name="connect_wifi_port">المنفذ</string>
     <string name="connect_wifi_connect">الاتصال عبر Wi-Fi</string>
+    <string name="connect_wifi_blocked">لا يسمح Android للتطبيق بالوصول إلى محوّل Wi-Fi إلا بإذنك. اضغط على «الاتصال عبر Wi-Fi» مرة أخرى ووافق.</string>
 
     <!-- Demo -->
     <string name="connect_demo_title">محوّلات تجريبية (لا حاجة إلى سيارة)</string>
