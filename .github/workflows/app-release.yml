@@ -1,6 +1,6 @@
 name: App release
 
-# Builds the signed release APK of the app, starts it on emulators and publishes it as a GitHub Release
+# Builds the signed release APK of the app, tries it on emulators and publishes it as a GitHub Release
 # when a tag app-vX.Y.Z is pushed. The tag must match APP_VERSION in gradle.properties. See "Releasing
 # the app" in CONTRIBUTING.md for the steps and the secrets it needs.
 on:
@@ -113,6 +113,17 @@ jobs:
             notes.md
           if-no-files-found: error
 
+      - name: Build the screen tests
+        run: ./gradlew :screen-tests:assembleDebug
+
+      # An artifact of their own: the files in "release" are the ones that get published.
+      - name: Upload the screen tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen-tests
+          path: screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
+          if-no-files-found: error
+
       - name: Delete the keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
@@ -132,6 +143,7 @@ jobs:
     uses: ./.github/workflows/start-app.yml
     with:
       artifact: release
+      tests-artifact: screen-tests
 
   publish:
     name: Publish the GitHub Release

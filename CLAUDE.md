@@ -26,6 +26,15 @@ Windows use `gradlew.bat`. Configuration cache is on.
 ./gradlew updateKotlinAbi       # accept an intended public API change in obd/*/api/*.api
 ```
 
+The tests of the app's screens run on an emulator or a phone (`ANDROID_SERIAL` picks one of several), on
+whatever APK of the app is installed. `check` doesn't run them, CI does:
+
+```shell
+./gradlew :screen-tests:assembleDebug
+bash .github/scripts/start-app.sh <app.apk>   # installs and starts it
+bash .github/scripts/test-screens.sh screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
+```
+
 Per-module tests (KMP modules only have a JVM target, so their tests run as `jvmTest`):
 
 ```shell
@@ -46,6 +55,10 @@ Gradle project paths don't match directories: `:obd-core` → `obd/core`, `:obd-
 `obd/android`, `:obd-simulator` → `obd/simulator`, `:obd-signalsets` → `obd/signalsets` (see
 `settings.gradle.kts`).
 
+- **`screen-tests`** goes through the app's tabs with the demo car, using UiAutomator and the English texts
+  on screen: when you change one of those texts, or a tab, check `ScreensTest`. It is a module that runs in
+  its own process so that it can test the release APK, whatever key signed it (tests in
+  `app/src/androidTest` can't). It must never confirm a write.
 - **`obd/` must never depend on `app/`.** It is designed to be split out with
   `git subtree split --prefix=obd` and keeps its own `LICENSE` and `README.md`.
 - **`obd-core`** is Kotlin Multiplatform (JVM target only for now). `commonMain` must not use
@@ -161,8 +174,9 @@ separator).
   tag `app-vX.Y.Z` matching `APP_VERSION` in `gradle.properties` (`versionCode` is derived from it).
   The signing key only comes from secrets / Gradle properties; never commit a keystore. Only the
   release build goes through R8 (rules in `app/src/main/keepRules`), so CI and the release workflow
-  start it on Android 12 and 17 emulators (`start-app.yml`, which runs `.github/scripts/start-app.sh`).
-  That covers the first screen only: try the rest by hand when a change could break under R8.
+  try it on Android 12 and 17 emulators (`start-app.yml`): it must start, then `screen-tests` goes through
+  every tab with the demo car. That leaves out real adapters, OBDb downloads, sharing and saving files, and
+  the other languages: try those by hand when a change could break them under R8.
 
 ## Conventions
 

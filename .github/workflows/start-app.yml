@@ -1,13 +1,18 @@
 name: Start the app
 
 # Starts a signed release APK on two emulators: the oldest Android version the app runs on, and the one it
-# targets. CI and the app release call this. Only the release build goes through the code optimiser (R8), so
-# every other check can pass while it crashes at launch, as the published 0.1.0 did.
+# targets. Then goes through all its tabs with the demo car (screen-tests/). CI and the app release call
+# this. Only the release build goes through the code optimiser (R8), so every other check can pass while it
+# crashes at launch, as the published 0.1.0 did, or on one of its screens.
 on:
   workflow_call:
     inputs:
       artifact:
         description: The uploaded artifact that holds the APK
+        type: string
+        required: true
+      tests-artifact:
+        description: The uploaded artifact that holds the APK of the screen tests, and nothing else
         type: string
         required: true
 
@@ -35,6 +40,11 @@ jobs:
         with:
           name: ${{ inputs.artifact }}
           path: apk
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.tests-artifact }}
+          path: tests
 
       - name: Create the emulator
         run: |
@@ -65,6 +75,20 @@ jobs:
             fi
             sleep 2
           done
+          # A slow emulator's "System UI isn't responding" would cover the app. The checks notice crashes.
+          adb shell settings put global hide_error_dialogs 1
 
       - name: Start the app
         run: bash .github/scripts/start-app.sh apk/*.apk
+
+      - name: Go through its screens
+        timeout-minutes: 8
+        run: bash .github/scripts/test-screens.sh tests/*.apk
+
+      - name: Upload what the failed test left
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen-tests-android-${{ matrix.android }}
+          path: build/screen-tests
+          if-no-files-found: ignore
