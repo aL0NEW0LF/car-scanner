@@ -18,6 +18,14 @@ class ChartMathTest {
     }
 
     @Test
+    fun lowPlotsGetFewerTicks() {
+        assertEquals("portrait", 4, ChartMath.tickCount(plotHeight = 172f, labelHeight = 16))
+        assertEquals("landscape", 2, ChartMath.tickCount(plotHeight = 52f, labelHeight = 16))
+        assertEquals("very low", 1, ChartMath.tickCount(plotHeight = 10f, labelHeight = 16))
+        assertEquals(listOf(0.0, 1000.0, 2000.0, 3000.0), ChartMath.niceTicks(780.0, 2600.0, targetCount = 2).values)
+    }
+
+    @Test
     fun narrowVoltageRange() {
         val t = ChartMath.niceTicks(14.1, 14.2)
         assertEquals(14.1, t.min, 1e-9)
