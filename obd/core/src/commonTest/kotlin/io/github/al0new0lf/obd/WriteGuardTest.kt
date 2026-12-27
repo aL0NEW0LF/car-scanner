@@ -14,6 +14,8 @@ class WriteGuardTest {
         "04", " 0 4 ", "041", // 1: how many replies the adapter waits for
         "08 01", "11 01", "14 FF FF FF", "27 01", "28 03 01", "2e f1 90 41", "2F 01 00 03", "31 01 FF 00",
         "34 00 44", "35 00 44", "36 01", "37", "38 02", "3B 01", "3D 14", "85 02",
+        // A secured request, whatever it carries, and another speed for the bus.
+        "84 00 11 01", "84", "87 01 12", "87 03",
         // Only in KWP2000.
         "30 01 07", "32 01", "39 01",
         // Only on GM cars: device control and programming mode.
