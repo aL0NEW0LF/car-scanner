@@ -683,12 +683,14 @@ public class ObdClient(
          * Services that change the car's state: OBD clear codes (04) and on-board tests (08); UDS and
          * KWP2000 ECU reset (11), clear DTCs (14), security access (27), communication control (28),
          * write data (2E, 3B), I/O control (2F, 30), routines (31, 32, 38, 39), downloads, uploads and
-         * file transfer (34-38), write memory (3D) and DTC settings (85). In GM's own set, which shares most of
-         * these numbers: programming mode (A5) and device control (AE), which moves actuators.
+         * file transfer (34-38), write memory (3D), DTC settings (85) and the speed of the bus (87). Also secured
+         * requests (84): they carry another request, encrypted, so the guard can't tell what it does. In GM's
+         * own set, which shares most of these numbers: programming mode (A5) and device control (AE), which
+         * moves actuators.
          */
         val WRITE_SERVICES = setOf(
             0x04, 0x08, 0x11, 0x14, 0x27, 0x28, 0x2E, 0x2F, 0x30, 0x31, 0x32,
-            0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3B, 0x3D, 0x85, 0xA5, 0xAE,
+            0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3B, 0x3D, 0x84, 0x85, 0x87, 0xA5, 0xAE,
         )
 
         /**
