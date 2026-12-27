@@ -149,7 +149,11 @@ jobs:
 
       - name: Publish the GitHub Release
         run: |
+          # Otherwise GitHub lists the changes since the latest tag, which may be one of the library's.
+          previous=$(gh release list --limit 200 --exclude-drafts --json tagName \
+            --jq '[.[].tagName | select(startswith("app-v"))] | first // empty')
           gh release create "$GITHUB_REF_NAME" carscanner-*.apk carscanner-*.apk.sha256 \
+            ${previous:+--notes-start-tag "$previous"} \
             --verify-tag \
             --title "Car Scanner ${GITHUB_REF_NAME#app-v}" \
             --notes-file notes.md \
