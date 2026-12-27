@@ -7,6 +7,7 @@ import io.github.al0new0lf.obd.EcuNotRespondingException
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.ModuleScanReport
 import io.github.al0new0lf.obd.ModuleScanResult
+import io.github.al0new0lf.obd.NegativeResponseException
 import io.github.al0new0lf.obd.NoDataException
 import io.github.al0new0lf.obd.ObdException
 import io.github.al0new0lf.obd.ObdOptions
@@ -65,6 +66,21 @@ class FailureReasonsTest {
         val e = notReached(can to timeout, can to timeout, ObdProtocol.AUTO to timeout)
         assertEquals(uiText(R.string.msg_connect_adapter_unfinished), carNotReachedMessage(e))
         assertEquals("the adapter didn't finish its reply", carNotReachedReason(e).inEnglish())
+    }
+
+    @Test
+    fun onlyANegativeResponseIsTheCarRefusing() {
+        fun message(e: ObdException) = requestFailedMessage(e, R.string.msg_car_refused_the_request).inEnglish()
+
+        assertEquals(
+            "The car refused the request: ECU refused service 03: conditions not correct (22)",
+            message(NegativeResponseException(0x03, 0x22)),
+        )
+        assertEquals("A request to the car failed: the adapter didn't finish its reply", message(ObdTimeoutException("03")))
+        assertEquals(
+            "A request to the car failed: the adapter replied \"CAN ERROR\"",
+            message(AdapterErrorException("03", "CAN ERROR")),
+        )
     }
 
     @Test

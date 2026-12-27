@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** A transport that answers each command with a scripted reply after a scripted delay (virtual time). */
-private class ScriptedTransport(
+internal class ScriptedTransport(
     private val now: () -> Long,
     private val script: (String) -> Pair<String, Duration>,
 ) : ObdTransport {

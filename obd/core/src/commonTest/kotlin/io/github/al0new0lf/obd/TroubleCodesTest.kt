@@ -1,11 +1,13 @@
 package io.github.al0new0lf.obd
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 /** No answer to a request for fault codes must not read as "no codes". */
 class TroubleCodesTest {
@@ -76,5 +78,81 @@ class TroubleCodesTest {
             assertFalse(codes.pendingKnown)
         }
         assertFalse(kLine(zeroCodes, "07" to listOf("7F 07 11")).readTroubleCodes().pendingKnown)
+    }
+
+    private val storedCode = "03" to listOf("43 01 03 01")
+    private val pendingCode = "07" to listOf("47 01 01 71")
+    private val permanentCode = "0A" to listOf("4A 01 04 20")
+
+    /** A null [reply] is silence: the adapter doesn't even finish. */
+    private fun failing(command: String, reply: List<String>?) = ObdClient(
+        ScriptedAdapter(
+            replies = mapOf(storedCode, pendingCode, permanentCode, zeroCodes),
+            firstReplies = mapOf(command to listOf(reply)),
+        ),
+    )
+
+    private val adapterFailures = listOf(listOf("CAN ERROR"), listOf("STOPPED"), null)
+
+    @Test
+    fun aFailureOnThePendingCodesKeepsTheOthers() = runTest {
+        for (reply in adapterFailures) {
+            val expected = TroubleCodes(listOf("P0301"), emptyList(), listOf("P0420"), pendingKnown = false)
+            assertEquals(expected, failing("07", reply).readTroubleCodes(), "$reply")
+        }
+    }
+
+    /** Silence means "no codes" on K-line; an error or an unfinished reply doesn't. */
+    @Test
+    fun onKLineAnAdapterErrorIsNotSilence() = runTest {
+        assertFalse(kLine(zeroCodes, "07" to listOf("BUS ERROR")).readTroubleCodes().pendingKnown)
+    }
+
+    @Test
+    fun aFailureOnThePermanentCodesKeepsTheOthers() = runTest {
+        for (reply in adapterFailures) {
+            val expected = TroubleCodes(listOf("P0301"), listOf("P0171"), permanent = null, pendingKnown = true)
+            assertEquals(expected, failing("0A", reply).readTroubleCodes(), "$reply")
+        }
+    }
+
+    /** Even if the car counts no codes: that only stands in for a car that stays silent or refuses. */
+    @Test
+    fun aFailureOnTheStoredCodesIsAnError() = runTest {
+        assertFailsWith<AdapterErrorException> { failing("03", listOf("CAN ERROR")).readTroubleCodes() }
+        assertFailsWith<ObdTimeoutException> { failing("03", null).readTroubleCodes() }
+    }
+
+    @Test
+    fun aConnectionLostHalfwayIsAnError() = runTest {
+        for (lostAt in listOf("07", "0A")) {
+            val adapter = ScriptedAdapter(mapOf(storedCode, pendingCode, permanentCode))
+            val dropping = object : ObdTransport by adapter {
+                override suspend fun write(bytes: ByteArray) {
+                    if (bytes.decodeToString().trimEnd('\r') == lostAt) throw ConnectionLostException()
+                    adapter.write(bytes)
+                }
+            }
+            assertFailsWith<ConnectionLostException>(lostAt) { ObdClient(dropping).readTroubleCodes() }
+        }
+    }
+
+    /** The reply to 07 comes after its timeout: it must not be read as the permanent codes. */
+    @OptIn(ExperimentalCoroutinesApi::class) // TestCoroutineScheduler.currentTime
+    @Test
+    fun aLateReplyIsNotTakenForTheNextOne() = runTest {
+        val replies = mapOf(storedCode, pendingCode, permanentCode)
+        val late = ObdOptions().commandTimeout + 500.milliseconds
+        val transport = ScriptedTransport({ testScheduler.currentTime }) { command ->
+            val lines = replies[command] ?: listOf("OK")
+            lines.joinToString("") { "$it\r" } + "\r>" to if (command == "07") late else 50.milliseconds
+        }
+
+        val codes = ObdClient(transport).readTroubleCodes()
+
+        assertEquals(listOf("P0301"), codes.stored)
+        assertFalse(codes.pendingKnown)
+        assertEquals(listOf("P0420"), codes.permanent)
+        assertEquals(listOf("03", "07", "0A"), transport.sent.filterNot { it.startsWith("AT") })
     }
 }

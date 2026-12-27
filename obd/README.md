@@ -67,8 +67,10 @@ ObdClient(transport).use { client ->
 
 A car that doesn't answer isn't reported as a car without codes: `readTroubleCodes()` throws
 `NoDataException` (e.g. the ignition was turned off), or `NegativeResponseException` if the car refuses,
-unless its own count (PID 01) says that there are none. If only the pending codes couldn't be read,
-`codes.pendingKnown` is false.
+unless its own count (PID 01) says that there are none. An adapter error or a timeout there throws too.
+Once the stored codes are read, they aren't lost to a later failure other than a dropped connection: if
+the pending codes couldn't be read, for whatever reason, `codes.pendingKnown` is false; if the permanent
+ones couldn't, `codes.permanent` is null (most often because the car doesn't support them).
 
 ### Wi-Fi adapters
 

@@ -131,6 +131,8 @@
     <string name="msg_car_silent">The car didn\'t answer. Turn the ignition ON (or start the engine) and retry.</string>
     <string name="msg_car_refused_the_request">The car refused the request: %1$s</string>
     <string name="msg_car_refused_a_request">The car refused a request: %1$s</string>
+    <!-- %1$s: one of the msg_reason_ texts. -->
+    <string name="msg_request_failed">A request to the car failed: %1$s</string>
     <string name="msg_modules_none_answered">No module answered. Check that the ignition is ON. Modules outside the standard addresses need their address pair added below.</string>
     <string name="msg_modules_not_checked">The addresses couldn\'t be checked: the adapter gave errors or unfinished replies. Disconnect, unplug the adapter, plug it back in and scan again.</string>
     <string name="msg_scan_stopped">Scan stopped.</string>

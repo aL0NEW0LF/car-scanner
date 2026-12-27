@@ -86,9 +86,15 @@ public data class TroubleCodes(
     val stored: List<String>,
     /** Mode 07: detected once, not confirmed yet. Empty, too, when they couldn't be read: see [pendingKnown]. */
     val pending: List<String>,
-    /** Mode 0A: can't be cleared with a scan tool. Null when the ECU doesn't support mode 0A. */
+    /**
+     * Mode 0A: can't be cleared with a scan tool. Null when they couldn't be read: usually because the
+     * ECU doesn't support mode 0A, but also after an adapter error or a timeout.
+     */
     val permanent: List<String>?,
-    /** False if the car didn't answer mode 07, or refused it: there may be [pending] codes that it didn't report. */
+    /**
+     * False if the car didn't answer mode 07 or refused it, or if the adapter reported an error or didn't
+     * finish its reply in time: there may be [pending] codes that aren't in the list.
+     */
     val pendingKnown: Boolean = true,
 )
 

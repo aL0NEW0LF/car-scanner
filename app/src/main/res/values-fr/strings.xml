@@ -127,6 +127,8 @@
     <string name="msg_car_silent">La voiture n’a pas répondu. Mettez le contact (ou démarrez le moteur) et réessayez.</string>
     <string name="msg_car_refused_the_request">La voiture a refusé la requête : %1$s</string>
     <string name="msg_car_refused_a_request">La voiture a refusé une requête : %1$s</string>
+    <!-- %1$s: one of the msg_reason_ texts. -->
+    <string name="msg_request_failed">Une requête à la voiture a échoué : %1$s</string>
     <string name="msg_modules_none_answered">Aucun calculateur n’a répondu. Vérifiez que le contact est mis. Les calculateurs hors des adresses standard doivent avoir leur paire d’adresses ajoutée ci-dessous.</string>
     <string name="msg_modules_not_checked">Les adresses n’ont pas pu être vérifiées\u00A0: l’adaptateur a renvoyé des erreurs ou des réponses incomplètes. Déconnectez-vous, débranchez l’adaptateur, rebranchez-le et relancez la recherche.</string>
     <string name="msg_scan_stopped">Recherche arrêtée.</string>

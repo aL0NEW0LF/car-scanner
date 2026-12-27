@@ -87,7 +87,7 @@ fun DtcScreen(
                     CodeSection(stringResource(R.string.codes_section_permanent), permanent)
                 } else {
                     Text(
-                        stringResource(R.string.codes_permanent_unsupported),
+                        stringResource(R.string.codes_permanent_unknown),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
