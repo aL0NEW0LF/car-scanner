@@ -59,6 +59,7 @@ import io.github.al0new0lf.obd.EcuNotRespondingException
 import io.github.al0new0lf.obd.FreezeFrame
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.ModuleScanResult
+import io.github.al0new0lf.obd.NoDataException
 import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdException
 import io.github.al0new0lf.obd.ObdOptions
@@ -949,7 +950,14 @@ class CarScanner(private val app: Application) {
 
     fun clearTroubleCodes() = launchDtcAction { session ->
         session.clearTroubleCodes()
-        readDiagnostics(session, message = uiText(R.string.msg_codes_cleared))
+        try {
+            readDiagnostics(session, message = uiText(R.string.msg_codes_cleared))
+        } catch (e: ConnectionLostException) {
+            throw e
+        } catch (_: ObdException) {
+            // Without the codes read before: they are gone.
+            DtcState(message = uiText(R.string.msg_codes_cleared_not_read))
+        }
     }
 
     private suspend fun readDiagnostics(session: ObdClient, message: UiText?) = DtcState(
@@ -971,6 +979,9 @@ class CarScanner(private val app: Application) {
             } catch (_: ConnectionLostException) {
                 onConnectionLost(session)
                 DtcState(message = uiText(R.string.msg_connection_lost))
+            } catch (_: NoDataException) {
+                // Without the codes read before: under this message, they could pass for the car's answer.
+                DtcState(message = uiText(R.string.msg_car_silent))
             } catch (e: ObdException) {
                 _state.value.dtc.copy(loading = false, message = uiText(R.string.msg_car_refused_the_request, e.message.orEmpty()))
             }
@@ -1241,6 +1252,8 @@ class CarScanner(private val app: Application) {
             } catch (_: ConnectionLostException) {
                 onConnectionLost(session)
                 updateCheck { copy(message = uiText(R.string.msg_connection_lost)) }
+            } catch (_: NoDataException) {
+                updateCheck { copy(message = uiText(R.string.msg_car_silent)) }
             } catch (e: ObdException) {
                 updateCheck { copy(message = uiText(R.string.msg_car_refused_a_request, e.message.orEmpty())) }
             } finally {

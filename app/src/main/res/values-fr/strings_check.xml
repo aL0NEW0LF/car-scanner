@@ -24,6 +24,8 @@
         <item quantity="other">%1$s codes défaut en attente</item>
     </plurals>
     <string name="check_pending_detail">Vu une fois, pas encore confirmé. Souvent le premier signe d’un défaut qui revient après l’effacement des codes : %1$s</string>
+    <string name="check_pending_unknown_title">Les codes défaut en attente n’ont pas pu être lus</string>
+    <string name="check_pending_unknown_detail">Le calculateur moteur n’a pas indiqué s’il en a. Un défaut vu une seule fois peut manquer ici.</string>
     <string name="check_readiness_missing_title">Le moteur n’a pas indiqué ses autotests</string>
     <string name="check_readiness_missing_detail">Les moniteurs de préparation (PID 01) n’ont pas répondu.</string>
     <string name="check_clear_unknown_title">La voiture n’indique pas quand les codes ont été effacés pour la dernière fois</string>
@@ -64,6 +66,8 @@
     <string name="check_no_other_module_detail">Les calculateurs hors des adresses OBD standard doivent avoir leur adresse ajoutée dans l’onglet Calculateurs.</string>
     <string name="check_modules_unchecked_title">Certaines adresses n’ont pas pu être vérifiées</string>
     <string name="check_modules_unchecked_detail">L’adaptateur a renvoyé des erreurs ou des réponses incomplètes pour %1$s. Un calculateur à cet endroit peut avoir des codes défaut que ce contrôle n’a pas vus\u00A0: relancez-le.</string>
+    <string name="check_modules_unread_title">Les codes défaut de certains calculateurs n’ont pas pu être lus</string>
+    <string name="check_modules_unread_detail">Ces calculateurs ont répondu, mais sans indiquer leurs codes défaut\u00A0: %1$s. Ils peuvent en avoir que ce contrôle n’a pas vus.</string>
 
     <!-- %1$s: module name, %2$s: number of fault codes (also picks the plural). -->
     <plurals name="check_module_codes">
@@ -87,7 +91,7 @@
     <string name="check_report_stored">Mémorisés : %1$s</string>
     <string name="check_report_pending">En attente : %1$s</string>
     <string name="check_report_permanent">Permanents : %1$s</string>
-    <string name="check_report_permanent_unsupported">non indiqués par cette voiture</string>
+    <string name="check_report_codes_not_reported">non indiqués par cette voiture</string>
     <string name="check_report_none">aucun</string>
     <string name="check_report_self_tests">Autotests : %1$s sur %2$s terminés</string>
     <string name="check_report_since_clear">Depuis le dernier effacement des codes : %1$s</string>
