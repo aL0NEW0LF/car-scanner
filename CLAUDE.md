@@ -112,6 +112,9 @@ separator).
   handshake, backing off per `ReconnectPolicy`. Clients of a dropped connection are cut off so a
   late request can't land in the new handshake. One `RecordingTransport` spans all reconnections,
   so the session log shows the `LOST` and what followed. A recording trip stays open across the gap.
+- **Wi-Fi adapters** (`obd/WifiAdapter.kt`) need the `ACCESS_LOCAL_NETWORK` runtime permission on Android
+  17 and later, asked for when the user connects. Older versions don't know it and report it as denied,
+  so only check it through `localNetworkPermission`.
 - Candidate dashboard PIDs are in `obd/LivePids.kt` (`DASHBOARD_PIDS`), filtered by what the ECU
   reports supported; user order/visibility persists in `DashboardPrefs` (SharedPreferences).
 - **Trips**: `TripRecordingService` is a `connectedDevice` foreground service that only keeps the
