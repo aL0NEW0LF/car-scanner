@@ -192,12 +192,43 @@ public class ObdClient(
         return wanted.mapNotNull { pid -> values[pid]?.let { pid to it } }.toMap()
     }
 
-    /** Stored, pending and permanent fault codes from every ECU that answered. */
-    public suspend fun readTroubleCodes(): TroubleCodes = TroubleCodes(
-        stored = readCodes(0x03) ?: emptyList(),
-        pending = readCodes(0x07) ?: emptyList(),
-        permanent = readCodes(0x0A),
-    )
+    /**
+     * Stored, pending and permanent fault codes from every ECU that answered.
+     *
+     * No answer isn't taken for "no codes": without one to the stored codes (mode 03), they are only
+     * reported as empty if the car confirms it with the number of codes in PID 01. Pending codes that
+     * couldn't be read make [TroubleCodes.pendingKnown] false.
+     *
+     * @throws NoDataException if the car doesn't answer, e.g. with the ignition off.
+     * @throws NegativeResponseException if it refuses to report its stored codes.
+     */
+    public suspend fun readTroubleCodes(): TroubleCodes {
+        val stored = try {
+            requestCodes(0x03)
+        } catch (e: NoDataException) {
+            if (!reportsZeroCodes()) throw e
+            emptyList()
+        } catch (e: NegativeResponseException) {
+            if (!reportsZeroCodes()) throw e
+            emptyList()
+        }
+        val pending = try {
+            requestCodes(0x07)
+        } catch (_: NoDataException) {
+            // On K-line and J1850, a car without codes may stay silent. On CAN it has to answer.
+            if (bus.isCan) null else emptyList()
+        } catch (_: NegativeResponseException) {
+            null
+        }
+        val permanent = try {
+            requestCodes(0x0A)
+        } catch (_: NoDataException) {
+            null
+        } catch (_: NegativeResponseException) {
+            null // service not supported (typical on cars before ~2010)
+        }
+        return TroubleCodes(stored, pending.orEmpty(), permanent, pendingKnown = pending != null)
+    }
 
     /**
      * Mode 02 freeze frame [frame] (usually only 0 exists): the code that triggered it and every
@@ -405,15 +436,16 @@ public class ObdClient(
         return result
     }
 
-    private suspend fun readCodes(service: Int): List<String>? {
-        val responses = try {
-            request(service)
-        } catch (_: NoDataException) {
-            return if (service == 0x0A) null else emptyList()
-        } catch (_: NegativeResponseException) {
-            return null // service not supported (typical for mode 0A on cars before ~2010)
-        }
-        return responses.flatMap { decodeCodes(it.data) }.distinct()
+    private suspend fun requestCodes(service: Int): List<String> =
+        request(service).flatMap { decodeCodes(it.data) }.distinct()
+
+    /** Whether every ECU that answers PID 01 counts no stored codes there; false if none does. */
+    private suspend fun reportsZeroCodes(): Boolean = try {
+        request(0x01, 0x01).all { response -> response.data.getOrNull(2)?.let { it and 0x7F } == 0 }
+    } catch (e: ConnectionLostException) {
+        throw e
+    } catch (_: ObdException) {
+        false
     }
 
     /** CAN replies carry a count byte after the service byte; older protocols don't. */
