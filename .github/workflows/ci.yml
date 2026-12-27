@@ -109,9 +109,20 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
+      - name: Build the screen tests
+        run: ./gradlew :screen-tests:assembleDebug
+
+      - name: Upload the screen tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen-tests
+          path: screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
+          if-no-files-found: error
+
   start-release-apk:
     name: Start the release APK
     needs: release-apk
     uses: ./.github/workflows/start-app.yml
     with:
       artifact: app-release-throwaway-key
+      tests-artifact: screen-tests
