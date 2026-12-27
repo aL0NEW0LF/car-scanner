@@ -77,8 +77,8 @@ automatically if it is missing (`gradle/gradle-daemon-jvm.properties`).
 The API docs of the latest library release are at <https://al0new0lf.github.io/obd-kotlin/>.
 
 On Windows, use `gradlew.bat`. CI (GitHub Actions) runs `check`, builds the debug APK and the API
-docs, and starts the release build on Android 12 and 17 emulators, on every push to `main` and on
-every pull request.
+docs, and goes through the tabs of the release build on Android 12 and 17 emulators, on every push to
+`main` and on every pull request.
 
 ## Safety
 
