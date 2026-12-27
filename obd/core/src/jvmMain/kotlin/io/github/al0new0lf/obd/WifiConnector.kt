@@ -17,10 +17,14 @@ import kotlin.time.Duration.Companion.seconds
  * [DEFAULT_HOST]:[DEFAULT_PORT] on the access point they create. Join that Wi-Fi network first.
  * This also works with any ELM327 reachable over TCP, such as a desktop emulator.
  *
- * On Android the app needs the INTERNET permission. The adapter's network has no internet access,
- * so Android may send the connection over mobile data instead. To prevent that, pass the Wi-Fi
- * network's factory as [socketFactory] (`network.socketFactory`, with the `Network` obtained from a
- * `NetworkRequest` with `TRANSPORT_WIFI`).
+ * On Android the app needs the INTERNET permission. If it targets Android 17 (API 37) or later, it
+ * also needs ACCESS_LOCAL_NETWORK there, granted by the user: without it, [connect] times out as if
+ * the adapter were off.
+ *
+ * The adapter's network has no internet access, so Android may send the connection over mobile data
+ * instead. To prevent that, pass the Wi-Fi network's factory as [socketFactory]
+ * (`network.socketFactory`, with the `Network` obtained from a `NetworkRequest` with
+ * `TRANSPORT_WIFI`).
  *
  * @param socketFactory creates the socket. Defaults to the system factory.
  * @param connectTimeout how long to wait for the adapter to accept the connection. Cancelling
