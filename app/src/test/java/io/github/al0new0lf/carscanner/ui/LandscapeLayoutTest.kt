@@ -24,14 +24,16 @@ class LandscapeLayoutTest {
     }
 
     @Test
-    fun onlyPhonesInLandscapePutTheGaugesBesideTheTiles() {
+    fun gaugesGoBesideTheTilesInLandscape() {
         assertTrue(LandscapeLayout.isSideBySide(914f, 411f))
         assertTrue(LandscapeLayout.isSideBySide(640f, 360f))
         assertTrue("411 dp high phone with the smallest display size", LandscapeLayout.isSideBySide(1079f, 485f))
         assertTrue("448 dp high phone with the smallest display size", LandscapeLayout.isSideBySide(1173f, 527f))
         assertFalse("portrait", LandscapeLayout.isSideBySide(411f, 914f))
-        assertFalse("tablet", LandscapeLayout.isSideBySide(1280f, 800f))
-        assertFalse("small tablet", LandscapeLayout.isSideBySide(960f, 600f))
+        assertTrue("tablet", LandscapeLayout.isSideBySide(1280f, 800f))
+        assertTrue("small tablet", LandscapeLayout.isSideBySide(960f, 600f))
+        assertFalse("tablet, portrait", LandscapeLayout.isSideBySide(800f, 1280f))
+        assertFalse("half of a tablet's screen", LandscapeLayout.isSideBySide(640f, 800f))
         assertFalse("half of a split screen, portrait", LandscapeLayout.isSideBySide(411f, 440f))
         assertFalse("half of a split screen, landscape", LandscapeLayout.isSideBySide(450f, 411f))
     }
@@ -60,6 +62,17 @@ class LandscapeLayoutTest {
             assertEquals("small phone", 1, tileColumns(608f, 200f, density))
         }
         assertEquals(178.5f, gaugeSize(702f, 199f), 0f)
+    }
+
+    @Test
+    fun aTabletsGaugesLeaveRoomForMoreTiles() {
+        assertEquals(360f, gaugeSize(1248f, 600f), 0f)
+        assertEquals("a large tablet or a desktop window", 360f, gaugeSize(1888f, 900f), 0f)
+        assertEquals("small tablet", 291.5f, gaugeSize(928f, 400f), 0f)
+        for (density in listOf(1f, 1.5f, 2f, 2.5f)) {
+            assertEquals("10 inch tablet", 3, tileColumns(1248f, 600f, density))
+            assertEquals("small tablet", 2, tileColumns(928f, 400f, density))
+        }
     }
 
     @Test
