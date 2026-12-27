@@ -16,8 +16,10 @@ class WriteGuardTest {
         "34 00 44", "35 00 44", "36 01", "37", "38 02", "3B 01", "3D 14", "85 02",
         // Only in KWP2000.
         "30 01 07", "32 01", "39 01",
-        // The programming session, asked to confirm it or not.
-        "10 02", "10 82",
+        // Only on GM cars: device control and programming mode.
+        "AE 01 00", "AE", "A5 01", "A5 03",
+        // The programming session, asked to confirm it or not, and KWP2000's.
+        "10 02", "10 82", "10 85",
         // Adapter commands that carry a message of their own: keep-alive, flow control and OBDLink's.
         "AT WM C1 33 F1 04", "AT FC SD 01 04", "STPX H:7DF, D:04", "STPPMA 250, 7DF, 04", "STIFI 25, 25, C133F104E9",
         // Flow control data that is a request: to the module at extended address 12, the start of a longer one,
@@ -26,8 +28,8 @@ class WriteGuardTest {
     )
 
     private val reads = listOf(
-        "0100", "010C", "02 0C 00", "03", "07", "09 02", "0A", "10 01", "10 03", "18 00 FF 00", "19 02 FF",
-        "1A 90", "21 01", "22 F1 90", "33 01", "3A 01", "3E 00", "ATRV", "AT SH 7E0",
+        "0100", "010C", "02 0C 00", "03", "07", "09 02", "0A", "10 01", "10 03", "10 81", "10 83", "10 89", "18 00 FF 00", "19 02 FF",
+        "1A 90", "21 01", "22 F1 90", "33 01", "3A 01", "3E 00", "A9 81 12", "AA 01 01", "ATRV", "AT SH 7E0",
         "AT FC SD 30 00 00", "AT FC SD 12 30 08 00", "AT FC SD 00 30 00 00", // the last two with an address
         "AT CEA", "AT CEA 12", "AT CEA F1", "STDI", "STPRS", "STP 53", "STCAF 0", "STCAF 1, 12", "STCAF 2, F1",
     )
