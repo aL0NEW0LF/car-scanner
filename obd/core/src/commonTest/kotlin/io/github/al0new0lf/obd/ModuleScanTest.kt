@@ -1,5 +1,7 @@
 package io.github.al0new0lf.obd
 
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,6 +65,19 @@ class ModuleScanTest {
         val headers = adapter.sent.filter { it.startsWith("ATSH") }
         assertEquals(listOf("ATSH760"), headers)
         assertTrue(adapter.sent.none { it.startsWith("14") }, "a scan never clears anything")
+    }
+
+    @Test
+    fun aCancelledScanStopsAndLeavesTheClientUsable() = runTest {
+        val adapter = ScriptedAdapter(car + ("7DF 010D" to listOf("41 0D 39")))
+        val client = ObdClient(adapter)
+
+        val scan = launch { client.scanModules(listOf(gearbox, abs)) { _, _ -> cancel() } }
+        scan.join()
+
+        assertTrue(scan.isCancelled)
+        assertEquals(listOf("ATSH7E1"), adapter.sent.filter { it.startsWith("ATSH") })
+        assertEquals(57.0, client.readPid(0x0D).value)
     }
 
     @Test
