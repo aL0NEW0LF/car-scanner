@@ -65,6 +65,11 @@ ObdClient(transport).use { client ->
 }
 ```
 
+A car that doesn't answer isn't reported as a car without codes: `readTroubleCodes()` throws
+`NoDataException` (e.g. the ignition was turned off), or `NegativeResponseException` if the car refuses,
+unless its own count (PID 01) says that there are none. If only the pending codes couldn't be read,
+`codes.pendingKnown` is false.
+
 ### Wi-Fi adapters
 
 Wi-Fi ELM327 adapters create their own access point and listen on TCP, nearly always at
