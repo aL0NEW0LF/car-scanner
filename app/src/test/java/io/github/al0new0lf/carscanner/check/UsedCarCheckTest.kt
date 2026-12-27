@@ -158,6 +158,29 @@ class UsedCarCheckTest {
     }
 
     @Test
+    fun pendingCodesThatCouldNotBeReadAreMentioned() {
+        val codes = noCodes.copy(pendingKnown = false)
+        val result = check(UsedCarReadings(codes, readiness()))
+
+        assertEquals(Severity.Info, result.finding("Pending fault codes couldn't be read").severity)
+        val text = usedCarReportText(result, appVersion = "0.1.0", English)
+        assertTrue(text, text.contains("  Stored: none\n  Pending: not reported by this car\n"))
+    }
+
+    @Test
+    fun modulesWhoseCodesCouldNotBeReadAreNamed() {
+        val abs = module(0x760, "ABS ESP").copy(faultCodes = null)
+        val unnamed = module(0x770, "").copy(identification = null, faultCodes = null)
+        val engine = module(0x7E0, "ENGINE").copy(faultCodes = null)
+        val result = check(UsedCarReadings(noCodes, readiness(), modules = listOf(engine, abs, unnamed, gearbox)))
+
+        val finding = result.finding("Some modules' fault codes couldn't be read")
+        assertEquals(Severity.Info, finding.severity)
+        assertTrue(finding.detail.inEnglish(), finding.detail.inEnglish().contains("codes: ABS ESP, Module at 770/778."))
+        assertEquals("GEARBOX", result.finding("1 other module without fault codes").detail.inEnglish())
+    }
+
+    @Test
     fun aModuleScanThatCouldNotRunIsExplained() {
         val result = check(UsedCarReadings(noCodes, readiness(), modules = null, moduleScanProblem = io.github.al0new0lf.carscanner.ui.rawText("Not on CAN.")))
         val finding = result.finding("Other modules weren't checked")
@@ -217,6 +240,18 @@ class UsedCarCheckTest {
         val arabic = usedCarReportText(check(readings), "0.1.0", XmlStrings("ar"))
         assertTrue(arabic, arabic.contains("النتيجة: وُجدت مشكلات"))
         assertTrue(arabic, arabic.contains("12 كم، 3 دورات تسخين"))
-        for (text in listOf(french, arabic)) assertFalse(text, text.contains("%"))
+        // What couldn't be read, too.
+        val unread = check(
+            UsedCarReadings(
+                noCodes.copy(pendingKnown = false),
+                readiness(),
+                modules = listOf(module(0x760, "ABS ESP").copy(faultCodes = null)),
+            ),
+        )
+        val frenchUnread = usedCarReportText(unread, "0.1.0", XmlStrings("fr"))
+        assertTrue(frenchUnread, frenchUnread.contains("sans indiquer leurs codes défaut\u00A0: ABS ESP."))
+        val arabicUnread = usedCarReportText(unread, "0.1.0", XmlStrings("ar"))
+        assertTrue(arabicUnread, arabicUnread.contains("لم تُبلغ عن رموز أعطالها: ABS ESP."))
+        for (text in listOf(french, arabic, frenchUnread, arabicUnread)) assertFalse(text, text.contains("%"))
     }
 }
