@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -27,17 +28,26 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Keeps the app process alive (and the adapter connected) while a trip is recorded with the screen off
- * or another app in front. The recording itself runs in [io.github.al0new0lf.carscanner.ui.CarScanner];
- * this service only holds the foreground notification, with a live row count and a Stop action.
+ * Keeps the app process alive (and the adapter connected) and the processor awake while a trip is
+ * recorded with the screen off or another app in front. The recording itself runs in
+ * [io.github.al0new0lf.carscanner.ui.CarScanner]; this service only holds the wake lock and the
+ * foreground notification, with a live row count and a Stop action.
  */
 class TripRecordingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var updates: Job? = null
+
+    /** A foreground service alone doesn't keep the processor running once the screen is off. */
+    private val wakeLock by lazy {
+        getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "carscanner:trip")
+            .apply { setReferenceCounted(false) } // so that acquiring it again only renews its time limit
+    }
 
     private val scanner get() = (application as CarScannerApplication).scanner
 
@@ -72,6 +82,7 @@ class TripRecordingService : Service() {
         if (updates?.isActive != true) {
             updates = scope.launch {
                 while (isActive) {
+                    wakeLock.acquire(WAKE_LOCK_LIMIT.inWholeMilliseconds)
                     delay(5.seconds)
                     val current = scanner.state.value.recording ?: break
                     notifyIfAllowed(this@TripRecordingService, NOTIFICATION_ID, buildNotification(current))
@@ -84,6 +95,7 @@ class TripRecordingService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        wakeLock.release()
         super.onDestroy()
     }
 
@@ -124,6 +136,9 @@ class TripRecordingService : Service() {
         private const val CHANNEL_EVENTS = "trip_events"
         private const val NOTIFICATION_ID = 1
         private const val STOPPED_NOTIFICATION_ID = 2
+
+        /** Renewed every few seconds while recording: were it ever left held, it would soon end by itself. */
+        private val WAKE_LOCK_LIMIT = 1.minutes
 
         /** Also renames existing channels, so call it again when the language changes. */
         fun createChannels(context: Context) {
