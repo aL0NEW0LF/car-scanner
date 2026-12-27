@@ -33,6 +33,9 @@ object ChartMath {
         return AxisTicks((0..count).map { first + it * step }, step)
     }
 
+    /** The [niceTicks] to aim for in a plot of this height: 4, or fewer if their labels wouldn't have room. */
+    fun tickCount(plotHeight: Float, labelHeight: Int): Int = (plotHeight / (1.5f * labelHeight)).toInt().coerceIn(1, 4)
+
     fun niceStep(raw: Double): Double {
         val exponent = floor(log10(raw))
         val magnitude = 10.0.pow(exponent)

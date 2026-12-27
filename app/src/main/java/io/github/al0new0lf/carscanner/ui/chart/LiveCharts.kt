@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +47,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import java.util.Locale
@@ -88,22 +89,24 @@ fun Sparkline(
     }
 }
 
-private enum class ChartWindow(@param:StringRes val label: Int, val amount: Int, val ms: Long) {
+enum class ChartWindow(@param:StringRes val label: Int, val amount: Int, val ms: Long) {
     S30(R.string.live_duration_seconds, 30, 30_000),
     M1(R.string.live_duration_minutes, 1, 60_000),
     M2(R.string.live_duration_minutes, 2, 120_000),
 }
 
-/** Full chart for one live value, with time-window chips, touch scrubbing and a stats row. */
+/** Full chart for one live value, with time-[window] chips, touch scrubbing and a stats row. */
 @Composable
 fun LiveChartCard(
     label: String,
     unit: String,
     samples: List<Sample>,
+    window: ChartWindow,
+    onWindowChange: (ChartWindow) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    plotHeight: Dp = 200.dp,
 ) {
-    var window by rememberSaveable { mutableStateOf(ChartWindow.M1) }
     val visible = samples.visibleIn(window.ms)
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
@@ -117,11 +120,11 @@ fun LiveChartCard(
                 )
                 TextButton(onClick = onClose) { Text(stringResource(R.string.live_chart_close)) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChartWindow.entries.forEach { option ->
                     FilterChip(
                         selected = window == option,
-                        onClick = { window = option },
+                        onClick = { onWindowChange(option) },
                         label = { Text(stringResource(option.label, option.amount)) },
                     )
                 }
@@ -134,7 +137,7 @@ fun LiveChartCard(
                 ringColor = containerColor,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp),
+                    .height(plotHeight),
             )
             StatsRow(visible, unit)
         }
@@ -240,19 +243,22 @@ private fun LiveLineChart(
         }
 
         val now = samples.last().timeMs
+        val labelHeight = textMeasurer.measure(nowText, axisStyle).size.height
+        val gap = 8.dp.toPx()
+        val top = labelHeight / 2f
+        val bottom = size.height - labelHeight - gap / 2
         val ticks = ChartMath.niceTicks(
             samples.minOf { it.value }.toDouble(),
             samples.maxOf { it.value }.toDouble(),
+            targetCount = ChartMath.tickCount(bottom - top, labelHeight),
         )
         val decimals = ChartMath.decimalsFor(ticks.step)
         val tickLayouts = ticks.values.map { textMeasurer.measure(ChartMath.format(it, decimals), axisStyle) }
-        val xLabelHeight = textMeasurer.measure(nowText, axisStyle).size.height
-        val gap = 8.dp.toPx()
         val plot = Rect(
             left = tickLayouts.maxOf { it.size.width } + gap,
-            top = tickLayouts.first().size.height / 2f,
+            top = top,
             right = size.width - DOT_RADIUS.toPx() - DOT_RING.toPx(),
-            bottom = size.height - xLabelHeight - gap / 2,
+            bottom = bottom,
         )
 
         fun x(t: Long) = plot.left + (1 - (now - t).toFloat() / windowMs) * plot.width

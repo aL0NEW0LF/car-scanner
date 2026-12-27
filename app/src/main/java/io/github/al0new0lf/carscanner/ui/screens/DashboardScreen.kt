@@ -9,14 +9,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -27,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -35,8 +39,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import io.github.al0new0lf.carscanner.ui.LandscapeLayout
 import io.github.al0new0lf.carscanner.ui.LiveReading
 import io.github.al0new0lf.carscanner.ui.LocalUnits
+import io.github.al0new0lf.carscanner.ui.OneLineText
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -45,15 +51,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -75,6 +85,7 @@ import io.github.al0new0lf.carscanner.ui.formatDuration
 import kotlinx.coroutines.delay
 import java.util.Locale
 import io.github.al0new0lf.carscanner.ui.UiState
+import io.github.al0new0lf.carscanner.ui.chart.ChartWindow
 import io.github.al0new0lf.carscanner.ui.chart.LiveChartCard
 import io.github.al0new0lf.carscanner.ui.chart.Sample
 import io.github.al0new0lf.carscanner.ui.chart.Sparkline
@@ -109,8 +120,11 @@ fun DashboardScreen(
         return
     }
 
+    // Kept here, not where they are used: turning the phone changes the layout, and what its parts remember is lost.
     var selectedPid by rememberSaveable { mutableStateOf<Int?>(null) }
+    var chartWindow by rememberSaveable { mutableStateOf(ChartWindow.M1) }
     var choosingValues by rememberSaveable { mutableStateOf(false) }
+    val startRecording = rememberStartRecording(onStartRecording)
 
     val units = LocalUnits.current
     val visible = state.visiblePids
@@ -121,10 +135,13 @@ fun DashboardScreen(
     }
     val tiles = visible.filter { pid -> gauges.none { it.first == pid } }
     val selected = visible.firstOrNull { it.pid == selectedPid }
-    val toggleChart = { pid: Int -> selectedPid = if (selectedPid == pid) null else pid }
+
+    val window = LocalWindowInfo.current.containerDpSize
+    val landscape = LandscapeLayout.isSideBySide(window.width.value, window.height.value)
 
     val haptics = LocalHapticFeedback.current
-    val gridState = rememberLazyGridState()
+    // One for each layout: a tile isn't at the same index in both.
+    val gridState = key(landscape) { rememberLazyGridState() }
     val reorderState = rememberReorderableLazyGridState(gridState) { from, to ->
         // Only tiles (Int keys) are reorderable; headers, gauges and the chart use String keys.
         val fromPid = from.key as? Int
@@ -135,25 +152,55 @@ fun DashboardScreen(
         }
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 160.dp),
-        state = gridState,
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "recording", span = { GridItemSpan(maxLineSpan) }) {
-            RecordingBar(state.recording, canRecord = visible.isNotEmpty(), onStartRecording, onStopRecording)
-        }
-        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
-            DashboardHeader(
-                shown = visible.size,
-                total = state.dashboardPids.size,
-                roundMs = state.roundMs,
-                onChooseValues = { choosingValues = true },
-            )
-        }
+    val toggleChart = { pid: Int ->
+        selectedPid = if (selectedPid == pid) null else pid
+        // In landscape the chart comes first: without this, the grid would stay on the tiles below it.
+        if (landscape && selectedPid != null) gridState.requestScrollToItem(0)
+    }
+    LaunchedEffect(landscape) {
+        // Opened in portrait: this grid may still be where the tiles were scrolled to before.
+        if (landscape && selectedPid != null) gridState.requestScrollToItem(0)
+    }
+
+    val recordingBar = @Composable { barModifier: Modifier ->
+        RecordingBar(
+            state.recording,
+            canRecord = visible.isNotEmpty(),
+            onStart = startRecording,
+            onStop = onStopRecording,
+            compact = landscape,
+            modifier = barModifier,
+        )
+    }
+    val header = @Composable { headerModifier: Modifier ->
+        DashboardHeader(
+            shown = visible.size,
+            total = state.dashboardPids.size,
+            roundMs = state.roundMs,
+            hintLines = when {
+                !landscape -> Int.MAX_VALUE
+                state.recording == null -> 2
+                // Beside it, the state of the recording needs the room more.
+                else -> 0
+            },
+            onChooseValues = { choosingValues = true },
+            modifier = headerModifier,
+        )
+    }
+    val gauge = @Composable { pid: LivePid, spec: GaugeSpec, gaugeModifier: Modifier ->
+        RoundGaugeCard(
+            label = stringResource(pid.label),
+            spec = spec,
+            reading = state.live[pid.pid]?.let(units::show),
+            selected = pid.pid == selectedPid,
+            onClick = { toggleChart(pid.pid) },
+            enlargeText = landscape,
+            modifier = gaugeModifier,
+        )
+    }
+
+    // The round gauges come before these, or beside them in landscape.
+    fun LazyGridScope.chartAndTiles(plotHeight: Dp) {
         if (visible.isEmpty()) {
             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
@@ -161,29 +208,6 @@ fun DashboardScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
-            }
-        }
-        if (gauges.isNotEmpty()) {
-            item(key = "gauges", span = { GridItemSpan(maxLineSpan) }) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                ) {
-                    for ((pid, spec) in gauges) {
-                        RoundGaugeCard(
-                            label = stringResource(pid.label),
-                            spec = spec,
-                            reading = state.live[pid.pid]?.let(units::show),
-                            selected = pid.pid == selectedPid,
-                            onClick = { toggleChart(pid.pid) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .widthIn(max = 320.dp),
-                        )
-                    }
-                    // A lone gauge stays half-width instead of filling the row.
-                    if (gauges.size == 1) Spacer(Modifier.weight(1f).widthIn(max = 320.dp))
-                }
             }
         }
         if (selected != null) {
@@ -197,7 +221,10 @@ fun DashboardScreen(
                     label = stringResource(selected.label),
                     unit = units.symbol(state.live[selected.pid]?.unit.orEmpty()),
                     samples = shownSamples,
+                    window = chartWindow,
+                    onWindowChange = { chartWindow = it },
                     onClose = { selectedPid = null },
+                    plotHeight = plotHeight,
                 )
             }
         }
@@ -210,6 +237,7 @@ fun DashboardScreen(
                     samples = state.history[pid.pid].orEmpty(),
                     selected = pid.pid == selectedPid,
                     dragging = dragging,
+                    compact = landscape,
                     onClick = { toggleChart(pid.pid) },
                     // Long-press then drag to move a tile; a short tap still opens its chart.
                     modifier = Modifier.longPressDraggableHandle(
@@ -217,6 +245,63 @@ fun DashboardScreen(
                     ),
                 )
             }
+        }
+    }
+
+    if (landscape) {
+        val gap = LandscapeLayout.GAP.dp
+        Column(modifier.padding(horizontal = 16.dp)) {
+            Row(
+                Modifier.padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val recording = state.recording != null
+                recordingBar(if (recording) Modifier.weight(1f) else Modifier)
+                header(if (recording) Modifier else Modifier.weight(1f))
+            }
+            BoxWithConstraints {
+                val height = (maxHeight - gap).value
+                val gaugeSize = LandscapeLayout.gaugeSize(maxWidth.value, height, gauges.size, chartOpen = selected != null)
+                val chartLabel = with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for ((pid, spec) in gauges) gauge(pid, spec, Modifier.width(gaugeSize.dp))
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(LandscapeLayout.MIN_TILE.dp),
+                        state = gridState,
+                        contentPadding = PaddingValues(bottom = gap),
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                        verticalArrangement = Arrangement.spacedBy(gap),
+                    ) {
+                        chartAndTiles(plotHeight = LandscapeLayout.plotHeight(height, chartLabel.value).dp)
+                    }
+                }
+            }
+        }
+    } else {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 160.dp),
+            state = gridState,
+            modifier = modifier,
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "recording", span = { GridItemSpan(maxLineSpan) }) { recordingBar(Modifier) }
+            item(key = "header", span = { GridItemSpan(maxLineSpan) }) { header(Modifier) }
+            if (gauges.isNotEmpty()) {
+                item(key = "gauges", span = { GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    ) {
+                        for ((pid, spec) in gauges) gauge(pid, spec, Modifier.weight(1f).widthIn(max = 320.dp))
+                        // A lone gauge stays half-width instead of filling the row.
+                        if (gauges.size == 1) Spacer(Modifier.weight(1f).widthIn(max = 320.dp))
+                    }
+                }
+            }
+            chartAndTiles(plotHeight = 200.dp)
         }
     }
 
@@ -236,20 +321,31 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun DashboardHeader(shown: Int, total: Int, roundMs: Long?, onChooseValues: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun DashboardHeader(
+    shown: Int,
+    total: Int,
+    roundMs: Long?,
+    hintLines: Int,
+    onChooseValues: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val text = if (roundMs == null) {
             pluralStringResource(R.plurals.live_header, total, shown, total)
         } else {
             val seconds = String.format(Locale.ROOT, "%.1f", roundMs / 1000f)
             pluralStringResource(R.plurals.live_header_with_refresh, total, shown, total, seconds)
         }
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
+        if (hintLines > 0) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = hintLines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
         TextButton(onClick = onChooseValues) { Text(stringResource(R.string.live_choose_values)) }
     }
 }
@@ -327,34 +423,41 @@ private fun ChooseValuesDialog(
     )
 }
 
+/** Starts recording, after asking to show its notification if need be. */
+@Composable
+private fun rememberStartRecording(onStart: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    // The recording notification (with its Stop button) needs this; recording works either way.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        onStart()
+    }
+    return {
+        // Android 12 has no such permission: a request for it is dropped without calling back,
+        // so with notifications turned off the recording would never start.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onStart()
+        }
+    }
+}
+
 @Composable
 private fun RecordingBar(
     recording: RecordingState?,
     canRecord: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     if (recording == null) {
-        val context = LocalContext.current
-        // The recording notification (with its Stop button) needs this; recording works either way.
-        val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            onStart()
+        OutlinedButton(onClick = onStart, enabled = canRecord, modifier = modifier) {
+            Text(stringResource(R.string.live_record_trip))
         }
-        OutlinedButton(
-            onClick = {
-                // Android 12 has no such permission: a request for it is dropped without calling back,
-                // so with notifications turned off the recording would never start.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                    PackageManager.PERMISSION_GRANTED
-                ) {
-                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    onStart()
-                }
-            },
-            enabled = canRecord,
-        ) { Text(stringResource(R.string.live_record_trip)) }
         return
     }
 
@@ -368,14 +471,15 @@ private fun RecordingBar(
     val elapsed = formatDuration((now - recording.startedAtElapsedMs) / 1000)
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
         ),
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            // Compact, it is as high as the "Record trip" button, so that the gauges keep their place.
+            Modifier.padding(horizontal = 16.dp, vertical = if (compact) 0.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -383,13 +487,16 @@ private fun RecordingBar(
                     .size(12.dp)
                     .background(MaterialTheme.colorScheme.error, CircleShape),
             )
-            Text(
-                pluralStringResource(R.plurals.live_recording_status, recording.rows, elapsed, recording.rows),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp),
-            )
+            val status = pluralStringResource(R.plurals.live_recording_status, recording.rows, elapsed, recording.rows)
+            val statusStyle = MaterialTheme.typography.titleSmall
+            val statusModifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp)
+            if (compact) {
+                OneLineText(status, statusModifier, statusStyle, LocalContentColor.current)
+            } else {
+                Text(status, statusModifier, style = statusStyle)
+            }
             Button(onClick = onStop) { Text(stringResource(R.string.live_stop)) }
         }
     }
@@ -402,6 +509,7 @@ private fun GaugeCard(
     samples: List<Sample>,
     selected: Boolean,
     dragging: Boolean,
+    compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -417,14 +525,8 @@ private fun GaugeCard(
         // Lift the tile while it is being dragged.
         elevation = CardDefaults.cardElevation(defaultElevation = if (dragging) 8.dp else 0.dp),
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(if (compact) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier.padding(16.dp)) {
+            OneLineText(label)
             // Value then unit, left to right in every language, like the gauges.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -452,7 +554,7 @@ private fun GaugeCard(
                 ringColor = containerColor,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(32.dp)
+                    .height(if (compact) 24.dp else 32.dp)
                     .padding(top = 4.dp),
             )
         }

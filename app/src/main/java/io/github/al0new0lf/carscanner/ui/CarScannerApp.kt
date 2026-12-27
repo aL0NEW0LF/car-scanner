@@ -5,12 +5,16 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +25,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -32,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -91,6 +97,8 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
         onDispose { view.keepScreenOn = false }
     }
 
+    val lowWindow = LandscapeLayout.isLow(LocalWindowInfo.current.containerDpSize.height.value)
+
     CompositionLocalProvider(LocalUnits provides state.settings.units) {
         Scaffold(
             topBar = {
@@ -102,28 +110,29 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
                                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.settings_back))
                             }
                         },
+                        expandedHeight = if (lowWindow) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
                     )
                     return@Scaffold
                 }
                 Column {
-                    TopAppBar(
-                        title = { Text(stringResource(R.string.app_title)) },
-                        actions = {
-                            IconButton(onClick = { showSettings = true }) {
-                                Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings_title))
-                            }
-                        },
-                    )
-                    // Scrollable: eight tabs don't fit a phone's width with readable labels.
-                    PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 0.dp) {
-                        AppTab.entries.forEach { item ->
-                            Tab(
-                                selected = tab == item,
-                                onClick = { tab = item },
-                                enabled = inSession || !item.needsConnection,
-                                text = { Text(stringResource(item.title)) },
-                            )
+                    if (lowWindow) {
+                        // No title: in landscape, the height is for the values.
+                        Row(
+                            Modifier
+                                .windowInsetsPadding(TopAppBarDefaults.windowInsets)
+                                .padding(end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppTabs(tab, inSession, onSelect = { tab = it }, modifier = Modifier.weight(1f), divider = {})
+                            SettingsButton(onClick = { showSettings = true })
                         }
+                        HorizontalDivider()
+                    } else {
+                        TopAppBar(
+                            title = { Text(stringResource(R.string.app_title)) },
+                            actions = { SettingsButton(onClick = { showSettings = true }) },
+                        )
+                        AppTabs(tab, inSession, onSelect = { tab = it })
                     }
                     // The Connect tab shows this in its status card.
                     if (reconnecting != null && tab != AppTab.Connect) {
@@ -239,13 +248,56 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
 }
 
 @Composable
+private fun AppTabs(
+    selected: AppTab,
+    inSession: Boolean,
+    onSelect: (AppTab) -> Unit,
+    modifier: Modifier = Modifier,
+    divider: @Composable () -> Unit = { HorizontalDivider() },
+) {
+    // Scrollable: eight tabs don't fit a phone's width with readable labels.
+    PrimaryScrollableTabRow(
+        selectedTabIndex = selected.ordinal,
+        modifier = modifier,
+        edgePadding = 0.dp,
+        divider = divider,
+    ) {
+        AppTab.entries.forEach { item ->
+            Tab(
+                selected = selected == item,
+                onClick = { onSelect(item) },
+                enabled = inSession || !item.needsConnection,
+                text = { Text(stringResource(item.title)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            painterResource(R.drawable.ic_settings),
+            contentDescription = stringResource(R.string.settings_title),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun ReconnectingBanner(state: ConnectionState.Reconnecting, onStop: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                // In landscape, the camera or the navigation buttons can be on the side.
+                .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal))
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onErrorContainer)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
