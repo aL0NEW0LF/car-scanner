@@ -4,6 +4,8 @@
     <!-- Used-car check: verdict, findings (check/UsedCarCheck.kt) and the shared report. -->
     <string name="check_verdict_problems">Problems found</string>
     <string name="check_verdict_closer_look">Worth a closer look</string>
+    <!-- Nothing wrong in what was read, but something couldn't be read (the findings say what). -->
+    <string name="check_verdict_incomplete">No problems reported, but the check is incomplete</string>
     <string name="check_verdict_nothing">No problems reported</string>
     <string name="check_limits">This check reads what the car\'s electronics report. It can\'t see mechanical wear, rust or accident damage, and it can\'t verify the mileage. Have the car inspected by a mechanic before buying.</string>
     <string name="check_mil_on_title">Check-engine light is on</string>
@@ -23,7 +25,7 @@
     </plurals>
     <string name="check_pending_detail">Seen once, not confirmed yet. Often the first sign of a fault coming back after the codes were cleared: %1$s</string>
     <string name="check_pending_unknown_title">Pending fault codes couldn\'t be read</string>
-    <string name="check_pending_unknown_detail">The engine didn\'t say whether it has any. A fault that has only been seen once may be missing here.</string>
+    <string name="check_pending_unknown_detail">There may be some. A fault that has only been seen once may be missing here.</string>
     <string name="check_readiness_missing_title">The engine didn\'t report its self-tests</string>
     <string name="check_readiness_missing_detail">Readiness monitors (PID 01) weren\'t answered.</string>
     <string name="check_clear_unknown_title">The car doesn\'t say when the codes were last cleared</string>

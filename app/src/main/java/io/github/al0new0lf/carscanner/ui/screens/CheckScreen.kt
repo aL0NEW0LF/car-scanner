@@ -110,12 +110,15 @@ fun CheckScreen(
 
 @Composable
 private fun VerdictCard(check: UsedCarCheck) {
-    val problems = check.verdict == Verdict.ProblemsFound
+    val colors = MaterialTheme.colorScheme
+    // The headline says it in words; the colour only sets the all-clear apart from the rest.
+    val (container, content) = when (check.verdict) {
+        Verdict.ProblemsFound -> colors.errorContainer to colors.onErrorContainer
+        Verdict.WorthACloserLook, Verdict.Incomplete -> colors.tertiaryContainer to colors.onTertiaryContainer
+        Verdict.NothingReported -> colors.surfaceContainerHighest to colors.onSurface
+    }
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (problems) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = if (problems) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
-        ),
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

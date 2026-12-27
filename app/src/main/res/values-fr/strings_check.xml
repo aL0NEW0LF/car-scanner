@@ -4,6 +4,7 @@
     <!-- Used-car check: verdict, findings (check/UsedCarCheck.kt) and the shared report. -->
     <string name="check_verdict_problems">Problèmes détectés</string>
     <string name="check_verdict_closer_look">À examiner de plus près</string>
+    <string name="check_verdict_incomplete">Aucun problème signalé, mais le contrôle est incomplet</string>
     <string name="check_verdict_nothing">Aucun problème signalé</string>
     <string name="check_limits">Ce contrôle lit ce que l’électronique de la voiture signale. Il ne voit ni l’usure mécanique, ni la rouille, ni les dégâts d’accident, et il ne peut pas vérifier le kilométrage. Faites inspecter la voiture par un mécanicien avant d’acheter.</string>
     <string name="check_mil_on_title">Le voyant moteur est allumé</string>
@@ -25,7 +26,7 @@
     </plurals>
     <string name="check_pending_detail">Vu une fois, pas encore confirmé. Souvent le premier signe d’un défaut qui revient après l’effacement des codes : %1$s</string>
     <string name="check_pending_unknown_title">Les codes défaut en attente n’ont pas pu être lus</string>
-    <string name="check_pending_unknown_detail">Le calculateur moteur n’a pas indiqué s’il en a. Un défaut vu une seule fois peut manquer ici.</string>
+    <string name="check_pending_unknown_detail">Il peut y en avoir. Un défaut vu une seule fois peut manquer ici.</string>
     <string name="check_readiness_missing_title">Le moteur n’a pas indiqué ses autotests</string>
     <string name="check_readiness_missing_detail">Les moniteurs de préparation (PID 01) n’ont pas répondu.</string>
     <string name="check_clear_unknown_title">La voiture n’indique pas quand les codes ont été effacés pour la dernière fois</string>

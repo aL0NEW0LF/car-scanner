@@ -57,11 +57,20 @@ enum class Severity(val symbol: String) {
     Good("✓"),
 }
 
-data class Finding(val severity: Severity, val title: UiText, val detail: UiText)
+data class Finding(
+    val severity: Severity,
+    val title: UiText,
+    val detail: UiText,
+    /** Something that should have been read wasn't, so there may be problems that the check didn't see. */
+    val incomplete: Boolean = false,
+)
 
 enum class Verdict(@param:StringRes val headline: Int) {
     ProblemsFound(R.string.check_verdict_problems),
     WorthACloserLook(R.string.check_verdict_closer_look),
+
+    /** Nothing in what was read, but [Finding.incomplete]. */
+    Incomplete(R.string.check_verdict_incomplete),
     NothingReported(R.string.check_verdict_nothing),
 }
 
@@ -81,11 +90,12 @@ data class UsedCarCheck(
         get() = when {
             findings.any { it.severity == Severity.Problem } -> Verdict.ProblemsFound
             findings.any { it.severity == Severity.Caution } -> Verdict.WorthACloserLook
+            findings.any { it.incomplete } -> Verdict.Incomplete
             else -> Verdict.NothingReported
         }
 }
 
-/** Turns the readings into findings, most serious first. */
+/** Turns the readings into findings, most serious first; of the same severity, what wasn't read first. */
 fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.Kilometers): List<Finding> = buildList {
     val codes = r.codes
     val readiness = r.readiness
@@ -130,14 +140,16 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
             ),
         )
     } else if (!codes.pendingKnown) {
-        add(Finding(Severity.Info, uiText(R.string.check_pending_unknown_title), uiText(R.string.check_pending_unknown_detail)))
+        add(notRead(uiText(R.string.check_pending_unknown_title), uiText(R.string.check_pending_unknown_detail)))
     }
 
     addAll(clearFindings(r, distanceUnit))
     readiness?.let { addAll(readinessFindings(it)) }
-        ?: add(Finding(Severity.Info, uiText(R.string.check_readiness_missing_title), uiText(R.string.check_readiness_missing_detail)))
+        ?: add(notRead(uiText(R.string.check_readiness_missing_title), uiText(R.string.check_readiness_missing_detail)))
     addAll(moduleFindings(r))
-}.sortedBy { it.severity.ordinal }
+}.sortedWith(compareBy({ it.severity.ordinal }, { !it.incomplete }))
+
+private fun notRead(title: UiText, detail: UiText) = Finding(Severity.Info, title, detail, incomplete = true)
 
 private fun clearFindings(r: UsedCarReadings, distanceUnit: DistanceUnit): List<Finding> {
     val km = r.readiness?.kmSinceClear
@@ -195,8 +207,7 @@ private fun readinessFindings(readiness: Readiness): List<Finding> {
 
 private fun moduleFindings(r: UsedCarReadings): List<Finding> {
     val modules = r.modules ?: return listOf(
-        Finding(
-            Severity.Info,
+        notRead(
             uiText(R.string.check_modules_not_checked_title),
             r.moduleScanProblem ?: uiText(R.string.check_module_scan_not_run),
         ),
@@ -205,8 +216,7 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
     val uncheckedFinding = if (unchecked.isEmpty()) {
         null
     } else {
-        Finding(
-            Severity.Info,
+        notRead(
             uiText(R.string.check_modules_unchecked_title),
             uiText(R.string.check_modules_unchecked_detail, list(unchecked.map { rawText(formatModuleAddress(it)) })),
         )
@@ -246,8 +256,7 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
         }
         if (unread.isNotEmpty()) {
             add(
-                Finding(
-                    Severity.Info,
+                notRead(
                     uiText(R.string.check_modules_unread_title),
                     uiText(R.string.check_modules_unread_detail, list(unread.map { moduleName(it) })),
                 ),
