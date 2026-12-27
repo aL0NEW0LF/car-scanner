@@ -570,8 +570,9 @@ public class ObdClient(
 
     private fun isWrite(request: List<Int>): Boolean {
         val service = request.firstOrNull() ?: return false
-        // Bit 80 of the session only asks the ECU not to confirm it.
-        val programmingSession = service == 0x10 && request.getOrNull(1)?.and(0x7F) == 0x02
+        // The programming session is 02 in UDS, where bit 80 only asks the ECU not to confirm it, and 85 in KWP2000.
+        val session = if (service == 0x10) request.getOrNull(1) else null
+        val programmingSession = session == 0x02 || session == 0x82 || session == 0x85
         return service in WRITE_SERVICES || programmingSession
     }
 
@@ -589,11 +590,12 @@ public class ObdClient(
          * Services that change the car's state: OBD clear codes (04) and on-board tests (08); UDS and
          * KWP2000 ECU reset (11), clear DTCs (14), security access (27), communication control (28),
          * write data (2E, 3B), I/O control (2F, 30), routines (31, 32, 38, 39), downloads, uploads and
-         * file transfer (34-38), write memory (3D) and DTC settings (85).
+         * file transfer (34-38), write memory (3D) and DTC settings (85). In GM's own set, which shares most of
+         * these numbers: programming mode (A5) and device control (AE), which moves actuators.
          */
         val WRITE_SERVICES = setOf(
             0x04, 0x08, 0x11, 0x14, 0x27, 0x28, 0x2E, 0x2F, 0x30, 0x31, 0x32,
-            0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3B, 0x3D, 0x85,
+            0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3B, 0x3D, 0x85, 0xA5, 0xAE,
         )
 
         /**
