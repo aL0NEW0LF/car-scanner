@@ -129,6 +129,8 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
                 uiText(R.string.check_pending_detail, describeCodes(codes.pending)),
             ),
         )
+    } else if (!codes.pendingKnown) {
+        add(Finding(Severity.Info, uiText(R.string.check_pending_unknown_title), uiText(R.string.check_pending_unknown_detail)))
     }
 
     addAll(clearFindings(r, distanceUnit))
@@ -219,6 +221,7 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
     }
     val withCodes = others.filter { !it.faultCodes.isNullOrEmpty() }
     val clean = others.filter { it.faultCodes?.isEmpty() == true }
+    val unread = others.filter { it.faultCodes == null }
     return buildList {
         for (module in withCodes) {
             val codes = module.faultCodes.orEmpty()
@@ -238,6 +241,15 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
                     Severity.Good,
                     uiPlural(R.plurals.check_clean_modules, clean.size),
                     list(clean.map { moduleName(it) }),
+                ),
+            )
+        }
+        if (unread.isNotEmpty()) {
+            add(
+                Finding(
+                    Severity.Info,
+                    uiText(R.string.check_modules_unread_title),
+                    uiText(R.string.check_modules_unread_detail, list(unread.map { moduleName(it) })),
                 ),
             )
         }
@@ -289,13 +301,10 @@ fun usedCarReportText(check: UsedCarCheck, appVersion: String, strings: StringSo
     appendLine()
     appendLine(words(R.string.check_report_engine_codes))
     appendLine("  " + words(R.string.check_report_stored, reportCodes(r.codes.stored)))
-    appendLine("  " + words(R.string.check_report_pending, reportCodes(r.codes.pending)))
-    appendLine(
-        "  " + words(
-            R.string.check_report_permanent,
-            r.codes.permanent?.let(::reportCodes) ?: uiText(R.string.check_report_permanent_unsupported),
-        ),
-    )
+    val notReported = uiText(R.string.check_report_codes_not_reported)
+    val pending = if (r.codes.pendingKnown) reportCodes(r.codes.pending) else notReported
+    appendLine("  " + words(R.string.check_report_pending, pending))
+    appendLine("  " + words(R.string.check_report_permanent, r.codes.permanent?.let(::reportCodes) ?: notReported))
 
     r.readiness?.let { readiness ->
         appendLine()

@@ -123,6 +123,8 @@
     <string name="msg_session_log_save_failed">Impossible d’enregistrer le journal de session : %1$s</string>
     <string name="msg_session_log_prepare_failed">Impossible de préparer le journal de session : %1$s</string>
     <string name="msg_codes_cleared">Codes défaut effacés. Les moniteurs de préparation sont aussi réinitialisés.</string>
+    <string name="msg_codes_cleared_not_read">Codes défaut effacés, mais ils n’ont pas pu être relus. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0».</string>
+    <string name="msg_car_silent">La voiture n’a pas répondu. Mettez le contact (ou démarrez le moteur) et réessayez.</string>
     <string name="msg_car_refused_the_request">La voiture a refusé la requête : %1$s</string>
     <string name="msg_car_refused_a_request">La voiture a refusé une requête : %1$s</string>
     <string name="msg_modules_none_answered">Aucun calculateur n’a répondu. Vérifiez que le contact est mis. Les calculateurs hors des adresses standard doivent avoir leur paire d’adresses ajoutée ci-dessous.</string>

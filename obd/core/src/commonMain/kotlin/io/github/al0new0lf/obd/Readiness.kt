@@ -84,10 +84,12 @@ public data class FreezeFrame(val dtc: String?, val values: List<PidValue>)
 public data class TroubleCodes(
     /** Mode 03: confirmed codes, the ones that light the check-engine lamp. */
     val stored: List<String>,
-    /** Mode 07: detected once, not confirmed yet. */
+    /** Mode 07: detected once, not confirmed yet. Empty, too, when they couldn't be read: see [pendingKnown]. */
     val pending: List<String>,
     /** Mode 0A: can't be cleared with a scan tool. Null when the ECU doesn't support mode 0A. */
     val permanent: List<String>?,
+    /** False if the car didn't answer mode 07, or refused it: there may be [pending] codes that it didn't report. */
+    val pendingKnown: Boolean = true,
 )
 
 /** Two DTC bytes -> "P0301"; null for 00 00 (no code). */

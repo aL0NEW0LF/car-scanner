@@ -22,6 +22,8 @@
         <item quantity="other">%1$s pending fault codes</item>
     </plurals>
     <string name="check_pending_detail">Seen once, not confirmed yet. Often the first sign of a fault coming back after the codes were cleared: %1$s</string>
+    <string name="check_pending_unknown_title">Pending fault codes couldn\'t be read</string>
+    <string name="check_pending_unknown_detail">The engine didn\'t say whether it has any. A fault that has only been seen once may be missing here.</string>
     <string name="check_readiness_missing_title">The engine didn\'t report its self-tests</string>
     <string name="check_readiness_missing_detail">Readiness monitors (PID 01) weren\'t answered.</string>
     <string name="check_clear_unknown_title">The car doesn\'t say when the codes were last cleared</string>
@@ -60,6 +62,9 @@
     <string name="check_modules_unchecked_title">Some addresses couldn\'t be checked</string>
     <!-- %1$s: address pairs, such as 7E1/7E9. -->
     <string name="check_modules_unchecked_detail">The adapter gave errors or unfinished replies at %1$s. A module there may have fault codes that this check didn\'t see: run it again.</string>
+    <string name="check_modules_unread_title">Some modules\' fault codes couldn\'t be read</string>
+    <!-- %1$s: module names. -->
+    <string name="check_modules_unread_detail">These modules answered, but didn\'t report their fault codes: %1$s. They may have some that this check didn\'t see.</string>
 
     <!-- %1$s: module name, %2$s: number of fault codes (also picks the plural). -->
     <plurals name="check_module_codes">
@@ -82,7 +87,7 @@
     <string name="check_report_stored">Stored: %1$s</string>
     <string name="check_report_pending">Pending: %1$s</string>
     <string name="check_report_permanent">Permanent: %1$s</string>
-    <string name="check_report_permanent_unsupported">not reported by this car</string>
+    <string name="check_report_codes_not_reported">not reported by this car</string>
     <string name="check_report_none">none</string>
     <string name="check_report_self_tests">Self-tests: %1$s of %2$s complete</string>
     <string name="check_report_since_clear">Since the codes were last cleared: %1$s</string>

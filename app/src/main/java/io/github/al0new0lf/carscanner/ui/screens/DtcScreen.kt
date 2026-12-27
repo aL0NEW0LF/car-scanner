@@ -74,7 +74,13 @@ fun DtcScreen(
 
         dtc.report?.let { report ->
             item { CodeSection(stringResource(R.string.codes_section_stored), report.stored) }
-            item { CodeSection(stringResource(R.string.codes_section_pending), report.pending) }
+            item {
+                if (report.pendingKnown) {
+                    CodeSection(stringResource(R.string.codes_section_pending), report.pending)
+                } else {
+                    Muted(stringResource(R.string.codes_pending_unknown))
+                }
+            }
             item {
                 val permanent = report.permanent
                 if (permanent != null) {

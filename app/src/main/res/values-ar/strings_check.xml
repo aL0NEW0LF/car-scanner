@@ -30,6 +30,8 @@
         <item quantity="other">%1$s رمز عطل معلَّق</item>
     </plurals>
     <string name="check_pending_detail">ظهر مرة واحدة ولم يتأكد بعد. وغالبًا ما يكون أول علامة على عودة عطل بعد مسح الرموز: %1$s</string>
+    <string name="check_pending_unknown_title">تعذّرت قراءة رموز الأعطال المعلَّقة</string>
+    <string name="check_pending_unknown_detail">لم تُبلغ وحدة تحكم المحرك هل لديها رموز معلَّقة. وقد يغيب هنا عطل ظهر مرة واحدة فقط.</string>
     <string name="check_readiness_missing_title">لم يُبلغ المحرك عن اختباراته الذاتية</string>
     <string name="check_readiness_missing_detail">لم تأتِ إجابة عن مراقبات الجاهزية (PID 01).</string>
     <string name="check_clear_unknown_title">لا تُبيّن السيارة متى مُسحت الرموز آخر مرة</string>
@@ -79,6 +81,8 @@
     <string name="check_no_other_module_detail">وحدات التحكم خارج عناوين OBD القياسية تحتاج إلى إضافة عنوانها في تبويب «وحدات التحكم».</string>
     <string name="check_modules_unchecked_title">تعذّر فحص بعض العناوين</string>
     <string name="check_modules_unchecked_detail">أرسل المحوّل أخطاء أو ردودًا غير مكتملة عند %1$s. قد توجد هناك وحدة تحكم لها رموز أعطال لم يرها هذا الفحص: أعد تشغيله.</string>
+    <string name="check_modules_unread_title">تعذّرت قراءة رموز أعطال بعض وحدات التحكم</string>
+    <string name="check_modules_unread_detail">استجابت وحدات التحكم هذه لكنها لم تُبلغ عن رموز أعطالها: %1$s. قد تكون لديها رموز لم يرها هذا الفحص.</string>
 
     <!-- %1$s: module name, %2$s: number of fault codes (also picks the plural). -->
     <plurals name="check_module_codes">
@@ -108,7 +112,7 @@
     <string name="check_report_stored">المخزَّنة: %1$s</string>
     <string name="check_report_pending">المعلَّقة: %1$s</string>
     <string name="check_report_permanent">الدائمة: %1$s</string>
-    <string name="check_report_permanent_unsupported">لا تُبلغ عنها هذه السيارة</string>
+    <string name="check_report_codes_not_reported">لا تُبلغ عنها هذه السيارة</string>
     <string name="check_report_none">لا يوجد</string>
     <string name="check_report_self_tests">الاختبارات الذاتية: اكتمل %1$s من %2$s</string>
     <string name="check_report_since_clear">منذ آخر مسح للرموز: %1$s</string>
