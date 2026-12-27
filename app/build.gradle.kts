@@ -35,8 +35,6 @@ android {
         versionCode = versionCodeOf(appVersion)
         versionName = appVersion
         buildConfigField("String", "OBD_VERSION", "\"$obdVersion\"")
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // The release key comes from Gradle properties (app-release.yml passes them from secrets), so it
@@ -106,6 +104,4 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
 }

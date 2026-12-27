@@ -25,6 +25,9 @@ dependencyResolutionManagement {
 rootProject.name = "car scanner"
 include(":app")
 
+// Tests of the app's screens on an emulator, run by CI on the release APK.
+include(":screen-tests")
+
 // The open-source OBD library. Everything under obd/ is self-contained (it never depends on :app),
 // so it can later be moved to its own repository with `git subtree split --prefix=obd`.
 include(":obd-core", ":obd-android", ":obd-simulator", ":obd-signalsets")
