@@ -180,6 +180,47 @@ class UsedCarCheckTest {
         assertEquals("GEARBOX", result.finding("1 other module without fault codes").detail.inEnglish())
     }
 
+    /** Whatever couldn't be read may hide a problem: the headline must not sound like the all-clear. */
+    @Test
+    fun aCheckThatCouldNotReadEverythingIsIncomplete() {
+        val complete = UsedCarReadings(noCodes, readiness(), modules = listOf(gearbox))
+        val unanswered = UnansweredModule(ModuleAddress(0x7E2, 0x7EA), listOf(ObdTimeoutException("3E00")))
+        val causes = mapOf(
+            "Pending fault codes couldn't be read" to complete.copy(codes = noCodes.copy(pendingKnown = false)),
+            "The engine didn't report its self-tests" to complete.copy(readiness = null),
+            "Some modules' fault codes couldn't be read" to complete.copy(modules = listOf(gearbox.copy(faultCodes = null))),
+            "Some addresses couldn't be checked" to complete.copy(uncheckedModules = listOf(unanswered)),
+            "Other modules weren't checked" to complete.copy(modules = null),
+        )
+
+        assertEquals(Verdict.NothingReported, check(complete).verdict)
+        for ((title, readings) in causes) {
+            val result = check(readings)
+            assertEquals(title, Verdict.Incomplete, result.verdict)
+            assertEquals("the reason comes first", title, result.findings.first().title.inEnglish())
+            assertEquals(title, listOf(title), result.findings.filter { it.incomplete }.map { it.title.inEnglish() })
+        }
+    }
+
+    @Test
+    fun whatIsUsuallyNotReportedDoesNotMakeTheCheckIncomplete() {
+        val result = check(UsedCarReadings(noCodes, readiness(km = null, warmUps = null), modules = emptyList()))
+
+        result.finding("The car doesn't say when the codes were last cleared")
+        result.finding("No other module answered")
+        assertEquals(Verdict.NothingReported, result.verdict)
+    }
+
+    @Test
+    fun problemsAndCautionsMatterMoreThanWhatWasNotRead() {
+        val unread = UsedCarReadings(noCodes.copy(pendingKnown = false), readiness(), modules = null)
+
+        val caution = check(unread.copy(readiness = readiness(km = 10)))
+        assertEquals(Verdict.WorthACloserLook, caution.verdict)
+        assertEquals("The codes were cleared recently", caution.findings.first().title.inEnglish())
+        assertEquals(Verdict.ProblemsFound, check(unread.copy(readiness = readiness(milOn = true))).verdict)
+    }
+
     @Test
     fun aModuleScanThatCouldNotRunIsExplained() {
         val result = check(UsedCarReadings(noCodes, readiness(), modules = null, moduleScanProblem = io.github.al0new0lf.carscanner.ui.rawText("Not on CAN.")))
@@ -248,9 +289,12 @@ class UsedCarCheckTest {
                 modules = listOf(module(0x760, "ABS ESP").copy(faultCodes = null)),
             ),
         )
+        assertTrue(usedCarReportText(unread, "0.1.0", English).contains("Result: No problems reported, but the check is incomplete\n"))
         val frenchUnread = usedCarReportText(unread, "0.1.0", XmlStrings("fr"))
+        assertTrue(frenchUnread, frenchUnread.contains("Résultat\u00A0: Aucun problème signalé, mais le contrôle est incomplet\n"))
         assertTrue(frenchUnread, frenchUnread.contains("sans indiquer leurs codes défaut\u00A0: ABS ESP."))
         val arabicUnread = usedCarReportText(unread, "0.1.0", XmlStrings("ar"))
+        assertTrue(arabicUnread, arabicUnread.contains("النتيجة: لم يُبلَّغ عن أي مشكلة، لكن الفحص غير مكتمل\n"))
         assertTrue(arabicUnread, arabicUnread.contains("لم تُبلغ عن رموز أعطالها: ABS ESP."))
         for (text in listOf(french, arabic, frenchUnread, arabicUnread)) assertFalse(text, text.contains("%"))
     }
