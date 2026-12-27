@@ -83,7 +83,9 @@ Layers, bottom to top:
 4. **`ObdClient`** — `connect()` (reset, protocol detection trying CAN 11-bit/500k first, then auto;
    supported PIDs, VIN), `readPid`, `readTroubleCodes`, `readFreezeFrame`, `readReadiness`,
    `clearTroubleCodes`, low-level `request(...)` and raw `sendRaw`. Decoders/tables live in `Pids`,
-   `Readiness`, `DtcDescriptions`.
+   `Readiness`, `DtcDescriptions`. Settings of where requests go (header, filter, extended address…)
+   typed for `sendRaw` apply to its requests only: the client undoes them before its own requests and
+   sets them again for the next typed one (`TARGET_SETTINGS`).
 
 **Write guard:** state-changing services (clear codes, mode 08, UDS writes/routines/resets/security
 access) and unsafe AT commands throw `WriteNotAllowedException` unless
