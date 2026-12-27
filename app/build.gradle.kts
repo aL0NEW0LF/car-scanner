@@ -82,9 +82,7 @@ android {
 }
 
 dependencies {
-    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
-    implementation(libs.material)
 
     // Compose
     implementation(platform(libs.androidx.compose.bom))
