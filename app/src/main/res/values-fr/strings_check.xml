@@ -12,6 +12,8 @@
     <string name="check_mil_on_driven">La voiture a roulé %1$s avec le voyant allumé.</string>
     <string name="check_mil_recent_title">Le voyant moteur était allumé récemment</string>
     <string name="check_mil_recent_detail">La voiture a roulé %1$s avec le voyant allumé. Il s’éteint de lui-même quand un défaut ne se manifeste plus pendant un moment. Demandez au vendeur ce que c’était.</string>
+    <string name="check_mil_recent_unread_title">La distance parcourue avec le voyant moteur allumé n’a pas pu être lue</string>
+    <string name="check_mil_recent_unread_detail">Le voyant a pu être allumé récemment, puis s’éteindre de lui-même.</string>
     <plurals name="check_stored_codes">
         <item quantity="one">%1$s code défaut mémorisé</item>
         <item quantity="many">%1$s codes défaut mémorisés</item>
@@ -27,10 +29,12 @@
     <string name="check_pending_detail">Vu une fois, pas encore confirmé. Souvent le premier signe d’un défaut qui revient après l’effacement des codes : %1$s</string>
     <string name="check_pending_unknown_title">Les codes défaut en attente n’ont pas pu être lus</string>
     <string name="check_pending_unknown_detail">Il peut y en avoir. Un défaut vu une seule fois peut manquer ici.</string>
-    <string name="check_readiness_missing_title">Le moteur n’a pas indiqué ses autotests</string>
-    <string name="check_readiness_missing_detail">Les moniteurs de préparation (PID 01) n’ont pas répondu.</string>
+    <string name="check_readiness_missing_title">Les autotests du moteur n’ont pas pu être lus</string>
+    <string name="check_readiness_missing_detail">Les moniteurs de préparation (PID 01) n’ont pas donné de réponse exploitable.</string>
     <string name="check_clear_unknown_title">La voiture n’indique pas quand les codes ont été effacés pour la dernière fois</string>
     <string name="check_clear_unknown_detail">Elle n’indique ni la distance ni les cycles de chauffe depuis.</string>
+    <string name="check_clear_unread_title">Impossible de lire quand les codes ont été effacés pour la dernière fois</string>
+    <string name="check_clear_unread_detail">La voiture compte la distance ou les cycles de chauffe depuis, mais la lecture a échoué. Les codes ont peut-être été effacés récemment\u00A0: relancez le contrôle.</string>
     <string name="check_cleared_recently_title">Les codes ont été effacés récemment</string>
     <string name="check_cleared_recently_detail">Depuis : %1$s. Effacer les codes, ou débrancher la batterie, éteint aussi le voyant moteur : un défaut peut donc rester caché un moment. Demandez au vendeur pourquoi, ou refaites le contrôle après quelques jours de conduite.</string>
     <string name="check_not_cleared_recently_title">Les codes n’ont pas été effacés récemment</string>
@@ -68,7 +72,7 @@
     <string name="check_modules_unchecked_title">Certaines adresses n’ont pas pu être vérifiées</string>
     <string name="check_modules_unchecked_detail">L’adaptateur a renvoyé des erreurs ou des réponses incomplètes pour %1$s. Un calculateur à cet endroit peut avoir des codes défaut que ce contrôle n’a pas vus\u00A0: relancez-le.</string>
     <string name="check_modules_unread_title">Les codes défaut de certains calculateurs n’ont pas pu être lus</string>
-    <string name="check_modules_unread_detail">Ces calculateurs ont répondu, mais sans indiquer leurs codes défaut\u00A0: %1$s. Ils peuvent en avoir que ce contrôle n’a pas vus.</string>
+    <string name="check_modules_unread_detail">Ces calculateurs ont répondu, mais leurs codes défaut n’ont pas pu être lus\u00A0: %1$s. Ils peuvent en avoir que ce contrôle n’a pas vus.</string>
 
     <!-- %1$s: module name, %2$s: number of fault codes (also picks the plural). -->
     <plurals name="check_module_codes">
@@ -92,7 +96,7 @@
     <string name="check_report_stored">Mémorisés : %1$s</string>
     <string name="check_report_pending">En attente : %1$s</string>
     <string name="check_report_permanent">Permanents : %1$s</string>
-    <string name="check_report_codes_not_reported">non indiqués par cette voiture</string>
+    <string name="check_report_codes_not_read">non lus</string>
     <string name="check_report_none">aucun</string>
     <string name="check_report_self_tests">Autotests : %1$s sur %2$s terminés</string>
     <string name="check_report_since_clear">Depuis le dernier effacement des codes : %1$s</string>
@@ -100,7 +104,7 @@
 
     <!-- %1$s: module name, %2$s: its address pair, %3$s: its fault codes. -->
     <string name="check_report_module">%1$s (%2$s) : %3$s</string>
-    <string name="check_report_module_codes_unknown">codes défaut non indiqués</string>
+    <string name="check_report_module_codes_unknown">codes défaut non lus</string>
     <string name="check_report_module_no_codes">aucun code défaut</string>
     <string name="check_report_made_with">Réalisé avec Car Scanner %1$s</string>
 </resources>

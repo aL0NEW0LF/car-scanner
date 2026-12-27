@@ -12,6 +12,8 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import io.github.al0new0lf.carscanner.R
+import io.github.al0new0lf.carscanner.check.KM_WITH_MIL_ON_PID
+import io.github.al0new0lf.carscanner.check.MINUTES_SINCE_CLEAR_PID
 import io.github.al0new0lf.carscanner.check.UsedCarCheck
 import io.github.al0new0lf.carscanner.check.UsedCarReadings
 import io.github.al0new0lf.carscanner.check.usedCarReportText
@@ -112,9 +114,7 @@ private const val PIDS_PER_READ = 6
 /** PID 1F, run time since engine start: shown as hh:mm:ss, recorded in seconds. */
 private const val RUN_TIME_PID = 0x1F
 
-/** PID 21 (distance with the check-engine light on) and 4E (engine time since codes cleared). */
-private const val KM_WITH_MIL_ON_PID = 0x21
-private const val MINUTES_SINCE_CLEAR_PID = 0x4E
+/** What the used-car check reads besides [ObdClient.readReadiness]. */
 private val CLEAR_COUNTER_PIDS = listOf(KM_WITH_MIL_ON_PID, MINUTES_SINCE_CLEAR_PID)
 
 /** When to try again after the adapter connection drops. */
@@ -1242,6 +1242,7 @@ class CarScanner(private val app: Application) {
                     readiness = readiness,
                     kmWithMilOn = counters[KM_WITH_MIL_ON_PID]?.value?.toInt(),
                     minutesSinceClear = counters[MINUTES_SINCE_CLEAR_PID]?.value?.toInt(),
+                    supportedPids = session.supportedPids,
                     modules = moduleScan?.found,
                     uncheckedModules = moduleScan?.unanswered.orEmpty().filter { it.notChecked },
                     moduleScanProblem = moduleScanProblem,
