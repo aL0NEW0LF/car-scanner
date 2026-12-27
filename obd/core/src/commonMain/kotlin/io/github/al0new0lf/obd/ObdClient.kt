@@ -314,8 +314,10 @@ public class ObdClient(
      * here, e.g. `ATSH7E0`, stays in effect until a module request or [connect].
      *
      * @throws IllegalArgumentException for adapter commands that would change settings this client
-     *   relies on (reset, headers off, protocol, formatting, several commands per line): reconnect
-     *   instead. Also for characters that no command contains, such as control characters.
+     *   relies on (reset, headers off, protocol): reconnect instead. Also for those after which a
+     *   harmless request could change the car's state (raw frames, several commands per line, CAN
+     *   extended addresses 01 to 07), and for characters that no command contains, such as control
+     *   characters.
      * @throws WriteNotAllowedException for a command that [isWrite], unless [ObdOptions.allowWrites] is set.
      */
     public suspend fun sendRaw(text: String, timeout: Duration = options.commandTimeout): String {
@@ -323,9 +325,8 @@ public class ObdClient(
         require(command.isNotEmpty()) { "Empty command" }
         requirePlainAscii(command)
         val unsafe = command in UNSAFE_COMMANDS || UNSAFE_PREFIXES.any { command.startsWith(it) }
-        require(!unsafe && !HIDES_WRITES.matches(command)) {
-            "$command changes adapter settings this session relies on; reconnect instead"
-        }
+        require(!unsafe) { "$command changes adapter settings this session relies on; reconnect instead" }
+        require(!HIDES_WRITES.matches(command)) { "After $command, a harmless request could change the car's state" }
         checkWriteAllowed(command)
         val setsTarget = TARGET_AT_PREFIXES.any { command.startsWith(it) }
         return targetLock.withLock {
@@ -610,9 +611,17 @@ public class ObdClient(
         /**
          * Adapter settings after which the write guard would misread requests: several commands on one line
          * (STBC), raw CAN frames or J1939 (ATCAF0, protocols A to C, and OBDLink's STP presets for them),
-         * and new defaults, which can turn those on (ATPP and a number; ATPPS only lists them).
+         * new defaults, which can turn those on (ATPP and a number; ATPPS only lists them), and the CAN
+         * extended addresses 01 to 07 (ATCEA, and OBDLink's STCAF with format 1 or 2). The adapter sends
+         * the address in front of the request's length. A module that uses no such addresses takes it for
+         * the length, and the length for the service: any request of four bytes becomes 04, clear codes.
+         * To such a module, the other addresses are no length, or (10 to 1F) that of a long message, which
+         * never gets complete.
          */
-        val HIDES_WRITES = Regex("STBC.*|ATCAF0|AT[ST]PA?[ABC]A?|STP(31|32|4|51|52|61|62).*|ATPP[0-9A-F].*")
+        val HIDES_WRITES = Regex(
+            "STBC.*|ATCAF0|AT[ST]PA?[ABC]A?|STP(31|32|4|51|52|61|62).*|ATPP[0-9A-F].*|" +
+                "(ATCEA|STCAF0*[12],?)0*[1-7]",
+        )
 
         /** AT commands that change where requests go or which replies are shown. */
         val TARGET_AT_PREFIXES = listOf("ATSH", "ATCRA", "ATAR", "ATCF", "ATCM", "ATCP", "ATFC", "ATCEA", "ATTA", "ATSR", "ATRA")
