@@ -76,13 +76,13 @@ fun RoundGaugeCard(
 
     Card(
         onClick = onClick,
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = description
-        },
+        modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = containerColor),
     ) {
         BoxWithConstraints(
+            // On the content, not on the card: screen readers would lose the card's click action with its text.
             Modifier
+                .clearAndSetSemantics { contentDescription = description }
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .padding(12.dp),

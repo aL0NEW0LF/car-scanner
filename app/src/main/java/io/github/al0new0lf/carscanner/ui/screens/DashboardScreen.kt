@@ -23,6 +23,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +49,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -85,6 +87,7 @@ import io.github.al0new0lf.carscanner.ui.formatDuration
 import kotlinx.coroutines.delay
 import java.util.Locale
 import io.github.al0new0lf.carscanner.ui.UiState
+import io.github.al0new0lf.carscanner.ui.chart.ChartMath
 import io.github.al0new0lf.carscanner.ui.chart.ChartWindow
 import io.github.al0new0lf.carscanner.ui.chart.LiveChartCard
 import io.github.al0new0lf.carscanner.ui.chart.Sample
@@ -160,6 +163,20 @@ fun DashboardScreen(
     LaunchedEffect(landscape) {
         // Opened in portrait: this grid may still be where the tiles were scrolled to before.
         if (landscape && selectedPid != null) gridState.requestScrollToItem(0)
+    }
+
+    // In portrait the chart comes after the gauges: out of sight for a tile tapped further down.
+    LaunchedEffect(landscape, selected?.pid) {
+        if (landscape || selected == null) return@LaunchedEffect
+        withFrameNanos { } // until then, the chart has no place in the grid yet
+        val chart = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "chart" }
+        if (chart == null) {
+            // The recording bar and the header are always there, the gauges aren't.
+            gridState.animateScrollToItem(if (gauges.isEmpty()) 2 else 3)
+        } else {
+            val distance = ChartMath.scrollToShow(chart.offset.y, chart.size.height, gridState.layoutInfo.viewportEndOffset)
+            if (distance != 0) gridState.animateScrollBy(distance.toFloat())
+        }
     }
 
     val recordingBar = @Composable { barModifier: Modifier ->

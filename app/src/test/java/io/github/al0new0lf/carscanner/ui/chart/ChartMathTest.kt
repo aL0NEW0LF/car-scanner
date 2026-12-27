@@ -48,6 +48,15 @@ class ChartMathTest {
     }
 
     @Test
+    fun anOpenedChartIsScrolledIntoView() {
+        assertEquals("in view", 0, ChartMath.scrollToShow(top = 300, height = 400, viewport = 800))
+        assertEquals("just fits", 0, ChartMath.scrollToShow(top = 400, height = 400, viewport = 800))
+        assertEquals("cut at the bottom", 150, ChartMath.scrollToShow(top = 550, height = 400, viewport = 800))
+        assertEquals("cut at the top", -50, ChartMath.scrollToShow(top = -50, height = 400, viewport = 800))
+        assertEquals("higher than the list: its top", 100, ChartMath.scrollToShow(top = 100, height = 900, viewport = 800))
+    }
+
+    @Test
     fun decimals() {
         assertEquals(0, ChartMath.decimalsFor(1000.0))
         assertEquals(0, ChartMath.decimalsFor(25.0))

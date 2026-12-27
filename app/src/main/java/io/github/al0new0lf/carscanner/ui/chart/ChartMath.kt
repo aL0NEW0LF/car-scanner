@@ -36,6 +36,13 @@ object ChartMath {
     /** The [niceTicks] to aim for in a plot of this height: 4, or fewer if their labels wouldn't have room. */
     fun tickCount(plotHeight: Float, labelHeight: Int): Int = (plotHeight / (1.5f * labelHeight)).toInt().coerceIn(1, 4)
 
+    /**
+     * How far to scroll down to show a whole chart that starts at [top] in a [viewport] high list, 0 if it is in
+     * view already. One that is higher than the list is shown from its top.
+     */
+    fun scrollToShow(top: Int, height: Int, viewport: Int): Int =
+        if (top < 0) top else (top + height - viewport).coerceIn(0, top)
+
     fun niceStep(raw: Double): Double {
         val exponent = floor(log10(raw))
         val magnitude = 10.0.pow(exponent)

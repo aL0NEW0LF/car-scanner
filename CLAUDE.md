@@ -143,9 +143,9 @@ separator).
   used-car check is rebuilt when the distance unit changes. Use these for any new value with a unit.
 - Screens are in `ui/screens/`, tabs defined by `AppTab` in `CarScannerApp.kt`. Gauges and charts
   keep their math in pure files (`GaugeSpec.kt`, `DialLayout.kt`, `ChartMath.kt`) that have unit
-  tests. In a low window (a phone in landscape, as in a car mount) there is no title above the tabs,
-  and the Live tab puts the round gauges beside the tiles; `LandscapeLayout.kt`, pure too, has the
-  sizes.
+  tests. In a low window (a phone in landscape, as in a car mount) there is no title above the tabs.
+  In landscape, on tablets too, the Live tab puts the round gauges beside the tiles;
+  `LandscapeLayout.kt`, pure too, has the sizes.
 - Demo adapters on the Connect screen use `SimulatedElm327(DemoScenario...)`, so the whole app works
   without a car.
 - **Translations**: English (`values`), French (`values-fr`), Arabic (`values-ar`, right to left).
