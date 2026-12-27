@@ -209,11 +209,17 @@ public class ObdClient(
      * Stored, pending and permanent fault codes from every ECU that answered.
      *
      * No answer isn't taken for "no codes": without one to the stored codes (mode 03), they are only
-     * reported as empty if the car confirms it with the number of codes in PID 01. Pending codes that
-     * couldn't be read make [TroubleCodes.pendingKnown] false.
+     * reported as empty if the car confirms it with the number of codes in PID 01.
+     *
+     * Once the stored codes are read, only a lost connection is an error. If the pending or permanent
+     * codes can't be read, because the car doesn't report them or because of an adapter error or a
+     * timeout, [TroubleCodes.pendingKnown] is false or [TroubleCodes.permanent] is null.
      *
      * @throws NoDataException if the car doesn't answer, e.g. with the ignition off.
      * @throws NegativeResponseException if it refuses to report its stored codes.
+     * @throws AdapterErrorException if the adapter reports an error instead of the stored codes.
+     * @throws ObdTimeoutException if the adapter doesn't finish its reply with the stored codes in time.
+     * @throws ConnectionLostException if the link is gone.
      */
     public suspend fun readTroubleCodes(): TroubleCodes {
         val stored = try {
@@ -230,15 +236,17 @@ public class ObdClient(
         } catch (_: NoDataException) {
             // On K-line and J1850, a car without codes may stay silent. On CAN it has to answer.
             if (bus.isCan) null else emptyList()
-        } catch (_: NegativeResponseException) {
+        } catch (e: ConnectionLostException) {
+            throw e
+        } catch (_: ObdException) {
             null
         }
         val permanent = try {
             requestCodes(0x0A)
-        } catch (_: NoDataException) {
-            null
-        } catch (_: NegativeResponseException) {
-            null // service not supported (typical on cars before ~2010)
+        } catch (e: ConnectionLostException) {
+            throw e
+        } catch (_: ObdException) {
+            null // usually "service not supported" (typical on cars before ~2010)
         }
         return TroubleCodes(stored, pending.orEmpty(), permanent, pendingKnown = pending != null)
     }
