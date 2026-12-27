@@ -164,7 +164,7 @@ class UsedCarCheckTest {
 
         assertEquals(Severity.Info, result.finding("Pending fault codes couldn't be read").severity)
         val text = usedCarReportText(result, appVersion = "0.1.0", English)
-        assertTrue(text, text.contains("  Stored: none\n  Pending: not reported by this car\n"))
+        assertTrue(text, text.contains("  Stored: none\n  Pending: not read\n"))
     }
 
     @Test
@@ -176,7 +176,7 @@ class UsedCarCheckTest {
 
         val finding = result.finding("Some modules' fault codes couldn't be read")
         assertEquals(Severity.Info, finding.severity)
-        assertTrue(finding.detail.inEnglish(), finding.detail.inEnglish().contains("codes: ABS ESP, Module at 770/778."))
+        assertTrue(finding.detail.inEnglish(), finding.detail.inEnglish().contains("read: ABS ESP, Module at 770/778."))
         assertEquals("GEARBOX", result.finding("1 other module without fault codes").detail.inEnglish())
     }
 
@@ -187,7 +187,7 @@ class UsedCarCheckTest {
         val unanswered = UnansweredModule(ModuleAddress(0x7E2, 0x7EA), listOf(ObdTimeoutException("3E00")))
         val causes = mapOf(
             "Pending fault codes couldn't be read" to complete.copy(codes = noCodes.copy(pendingKnown = false)),
-            "The engine didn't report its self-tests" to complete.copy(readiness = null),
+            "The engine's self-tests couldn't be read" to complete.copy(readiness = null),
             "Some modules' fault codes couldn't be read" to complete.copy(modules = listOf(gearbox.copy(faultCodes = null))),
             "Some addresses couldn't be checked" to complete.copy(uncheckedModules = listOf(unanswered)),
             "Other modules weren't checked" to complete.copy(modules = null),
@@ -209,6 +209,33 @@ class UsedCarCheckTest {
         result.finding("The car doesn't say when the codes were last cleared")
         result.finding("No other module answered")
         assertEquals(Verdict.NothingReported, result.verdict)
+    }
+
+    /** A counter that the car has but that couldn't be read may hide a recent clear. */
+    @Test
+    fun aSupportedCounterThatCouldNotBeReadMakesTheCheckIncomplete() {
+        val none = UsedCarReadings(noCodes, readiness(km = null, warmUps = null), modules = listOf(gearbox))
+        for (pid in listOf(WARM_UPS_SINCE_CLEAR_PID, KM_SINCE_CLEAR_PID, MINUTES_SINCE_CLEAR_PID)) {
+            val result = check(none.copy(supportedPids = setOf(0x0C, pid)))
+            assertEquals(Verdict.Incomplete, result.verdict)
+            assertEquals("When the codes were last cleared couldn't be read", result.findings.first().title.inEnglish())
+        }
+
+        val light = check(none.copy(readiness = readiness(), supportedPids = setOf(KM_WITH_MIL_ON_PID)))
+        assertEquals(Verdict.Incomplete, light.verdict)
+        light.finding("The distance driven with the check-engine light on couldn't be read")
+    }
+
+    /** One counter is enough, as on the many cars that only have one; so is a distance of 0 km. */
+    @Test
+    fun aCounterThatWasReadIsEnough() {
+        val all = setOf(KM_WITH_MIL_ON_PID, WARM_UPS_SINCE_CLEAR_PID, KM_SINCE_CLEAR_PID, MINUTES_SINCE_CLEAR_PID)
+        val readings = UsedCarReadings(
+            noCodes, readiness(km = null), kmWithMilOn = 0, modules = listOf(gearbox), supportedPids = all,
+        )
+
+        assertEquals(Verdict.NothingReported, check(readings).verdict)
+        assertEquals(Verdict.WorthACloserLook, check(readings.copy(readiness = readiness(km = null, warmUps = 3))).verdict)
     }
 
     @Test
@@ -242,7 +269,7 @@ class UsedCarCheckTest {
         assertTrue(text.startsWith("Used-car check, 2026-12-20 15:46\n\nResult: Worth a closer look\n"))
         assertTrue(text.contains("! The codes were cleared recently\n"))
         assertTrue(text.contains("  Pending: P0301 Cylinder 1 misfire detected\n"))
-        assertTrue(text.contains("  Permanent: not reported by this car\n"))
+        assertTrue(text.contains("  Permanent: not read\n"))
         assertTrue(text.contains("Self-tests: 0 of 7 complete\n"))
         assertTrue(text.contains("Since the codes were last cleared: 0 km, 0 warm-ups\n"))
         assertTrue(text.contains("  ABS ESP (760/768): C0035 (Not failing now, Stored)\n"))
@@ -292,10 +319,10 @@ class UsedCarCheckTest {
         assertTrue(usedCarReportText(unread, "0.1.0", English).contains("Result: No problems reported, but the check is incomplete\n"))
         val frenchUnread = usedCarReportText(unread, "0.1.0", XmlStrings("fr"))
         assertTrue(frenchUnread, frenchUnread.contains("Résultat\u00A0: Aucun problème signalé, mais le contrôle est incomplet\n"))
-        assertTrue(frenchUnread, frenchUnread.contains("sans indiquer leurs codes défaut\u00A0: ABS ESP."))
+        assertTrue(frenchUnread, frenchUnread.contains("leurs codes défaut n’ont pas pu être lus\u00A0: ABS ESP."))
         val arabicUnread = usedCarReportText(unread, "0.1.0", XmlStrings("ar"))
         assertTrue(arabicUnread, arabicUnread.contains("النتيجة: لم يُبلَّغ عن أي مشكلة، لكن الفحص غير مكتمل\n"))
-        assertTrue(arabicUnread, arabicUnread.contains("لم تُبلغ عن رموز أعطالها: ABS ESP."))
+        assertTrue(arabicUnread, arabicUnread.contains("تعذّرت قراءة رموز أعطالها: ABS ESP."))
         for (text in listOf(french, arabic, frenchUnread, arabicUnread)) assertFalse(text, text.contains("%"))
     }
 }
