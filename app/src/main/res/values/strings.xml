@@ -161,9 +161,13 @@
         <item quantity="one">%1$s request refused by the car: those values may not be on this engine or trim.</item>
         <item quantity="other">%1$s requests refused by the car: those values may not be on this engine or trim.</item>
     </plurals>
+    <plurals name="msg_car_data_not_now">
+        <item quantity="one">%1$s request refused for now, as the module was busy or the conditions weren\'t right: try again.</item>
+        <item quantity="other">%1$s requests refused for now, as the module was busy or the conditions weren\'t right: try again.</item>
+    </plurals>
     <plurals name="msg_car_data_no_answer">
-        <item quantity="one">%1$s request to modules that didn\'t answer: they may not be in this car.</item>
-        <item quantity="other">%1$s requests to modules that didn\'t answer: they may not be in this car.</item>
+        <item quantity="one">%1$s request got no answer: the module may not be in this car, or doesn\'t have that value.</item>
+        <item quantity="other">%1$s requests got no answer: the modules may not be in this car, or don\'t have those values.</item>
     </plurals>
     <plurals name="msg_car_data_skipped">
         <item quantity="one">%1$s request not sent: to a module that didn\'t answer, or refused before.</item>

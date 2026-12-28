@@ -160,10 +160,15 @@
         <item quantity="many">%1$s requêtes refusées par la voiture : ces valeurs n’existent peut-être pas sur ce moteur ou cette finition.</item>
         <item quantity="other">%1$s requêtes refusées par la voiture : ces valeurs n’existent peut-être pas sur ce moteur ou cette finition.</item>
     </plurals>
+    <plurals name="msg_car_data_not_now">
+        <item quantity="one">%1$s requête refusée pour l’instant, car le calculateur était occupé ou les conditions n’étaient pas remplies\u00A0: réessayez.</item>
+        <item quantity="many">%1$s requêtes refusées pour l’instant, car le calculateur était occupé ou les conditions n’étaient pas remplies\u00A0: réessayez.</item>
+        <item quantity="other">%1$s requêtes refusées pour l’instant, car le calculateur était occupé ou les conditions n’étaient pas remplies\u00A0: réessayez.</item>
+    </plurals>
     <plurals name="msg_car_data_no_answer">
-        <item quantity="one">%1$s requête vers des calculateurs qui n’ont pas répondu : ils ne sont peut-être pas dans cette voiture.</item>
-        <item quantity="many">%1$s requêtes vers des calculateurs qui n’ont pas répondu : ils ne sont peut-être pas dans cette voiture.</item>
-        <item quantity="other">%1$s requêtes vers des calculateurs qui n’ont pas répondu : ils ne sont peut-être pas dans cette voiture.</item>
+        <item quantity="one">%1$s requête sans réponse\u00A0: le calculateur n’est peut-être pas dans cette voiture, ou n’a pas cette valeur.</item>
+        <item quantity="many">%1$s requêtes sans réponse\u00A0: les calculateurs ne sont peut-être pas dans cette voiture, ou n’ont pas ces valeurs.</item>
+        <item quantity="other">%1$s requêtes sans réponse\u00A0: les calculateurs ne sont peut-être pas dans cette voiture, ou n’ont pas ces valeurs.</item>
     </plurals>
     <plurals name="msg_car_data_skipped">
         <item quantity="one">%1$s requête non envoyée : vers un calculateur qui n’a pas répondu, ou déjà refusée.</item>
