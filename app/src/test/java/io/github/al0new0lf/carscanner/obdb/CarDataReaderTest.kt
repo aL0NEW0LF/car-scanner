@@ -4,6 +4,7 @@ import io.github.al0new0lf.carscanner.ui.carDataSummaryText
 import io.github.al0new0lf.carscanner.ui.inEnglish
 import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdOptions
+import io.github.al0new0lf.obd.ObdTransport
 import io.github.al0new0lf.obd.signalsets.SignalSet
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.obd.simulator.SimulatedElm327
@@ -40,8 +41,35 @@ class CarDataReaderTest {
         """.trimIndent(),
     )
 
-    private suspend fun connected() =
-        ObdClient(SimulatedElm327(DemoScenario.IBIZA_RUNNING, Random(1)), ObdOptions()).also { it.connect() }
+    private val adapter = FaultyAdapter(SimulatedElm327(DemoScenario.IBIZA_RUNNING, Random(1)))
+
+    private suspend fun connected() = ObdClient(adapter, ObdOptions()).also { it.connect() }
+
+    private val commands = readableCommands(set, modelYear = 2012, includeUnverified = false, categories = null)
+
+    /** The simulated car, except that it gives the first requests for [replies]' keys these replies instead. */
+    private class FaultyAdapter(private val car: ObdTransport) : ObdTransport by car {
+        val replies = mutableMapOf<String, ArrayDeque<String>>()
+        val sent = mutableListOf<String>()
+        private var pending: String? = null
+
+        override suspend fun write(bytes: ByteArray) {
+            val command = bytes.decodeToString().trimEnd('\r')
+            sent += command
+            pending = replies[command]?.removeFirstOrNull()?.let { "$it\r\r>" }
+            if (pending == null) car.write(bytes)
+        }
+
+        override suspend fun read(buffer: ByteArray): Int {
+            val reply = pending ?: return car.read(buffer)
+            pending = null
+            return reply.encodeToByteArray().copyInto(buffer).let { reply.length }
+        }
+    }
+
+    private fun faulty(command: String, vararg replies: String) {
+        adapter.replies[command] = ArrayDeque(replies.toList())
+    }
 
     @Test
     fun choosesWhatThisAppCanSendForTheCar() {
@@ -61,7 +89,6 @@ class CarDataReaderTest {
     @Test
     fun readsWhatAnswersAndRemembersWhatDoesNot() = runBlocking {
         val client = connected()
-        val commands = readableCommands(set, modelYear = 2012, includeUnverified = false, categories = null)
         val memory = CarDataMemory()
         val values = mutableListOf<CarDataValue>()
         val progress = mutableListOf<Int>()
@@ -76,26 +103,96 @@ class CarDataReaderTest {
             values,
         )
         // 1234 is refused by the engine; nobody is at 7A0, so its second request isn't sent.
-        assertEquals(CarDataSummary(answered = 2, refused = 1, noAnswer = 1, skipped = 1), summary)
+        assertEquals(CarDataSummary(answered = 2, refused = 1, notNow = 0, noAnswer = 1, skipped = 1), summary)
         assertEquals(listOf(1, 2, 3, 4, 5), progress)
 
-        // Reading again skips both.
+        // Reading again skips the refused one, and tries 7A0 only once.
+        adapter.sent.clear()
         val again = readCarData(client, commands, memory) {}
-        assertEquals(CarDataSummary(answered = 2, refused = 0, noAnswer = 0, skipped = 3), again)
+        assertEquals(CarDataSummary(answered = 2, refused = 0, notNow = 0, noAnswer = 1, skipped = 2), again)
+        assertEquals(1, adapter.sent.count { it == "220001" })
+        assertEquals(0, adapter.sent.count { it == "221234" || it == "220002" })
+    }
+
+    /** One lost reply used to hide every value of the module until the next connection. */
+    @Test
+    fun aModuleThatMissesOneReplyIsAskedAgain() = runBlocking {
+        val client = connected()
+        faulty("22F197", "NO DATA")
+
+        val values = mutableListOf<CarDataValue>()
+        val summary = readCarData(client, commands, CarDataMemory()) { values += it }
+
+        assertEquals(2, summary.answered)
+        assertEquals(listOf("SIM0ENG0001", "ABS ESP"), values.map { it.text })
+    }
+
+    @Test
+    fun aRefusalForTheMomentIsNotRemembered() = runBlocking {
+        val client = connected()
+        val memory = CarDataMemory()
+        // Busy, then free; and an engine that wants other conditions.
+        faulty("22F197", "768037F2221")
+        faulty("22F187", "7E8037F2222")
+
+        val summary = readCarData(client, commands, memory) {}
+        assertEquals(CarDataSummary(answered = 1, refused = 1, notNow = 1, noAnswer = 1, skipped = 1), summary)
+        assertEquals("conditions don't change in an instant", 1, adapter.sent.count { it == "22F187" })
+
+        assertEquals(2, readCarData(client, commands, memory) {}.answered)
+    }
+
+    @Test
+    fun aModuleThatIgnoresOneRequestIsStillAskedTheOthers() = runBlocking {
+        val client = connected()
+        faulty("221234", "NO DATA", "NO DATA")
+        val engineLast = commands.sortedBy { it.identifier == 0xF187 }
+        val memory = CarDataMemory()
+
+        // Known from an earlier read: its silence is about that request.
+        readCarData(client, commands.filter { it.identifier == 0xF187 }, memory) {}
+        val summary = readCarData(client, engineLast, memory) {}
+
+        assertEquals(2, summary.answered)
+    }
+
+    @Test
+    fun aBusyModuleThatThenStaysSilentIsStillThere() = runBlocking {
+        val client = connected()
+        val memory = CarDataMemory()
+        faulty("22F187", "7E8037F2221", "NO DATA")
+        val engineFirst = commands.sortedBy { it.identifier != 0xF187 }
+
+        val summary = readCarData(client, engineFirst, memory) {}
+
+        assertEquals("only 7A0's second request", 1, summary.skipped)
+        assertEquals(1, adapter.sent.count { it == "221234" })
+    }
+
+    /** As after a first read with the ignition off. */
+    @Test
+    fun aModuleThatWasSilentIsFoundAgain() = runBlocking {
+        val client = connected()
+        val memory = CarDataMemory()
+        faulty("22F197", "NO DATA", "NO DATA")
+
+        assertEquals(1, readCarData(client, commands, memory) {}.answered)
+        assertEquals(2, readCarData(client, commands, memory) {}.answered)
     }
 
     @Test
     fun summarisesARead() {
-        assertEquals("1 value from 1 request.", carDataSummaryText(CarDataSummary(1, 0, 0, 0), values = 1).inEnglish())
+        assertEquals("1 value from 1 request.", carDataSummaryText(CarDataSummary(1, 0, 0, 0, 0), values = 1).inEnglish())
         assertEquals(
             "12 values from 5 requests. 3 requests refused by the car: those values may not be on this engine or trim. " +
-                "1 request to modules that didn't answer: they may not be in this car. 4 requests not sent: to a " +
-                "module that didn't answer, or refused before.",
-            carDataSummaryText(CarDataSummary(5, 3, 1, 4), values = 12).inEnglish(),
+                "2 requests refused for now, as the module was busy or the conditions weren't right: try again. " +
+                "1 request got no answer: the module may not be in this car, or doesn't have that value. " +
+                "4 requests not sent: to a module that didn't answer, or refused before.",
+            carDataSummaryText(CarDataSummary(5, 3, 2, 1, 4), values = 12).inEnglish(),
         )
         assertEquals(
             "No values. 2 requests refused by the car: those values may not be on this engine or trim.",
-            carDataSummaryText(CarDataSummary(0, 2, 0, 0), values = 0).inEnglish(),
+            carDataSummaryText(CarDataSummary(0, 2, 0, 0, 0), values = 0).inEnglish(),
         )
     }
 

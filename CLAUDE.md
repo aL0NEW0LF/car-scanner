@@ -143,8 +143,9 @@ separator).
   the screen shows the credit). `ObdbStore` lists the OBDb organisation's repositories through the
   GitHub API (cached a week) and fetches a car's `signalsets/v3/default.json` from
   raw.githubusercontent.com into `filesDir/obdb`; `readCarData` reads through `obd-signalsets` and
-  remembers, per connection, modules that don't answer and requests that were refused. These are
-  the app's only network requests besides the adapter's.
+  remembers, per connection, modules that don't answer (a later read tries each once) and requests refused
+  for good, not those refused for the moment. The downloads are the app's only network requests besides the
+  adapter's.
 - **Settings** (`SettingsScreen`, opened from the top bar, not a tab) persist in `SettingsPrefs` and
   live in `UiState.settings`. The language is not stored there: it is Android's per-app language
   (`LocaleManager`), so the system setting and ours agree. Android 12 doesn't have it: the setting is

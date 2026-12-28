@@ -7,7 +7,10 @@ import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.signalsets.Signal
 import io.github.al0new0lf.obd.signalsets.SignalCommand
 import io.github.al0new0lf.obd.signalsets.SignalSet
+import io.github.al0new0lf.obd.signalsets.SignalValue
 import io.github.al0new0lf.obd.signalsets.readSignals
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /** A value read with an OBDb definition, ready to show. */
 data class CarDataValue(
@@ -59,26 +62,45 @@ fun readableCommands(
 }
 
 /**
- * What the car showed it doesn't have during this connection, so reading again doesn't spend time on
- * it: modules that never answer, and requests a module refused. Start a new one for each connection.
+ * What the car showed during this connection, so reading again spends less time on what it doesn't
+ * have. Start a new one for each connection.
  */
 class CarDataMemory {
-    internal val absentModules = mutableSetOf<ModuleAddress>()
-    internal val refused = mutableSetOf<SignalCommand>()
+    /** Modules that answered something, if only to refuse: they are there. */
+    internal val presentModules = mutableSetOf<ModuleAddress>()
 
-    fun skips(command: SignalCommand): Boolean = command in refused || command.address in absentModules
+    /** Modules that never answered. A later read still tries each of them once: the ignition may have been off. */
+    internal val silentModules = mutableSetOf<ModuleAddress>()
+
+    /** Requests refused for good, not for the moment. */
+    internal val refused = mutableSetOf<SignalCommand>()
 }
 
-/** How a read went: requests answered, refused by a module, sent to a module that didn't answer, and skipped. */
-data class CarDataSummary(val answered: Int, val refused: Int, val noAnswer: Int, val skipped: Int)
+/**
+ * How a read went: requests answered, refused by a module, refused for the moment ([notNow]), left
+ * without an answer, and skipped.
+ */
+data class CarDataSummary(val answered: Int, val refused: Int, val notNow: Int, val noAnswer: Int, val skipped: Int)
+
+private const val BUSY = 0x21
+private const val CONDITIONS_NOT_CORRECT = 0x22
+
+/** ISO 14229's refusals for one condition: engine speed, vehicle speed, temperature, voltage… */
+private val CONDITION_CODES = 0x81..0x93
+
+private val NegativeResponseException.isTemporary: Boolean
+    get() = code == BUSY || code == CONDITIONS_NOT_CORRECT || code in CONDITION_CODES
+
+private val BUSY_WAIT = 200.milliseconds
 
 /**
  * Sends each of [commands] and reports the values of every command that answered through [onValues],
  * as they come. Reading only: [readSignals] sends nothing but read requests and session changes, and
  * the client's write guard still applies.
  *
- * A module that doesn't answer once is taken as missing for the rest of the connection (see
- * [memory]); one that refuses a request is still asked the others.
+ * A module that stays silent twice, and never answered before, is taken as missing for the rest of this
+ * read. One that refuses a request is still asked the others, and isn't asked that one again during this
+ * connection (see [memory]), unless it only refused for the moment.
  *
  * @throws IllegalStateException if the car isn't on 11-bit CAN.
  * @throws io.github.al0new0lf.obd.ObdException for anything else that stops the read, e.g. a lost
@@ -93,16 +115,20 @@ suspend fun readCarData(
 ): CarDataSummary {
     var answered = 0
     var refused = 0
+    var notNow = 0
     var noAnswer = 0
     var skipped = 0
+    val missing = mutableSetOf<ModuleAddress>()
     commands.forEachIndexed { index, command ->
-        if (memory.skips(command)) {
+        val address = requireNotNull(command.address) { "Choose the commands with readableCommands" }
+        if (command in memory.refused || address in missing) {
             skipped++
         } else {
             try {
                 val shown = command.shownSignals().toSet()
-                val values = client.readSignals(command).filter { it.signal in shown }
+                val values = client.readPatiently(command, memory).filter { it.signal in shown }
                 answered++
+                memory.answered(address)
                 onValues(
                     values.map {
                         CarDataValue(
@@ -116,13 +142,43 @@ suspend fun readCarData(
                 )
             } catch (_: NoDataException) {
                 noAnswer++
-                command.address?.let { memory.absentModules += it }
-            } catch (_: NegativeResponseException) {
-                refused++
-                memory.refused += command
+                // One that answered before is there: it only ignores this request.
+                if (address !in memory.presentModules) {
+                    missing += address
+                    memory.silentModules += address
+                }
+            } catch (e: NegativeResponseException) {
+                memory.answered(address)
+                if (e.isTemporary) {
+                    notNow++
+                } else {
+                    refused++
+                    memory.refused += command
+                }
             }
         }
         onProgress(index + 1, commands.size)
     }
-    return CarDataSummary(answered, refused, noAnswer, skipped)
+    return CarDataSummary(answered, refused, notNow, noAnswer, skipped)
+}
+
+private fun CarDataMemory.answered(module: ModuleAddress) {
+    presentModules += module
+    silentModules -= module
+}
+
+/** Asks a second time if the module is busy or stays silent: a single reply can get lost. */
+private suspend fun ObdClient.readPatiently(command: SignalCommand, memory: CarDataMemory): List<SignalValue> {
+    // It was already asked twice in an earlier read.
+    if (command.address in memory.silentModules) return readSignals(command)
+    try {
+        return readSignals(command)
+    } catch (_: NoDataException) {
+    } catch (e: NegativeResponseException) {
+        if (e.code != BUSY) throw e
+        // Even if it stays silent now, it is there.
+        command.address?.let { memory.answered(it) }
+        delay(BUSY_WAIT)
+    }
+    return readSignals(command)
 }
