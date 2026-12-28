@@ -21,7 +21,7 @@ sealed interface SessionOutcome {
  * as message text and as a pre-filled form. Like the log, it holds no VIN and no Bluetooth address.
  *
  * @property hasLog whether a session log comes with it; there is none when the link to the adapter
- *   couldn't even be opened.
+ *   wasn't even opened: it couldn't be, or the user cancelled before.
  */
 data class DiagnosticsReport(val info: SessionLogInfo, val outcome: SessionOutcome, val hasLog: Boolean) {
 
@@ -42,7 +42,7 @@ data class DiagnosticsReport(val info: SessionLogInfo, val outcome: SessionOutco
         if (hasLog) {
             append("The attached session log holds everything the adapter sent and received, with the VIN masked.\n")
         } else {
-            append("No session log: the link to the adapter couldn't be opened.\n")
+            append("No session log: the link to the adapter wasn't opened.\n")
         }
         append("Adapter report form: ").append(ADAPTER_REPORT_FORM).append('\n')
     }

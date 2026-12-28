@@ -7,9 +7,12 @@ import androidx.annotation.RequiresPermission
 import io.github.al0new0lf.obd.ObdTransport
 import io.github.al0new0lf.obd.StreamTransport
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Connects to Bluetooth Classic ELM327 adapters (RFCOMM / Serial Port Profile).
@@ -23,32 +26,47 @@ public class BluetoothConnector(private val adapter: BluetoothAdapter) {
     /**
      * Opens an RFCOMM socket to the paired device with the given MAC [address] and returns it as an
      * [ObdTransport] for [io.github.al0new0lf.obd.ObdClient]. Tries a secure connection, then an insecure one
-     * (some clones only accept that).
+     * (some clones only accept that). Cancelling stops the attempt and leaves no connection open.
      *
      * @throws IOException if the adapter can't be reached (off, out of range, used by another app).
      */
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
-    public suspend fun connect(address: String): ObdTransport = withContext(Dispatchers.IO) {
-        val device = adapter.getRemoteDevice(address)
-        val socket = try {
-            device.createRfcommSocketToServiceRecord(SPP_UUID).connectOrClose()
-        } catch (secureError: IOException) {
-            try {
-                device.createInsecureRfcommSocketToServiceRecord(SPP_UUID).connectOrClose()
-            } catch (insecureError: IOException) {
-                insecureError.addSuppressed(secureError)
-                throw insecureError
+    public suspend fun connect(address: String): ObdTransport {
+        var connected: BluetoothSocket? = null
+        try {
+            return withContext(Dispatchers.IO) {
+                val device = adapter.getRemoteDevice(address)
+                val socket = try {
+                    device.createRfcommSocketToServiceRecord(SPP_UUID).connectOrClose()
+                } catch (secureError: IOException) {
+                    try {
+                        device.createInsecureRfcommSocketToServiceRecord(SPP_UUID).connectOrClose()
+                    } catch (insecureError: IOException) {
+                        insecureError.addSuppressed(secureError)
+                        throw insecureError
+                    }
+                }
+                connected = socket
+                StreamTransport(socket.inputStream, socket.outputStream, onClose = { socket.close() })
             }
+        } catch (e: Throwable) {
+            // withContext also throws after a successful connect if cancelled just then. Left open, the
+            // socket would keep the adapter busy: it only takes one connection.
+            runCatching { connected?.close() }
+            throw e
         }
-        StreamTransport(socket.inputStream, socket.outputStream, onClose = { socket.close() })
     }
 
-    private fun BluetoothSocket.connectOrClose(): BluetoothSocket = try {
-        connect()
-        this
-    } catch (e: IOException) {
-        runCatching { close() }
-        throw e
+    /** [BluetoothSocket.connect] blocks for many seconds if the adapter is away; only closing the socket ends it. */
+    private suspend fun BluetoothSocket.connectOrClose(): BluetoothSocket = suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { runCatching { close() } }
+        try {
+            connect()
+            continuation.resume(this)
+        } catch (e: IOException) {
+            runCatching { close() }
+            continuation.resumeWithException(e)
+        }
     }
 
     public companion object {

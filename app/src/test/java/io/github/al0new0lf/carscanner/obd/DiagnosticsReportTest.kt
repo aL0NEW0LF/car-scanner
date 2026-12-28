@@ -71,6 +71,14 @@ class DiagnosticsReportTest {
     }
 
     @Test
+    fun cancelledConnectionIsNotReportedAsFailed() {
+        val text = DiagnosticsReport(info, SessionOutcome.Unfinished, hasLog = false).text()
+
+        assertTrue(text.contains("Result: Didn't finish connecting"))
+        assertTrue(text.contains("the link to the adapter wasn't opened"))
+    }
+
+    @Test
     fun lostConnectionIsNotReportedAsWorking() {
         val lost = DiagnosticsReport(info, SessionOutcome.Connected("ELM327 v1.5", "AUTO, ISO 9141-2", lost = true), hasLog = true)
 
