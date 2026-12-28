@@ -9,6 +9,7 @@ import io.github.al0new0lf.obd.ModuleScanReport
 import io.github.al0new0lf.obd.ModuleScanResult
 import io.github.al0new0lf.obd.NegativeResponseException
 import io.github.al0new0lf.obd.NoDataException
+import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdException
 import io.github.al0new0lf.obd.ObdOptions
 import io.github.al0new0lf.obd.ObdProtocol
@@ -73,7 +74,7 @@ class FailureReasonsTest {
         fun message(e: ObdException) = requestFailedMessage(e, R.string.msg_car_refused_the_request).inEnglish()
 
         assertEquals(
-            "The car refused the request: ECU refused service 03: conditions not correct (22)",
+            "The car refused the request: conditions not correct (service 03, code 22)",
             message(NegativeResponseException(0x03, 0x22)),
         )
         assertEquals("A request to the car failed: the adapter didn't finish its reply", message(ObdTimeoutException("03")))
@@ -132,6 +133,53 @@ class FailureReasonsTest {
         assertEquals("the adapter replied \"7F 01 12\"", failureReason(odd).inEnglish())
         assertEquals("l’adaptateur a répondu «\u00A07F 01 12\u00A0»", failureReason(odd).resolve(XmlStrings("fr")))
         assertEquals("ردّ المحوّل بـ «7F 01 12»", failureReason(odd).resolve(XmlStrings("ar")))
+    }
+
+    @Test
+    fun theLibrarysWordsAreTranslated() {
+        val empty = AdapterErrorException("0100", "(empty reply)")
+        assertEquals("the adapter sent an empty reply", failureReason(empty).inEnglish())
+        assertEquals("l’adaptateur a envoyé une réponse vide", failureReason(empty).resolve(XmlStrings("fr")))
+
+        val refused = NegativeResponseException(0x04, 0x22)
+        assertEquals("conditions non remplies (service 04, code 22)", failureReason(refused).resolve(XmlStrings("fr")))
+        assertEquals("الشروط غير مستوفاة (الخدمة 04، الرمز 22)", failureReason(refused).resolve(XmlStrings("ar")))
+        assertEquals("unknown reason (service 22, code 9F)", failureReason(NegativeResponseException(0x22, 0x9F)).inEnglish())
+    }
+
+    /** A code that the library learns to describe needs a translation here. */
+    @Test
+    fun everyRefusalTheLibraryDescribesIsTranslated() {
+        val unknown = NegativeResponseException(0x22, 0x00).message!!.substringAfter(": ").substringBefore(" (")
+        for (code in 0x01..0xFF) {
+            val described = unknown !in NegativeResponseException(0x22, code).message!!
+            val translated = "unknown reason" !in failureReason(NegativeResponseException(0x22, code)).inEnglish()
+            assertEquals("code %02X".format(code), described, translated)
+        }
+    }
+
+    @Test
+    fun aFailedConsoleCommandDoesNotBlameTheCar() {
+        assertEquals("The command failed: the adapter didn't finish its reply", consoleFailedMessage(ObdTimeoutException("ATRV")).inEnglish())
+        assertEquals(
+            "The car refused the request: request out of range (service 22, code 31)",
+            consoleFailedMessage(NegativeResponseException(0x22, 0x31)).inEnglish(),
+        )
+    }
+
+    /** Matches the library's own texts: if one changes there, it would silently show in English. */
+    @Test
+    fun commandsTheLibraryDoesNotSendAreExplainedInTheUsersLanguage() = runTest {
+        val client = ObdClient(SimulatedElm327(DemoScenario.IBIZA_RUNNING), ObdOptions(allowWrites = true))
+        suspend fun notSent(command: String): UiText = try {
+            client.sendRaw(command)
+            error("$command was sent")
+        } catch (e: IllegalArgumentException) {
+            commandNotSentText(e.message!!)
+        }
+        assertEquals(uiText(R.string.msg_console_changes_settings, "ATZ"), notSent("ATZ"))
+        assertEquals(uiText(R.string.msg_console_hides_writes, "ATCAF0"), notSent("ATCAF0"))
+        assertEquals(uiText(R.string.msg_console_not_ascii), notSent("01É0"))
     }
 
     @Test
