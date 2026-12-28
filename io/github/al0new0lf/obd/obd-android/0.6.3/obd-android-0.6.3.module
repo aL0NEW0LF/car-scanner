@@ -1,0 +1,124 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.al0new0lf.obd",
+    "module": "obd-android",
+    "version": "0.6.3",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.al0new0lf.obd",
+          "module": "obd-core",
+          "version": {
+            "requires": "0.6.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "obd-android-0.6.3.aar",
+          "url": "obd-android-0.6.3.aar",
+          "size": 60131,
+          "sha512": "2a4f7f438189efbc28c464e55d6b38400b364b8dd4bf6539be6d06dc25479d2515171238474c536b25712e14bffc5cd4ac53eb52563e8e8efb1e728495bbfda5",
+          "sha256": "1494fb7758e1893e964db3d30a83b4b05d77b306229e53ec54646cf8da557773",
+          "sha1": "311d975a283fe645d03bfbb81d02af4d14e2a90b",
+          "md5": "2bf90e9729918c084d5e3bdf188d645a"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.11.0"
+          }
+        },
+        {
+          "group": "androidx.annotation",
+          "module": "annotation",
+          "version": {
+            "requires": "1.11.0"
+          }
+        },
+        {
+          "group": "io.github.al0new0lf.obd",
+          "module": "obd-core",
+          "version": {
+            "requires": "0.6.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "obd-android-0.6.3.aar",
+          "url": "obd-android-0.6.3.aar",
+          "size": 60131,
+          "sha512": "2a4f7f438189efbc28c464e55d6b38400b364b8dd4bf6539be6d06dc25479d2515171238474c536b25712e14bffc5cd4ac53eb52563e8e8efb1e728495bbfda5",
+          "sha256": "1494fb7758e1893e964db3d30a83b4b05d77b306229e53ec54646cf8da557773",
+          "sha1": "311d975a283fe645d03bfbb81d02af4d14e2a90b",
+          "md5": "2bf90e9729918c084d5e3bdf188d645a"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "obd-android-0.6.3-sources.jar",
+          "url": "obd-android-0.6.3-sources.jar",
+          "size": 9692,
+          "sha512": "bede1cbdcd6edffe567ab7a3743159d1d0e4db8a1741f4d815cdb29e8bdaa1ca33a3ec82976eccd896b6ce2105951912e1de1042214e1d093a33e24f7940f681",
+          "sha256": "e123faad80c776f85da50baf3859d15ffcaafdb923995c8084cdb59060207ea7",
+          "sha1": "d5b10597388fa407d6d4d8a179cb3cae88d9d9a8",
+          "md5": "6fe24b8a4959655a07a14725e5e3833b"
+        }
+      ]
+    }
+  ]
+}
