@@ -67,6 +67,8 @@
         <item quantity="other">اكتملت جميع الاختبارات الذاتية (%1$s)</item>
     </plurals>
     <string name="check_self_tests_complete_detail">أجرى وحدة تحكم المحرك كل اختبارات الانبعاثات الذاتية (مراقبات الجاهزية) لديه منذ آخر مسح للرموز.</string>
+    <string name="check_no_self_tests_title">لا تُبلغ السيارة عن أي اختبارات ذاتية</string>
+    <string name="check_no_self_tests_detail">لا تذكر وحدة تحكم المحرك أي اختبارات انبعاثات ذاتية (مراقبات الجاهزية)، لذا لا يمكن الاعتماد عليها لمعرفة هل مُسحت رموز لإخفاء عطل.</string>
     <string name="check_one_self_test_pending_title">لم يكتمل اختبار ذاتي واحد: %1$s</string>
     <string name="check_one_self_test_pending_detail">أمر شائع: لا يعمل إلا في ظروف معيّنة وقد يستغرق عدة أيام.</string>
 

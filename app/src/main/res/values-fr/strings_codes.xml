@@ -45,6 +45,8 @@
         <item quantity="other">Prêt\u00A0: les %1$s moniteurs pris en charge sont terminés</item>
     </plurals>
     <string name="codes_ready_detail">Voyant moteur éteint.</string>
+    <string name="codes_no_self_tests">La voiture n’indique aucun autotest</string>
+    <string name="codes_no_self_tests_detail">Le voyant moteur est éteint, mais sans autotests, rien ici n’indique si la voiture est prête pour le contrôle technique.</string>
     <string name="codes_since_clear">Depuis le dernier effacement des codes\u00A0: %1$s</string>
     <plurals name="codes_warm_ups">
         <item quantity="one">%1$s montée en température</item>

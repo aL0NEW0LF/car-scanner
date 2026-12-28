@@ -55,6 +55,8 @@
         <item quantity="other">Les %1$s autotests sont terminés</item>
     </plurals>
     <string name="check_self_tests_complete_detail">Le calculateur moteur a exécuté tous ses autotests antipollution (moniteurs de préparation) depuis le dernier effacement des codes.</string>
+    <string name="check_no_self_tests_title">La voiture n’indique aucun autotest</string>
+    <string name="check_no_self_tests_detail">Son calculateur moteur ne signale aucun autotest antipollution (moniteur de préparation)\u00A0: impossible donc de savoir par ce biais si des codes ont été effacés pour cacher un défaut.</string>
     <string name="check_one_self_test_pending_title">Un autotest n’est pas terminé : %1$s</string>
     <string name="check_one_self_test_pending_detail">Courant : il ne s’exécute que dans des conditions précises et peut prendre plusieurs jours.</string>
 

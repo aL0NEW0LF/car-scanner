@@ -109,6 +109,23 @@ class UsedCarCheckTest {
         assertEquals(Severity.Info, result.finding("The car doesn't say when the codes were last cleared").severity)
     }
 
+    /** PID 01 answered 00 00 00 00: that every one of no self-tests has completed means nothing. */
+    @Test
+    fun aCarWithoutSelfTestsIsNotSaidToHaveCompletedThem() {
+        val none = Readiness.parse(listOf(0x00, 0x00, 0x00, 0x00), warmUps = 200, kmSinceClear = 5000)
+        val result = check(UsedCarReadings(noCodes, none, modules = listOf(gearbox)))
+
+        val finding = result.finding("The car reports no self-tests")
+        assertEquals(Severity.Info, finding.severity)
+        assertFalse(result.findings.any { it.title.inEnglish().contains("completed") })
+        // Nothing failed to be read.
+        assertEquals(Verdict.NothingReported, result.verdict)
+
+        val text = usedCarReportText(result, "0.1.0", English)
+        assertTrue(text, text.contains("i The car reports no self-tests\n"))
+        assertFalse(text, text.contains("Self-tests:"))
+    }
+
     @Test
     fun aPermanentCodeWithoutStoredCodesMeansAClearedFault() {
         val codes = TroubleCodes(stored = emptyList(), pending = emptyList(), permanent = listOf("P0301"))
