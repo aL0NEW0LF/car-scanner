@@ -199,6 +199,12 @@ private fun readinessFindings(readiness: Readiness): List<Finding> {
     val incomplete = readiness.incomplete
     return listOf(
         when {
+            // Every one of no self-tests has completed, but that isn't good news.
+            supported.isEmpty() -> Finding(
+                Severity.Info,
+                uiText(R.string.check_no_self_tests_title),
+                uiText(R.string.check_no_self_tests_detail),
+            )
             incomplete.isEmpty() -> Finding(
                 Severity.Good,
                 uiPlural(R.plurals.check_self_tests_complete, supported.size),
@@ -329,9 +335,8 @@ fun usedCarReportText(check: UsedCarCheck, appVersion: String, strings: StringSo
     appendLine("  " + words(R.string.check_report_pending, pending))
     appendLine("  " + words(R.string.check_report_permanent, r.codes.permanent?.let(::reportCodes) ?: unread))
 
-    r.readiness?.let { readiness ->
+    r.readiness?.supported?.takeIf { it.isNotEmpty() }?.let { supported ->
         appendLine()
-        val supported = readiness.supported
         appendLine(words(R.string.check_report_self_tests, supported.count { it.status == MonitorStatus.Complete }, supported.size))
         supported.forEach { appendLine("  ${if (it.status == MonitorStatus.Complete) "✓" else "…"} ${words(monitorLabel(it.name))}") }
     }

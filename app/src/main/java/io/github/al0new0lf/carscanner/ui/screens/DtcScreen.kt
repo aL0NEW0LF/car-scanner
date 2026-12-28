@@ -37,10 +37,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.ui.text.style.TextAlign
 import io.github.al0new0lf.carscanner.ui.DtcState
 import io.github.al0new0lf.carscanner.ui.LocalUnits
+import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.liveReading
 import io.github.al0new0lf.carscanner.ui.monitorLabel
 import io.github.al0new0lf.carscanner.ui.text
+import io.github.al0new0lf.carscanner.ui.uiPlural
+import io.github.al0new0lf.carscanner.ui.uiText
 
 @Composable
 fun DtcScreen(
@@ -184,23 +187,7 @@ private fun FreezeFrameCard(freezeFrame: FreezeFrame?) {
 private fun ReadinessCard(readiness: Readiness) {
     val supported = readiness.supported
     val incomplete = readiness.incomplete
-    val verdict = when {
-        readiness.milOn -> Verdict(
-            "✕",
-            pluralStringResource(R.plurals.codes_mil_on, readiness.storedCodeCount, readiness.storedCodeCount),
-            stringResource(R.string.codes_mil_on_detail),
-        )
-        incomplete.isNotEmpty() -> Verdict(
-            "!",
-            pluralStringResource(R.plurals.codes_not_ready, supported.size, incomplete.size, supported.size),
-            stringResource(R.string.codes_not_ready_detail),
-        )
-        else -> Verdict(
-            "✓",
-            pluralStringResource(R.plurals.codes_ready, supported.size, supported.size),
-            stringResource(R.string.codes_ready_detail),
-        )
-    }
+    val verdict = readinessVerdict(readiness)
     val failing = readiness.milOn
 
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -219,8 +206,8 @@ private fun ReadinessCard(readiness: Readiness) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(verdict.symbol, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 12.dp))
                     Column {
-                        Text(verdict.headline, style = MaterialTheme.typography.titleSmall)
-                        Text(verdict.detail, style = MaterialTheme.typography.bodySmall)
+                        Text(verdict.headline.asString(), style = MaterialTheme.typography.titleSmall)
+                        Text(verdict.detail.asString(), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -245,7 +232,10 @@ private fun ReadinessCard(readiness: Readiness) {
                 }
             }
             val notFitted = readiness.monitors.filter { it.status == MonitorStatus.NotSupported }
-            if (notFitted.isNotEmpty()) {
+            if (supported.isEmpty()) {
+                // The car reports none, which doesn't mean that they aren't fitted. Without the light, the verdict says so.
+                if (failing) Muted(stringResource(R.string.codes_no_self_tests))
+            } else if (notFitted.isNotEmpty()) {
                 val names = notFitted.map { monitorLabel(it.name).asString() }
                 Muted(stringResource(R.string.codes_not_fitted, names.joinToString(stringResource(R.string.codes_list_separator))))
             }
@@ -259,7 +249,34 @@ private fun ReadinessCard(readiness: Readiness) {
     }
 }
 
-private class Verdict(val symbol: String, val headline: String, val detail: String)
+internal class ReadinessVerdict(val symbol: String, val headline: UiText, val detail: UiText)
+
+internal fun readinessVerdict(readiness: Readiness): ReadinessVerdict {
+    val supported = readiness.supported.size
+    val incomplete = readiness.incomplete.size
+    return when {
+        readiness.milOn -> ReadinessVerdict(
+            "✕",
+            uiPlural(R.plurals.codes_mil_on, readiness.storedCodeCount),
+            uiText(R.string.codes_mil_on_detail),
+        )
+        supported == 0 -> ReadinessVerdict(
+            "i",
+            uiText(R.string.codes_no_self_tests),
+            uiText(R.string.codes_no_self_tests_detail),
+        )
+        incomplete > 0 -> ReadinessVerdict(
+            "!",
+            uiPlural(R.plurals.codes_not_ready, supported, incomplete, supported),
+            uiText(R.string.codes_not_ready_detail),
+        )
+        else -> ReadinessVerdict(
+            "✓",
+            uiPlural(R.plurals.codes_ready, supported),
+            uiText(R.string.codes_ready_detail),
+        )
+    }
+}
 
 @Composable
 private fun Muted(text: String) {

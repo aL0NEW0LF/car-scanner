@@ -52,6 +52,8 @@
         <item quantity="other">All %1$s self-tests have completed</item>
     </plurals>
     <string name="check_self_tests_complete_detail">The engine computer has run every emissions self-test (readiness monitor) it has since the codes were last cleared.</string>
+    <string name="check_no_self_tests_title">The car reports no self-tests</string>
+    <string name="check_no_self_tests_detail">Its engine computer lists no emissions self-tests (readiness monitors), so they can\'t show whether codes were cleared to hide a fault.</string>
     <string name="check_one_self_test_pending_title">One self-test hasn\'t finished: %1$s</string>
     <string name="check_one_self_test_pending_detail">Common: it only runs under specific conditions and can take several days.</string>
 

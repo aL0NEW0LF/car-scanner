@@ -48,6 +48,8 @@
         <item quantity="other">Ready: all %1$s supported monitors complete</item>
     </plurals>
     <string name="codes_ready_detail">Check-engine light off.</string>
+    <string name="codes_no_self_tests">The car reports no self-tests</string>
+    <string name="codes_no_self_tests_detail">The check-engine light is off, but without self-tests nothing here says whether the car is ready for an inspection.</string>
     <!-- %1$s: e.g. "1234 km · 12 warm-ups". -->
     <string name="codes_since_clear">Since codes were last cleared: %1$s</string>
     <plurals name="codes_warm_ups">
