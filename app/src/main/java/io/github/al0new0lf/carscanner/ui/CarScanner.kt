@@ -1405,11 +1405,14 @@ class CarScanner(private val app: Application) {
     }
 }
 
-/** The model year guessed from [vin] when the user hasn't given one; the VIN itself is not kept. */
-private fun CarDataState.withYearFromVin(vin: String?): CarDataState {
-    if (modelYear != null) return this
-    val year = modelYearFromVin(vin, latest = Year.now().value + 1) ?: return this
-    return copy(modelYear = year, modelYearFromVin = true)
+/**
+ * The model year guessed from [vin] when the user hasn't given one, instead of any guess for the car
+ * connected before; the VIN itself is not kept.
+ */
+internal fun CarDataState.withYearFromVin(vin: String?): CarDataState {
+    if (modelYear != null && !modelYearFromVin) return this
+    val year = modelYearFromVin(vin, latest = Year.now().value + 1)
+    return copy(modelYear = year, modelYearFromVin = year != null)
 }
 
 /** "24 values from 9 requests. 3 requests refused by the car…" after a read. */
