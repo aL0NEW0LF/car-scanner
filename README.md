@@ -38,7 +38,9 @@ later.
   definitions of the [OBDb](https://github.com/OBDb). Pick your car and its definitions are
   downloaded from GitHub; nothing is bundled with the app. Reading only.
 - **Trips**: record a trip in the background (foreground service with a Stop button in the
-  notification) and share it as CSV.
+  notification) and share it as CSV. If the car stops answering for five minutes (parked with the
+  engine off, for example), the trip is saved and the recording ends by itself, unless it only records
+  the battery voltage, which comes from the adapter.
 - **Console**: send raw ELM327 / OBD requests (e.g. `010C`). One that changes the car, such as `04`,
   asks for confirmation first.
 - **Settings** (the gear in the top bar): language (Android 13 or later), theme and wallpaper
