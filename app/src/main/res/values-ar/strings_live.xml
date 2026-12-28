@@ -34,6 +34,7 @@
         <item quantity="many">جارٍ التسجيل · %1$s · %2$s صفًا</item>
         <item quantity="other">جارٍ التسجيل · %1$s · %2$s صف</item>
     </plurals>
+    <string name="live_recording_waiting">جارٍ التسجيل · بانتظار السيارة…</string>
     <string name="live_stop">إيقاف</string>
     <string name="live_gauge_description">%1$s: %2$s %3$s. اضغط لعرض الرسم البياني.</string>
 

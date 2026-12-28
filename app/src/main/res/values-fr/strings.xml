@@ -128,6 +128,11 @@
     <string name="msg_trip_start_failed">Impossible de démarrer l’enregistrement : %1$s</string>
     <string name="msg_trip_write_failed">Enregistrement arrêté : %1$s</string>
     <string name="msg_trip_connection_not_restored">La connexion à l’adaptateur a été perdue et n’a pas pu être rétablie.</string>
+    <plurals name="msg_trip_car_silent">
+        <item quantity="one">La voiture ne répond plus depuis %1$s minute (moteur arrêté\u00A0?), l’enregistrement s’est donc arrêté.</item>
+        <item quantity="many">La voiture ne répond plus depuis %1$s minutes (moteur arrêté\u00A0?), l’enregistrement s’est donc arrêté.</item>
+        <item quantity="other">La voiture ne répond plus depuis %1$s minutes (moteur arrêté\u00A0?), l’enregistrement s’est donc arrêté.</item>
+    </plurals>
     <plurals name="msg_trip_rows_saved">
         <item quantity="one">%1$s ligne a été enregistrée.</item>
         <item quantity="many">%1$s lignes ont été enregistrées.</item>
@@ -224,6 +229,11 @@
         <item quantity="one">Connexion à l’adaptateur perdue, reconnexion… · %1$s ligne enregistrée</item>
         <item quantity="many">Connexion à l’adaptateur perdue, reconnexion… · %1$s lignes enregistrées</item>
         <item quantity="other">Connexion à l’adaptateur perdue, reconnexion… · %1$s lignes enregistrées</item>
+    </plurals>
+    <plurals name="notification_recording_waiting">
+        <item quantity="one">En attente de la voiture… · %1$s ligne enregistrée</item>
+        <item quantity="many">En attente de la voiture… · %1$s lignes enregistrées</item>
+        <item quantity="other">En attente de la voiture… · %1$s lignes enregistrées</item>
     </plurals>
     <string name="notification_recording_stopped_title">Enregistrement du trajet arrêté</string>
 </resources>

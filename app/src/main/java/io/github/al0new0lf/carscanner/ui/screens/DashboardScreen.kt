@@ -504,7 +504,11 @@ private fun RecordingBar(
                     .size(12.dp)
                     .background(MaterialTheme.colorScheme.error, CircleShape),
             )
-            val status = pluralStringResource(R.plurals.live_recording_status, recording.rows, elapsed, recording.rows)
+            val status = if (recording.waitingForCar) {
+                stringResource(R.string.live_recording_waiting)
+            } else {
+                pluralStringResource(R.plurals.live_recording_status, recording.rows, elapsed, recording.rows)
+            }
             val statusStyle = MaterialTheme.typography.titleSmall
             val statusModifier = Modifier
                 .weight(1f)

@@ -88,10 +88,11 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
         }
     }
 
-    // Keep the display on while watching live data or recording a trip (phone in its car mount).
+    // Keep the display on while watching live data or recording a trip (phone in its car mount), but not
+    // in a parked car: the adapter stays connected there.
     val view = LocalView.current
     val keepScreenOn = state.settings.keepScreenOn &&
-        (state.recording != null || (inSession && tab == AppTab.Live && !showSettings))
+        (state.recording != null || (inSession && tab == AppTab.Live && !showSettings && !state.carGone))
     DisposableEffect(keepScreenOn) {
         view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }

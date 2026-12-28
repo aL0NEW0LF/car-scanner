@@ -49,6 +49,9 @@ import io.github.al0new0lf.carscanner.obdb.modelYearFromVin
 import io.github.al0new0lf.carscanner.obdb.readCarData
 import io.github.al0new0lf.carscanner.obdb.readableCategories
 import io.github.al0new0lf.carscanner.obdb.readableCommands
+import io.github.al0new0lf.carscanner.trip.CAR_SILENCE_LIMIT
+import io.github.al0new0lf.carscanner.trip.CarPresence
+import io.github.al0new0lf.carscanner.trip.CarSilence
 import io.github.al0new0lf.carscanner.trip.TripCsv
 import io.github.al0new0lf.carscanner.trip.TripRecorder
 import io.github.al0new0lf.carscanner.trip.TripRecordingService
@@ -265,6 +268,8 @@ data class UiState(
     val roundGauges: Boolean = true,
     /** How long the last polling round took, i.e. how often each value refreshes. */
     val roundMs: Long? = null,
+    /** The car hasn't answered the polling for a while (parked?): no reason to keep the screen on. */
+    val carGone: Boolean = false,
     /** The adapter traffic of the current or last connection can be saved (see [CarScanner.exportSessionLog]). */
     val sessionLogAvailable: Boolean = false,
     /** One-shot message for the Connect screen (session log saved/failed). */
@@ -283,7 +288,13 @@ data class UiState(
         get() = dashboardPids.filter { it.pid !in hiddenPids }
 }
 
-data class RecordingState(val fileName: String, val startedAtElapsedMs: Long, val rows: Int)
+data class RecordingState(
+    val fileName: String,
+    val startedAtElapsedMs: Long,
+    val rows: Int,
+    /** The car doesn't answer (engine off?): no rows are written until it does, or the trip ends. */
+    val waitingForCar: Boolean = false,
+)
 
 /**
  * The adapter connection, live polling, trip recording and diagnostics.
@@ -336,6 +347,8 @@ class CarScanner(private val app: Application) {
     private var recorder: TripRecorder? = null
     /** PIDs written to the trip being recorded; polled even when hidden or off-screen. */
     private var recordedPids: Set<Int> = emptySet()
+    /** Ends the trip being recorded once the car has stopped answering. */
+    private var carSilence: CarSilence? = null
     private val prefs = DashboardPrefs(app)
     private val wifiPrefs = WifiAdapterPrefs(app)
     private val modulePrefs = ModulePrefs(app)
@@ -688,7 +701,10 @@ class CarScanner(private val app: Application) {
         if (pollJob?.isActive == true) return
         if (_state.value.dashboardPids.isEmpty()) return
 
+        _state.update { it.copy(carGone = false) }
         pollJob = scope.launch {
+            // Not the trip's: the Live tab also polls without one, and maybe other values.
+            val silence = CarSilence()
             try {
                 while (isActive) {
                     // Re-read every round so showing/hiding a value takes effect immediately.
@@ -729,8 +745,9 @@ class CarScanner(private val app: Application) {
                         for (pid in shown) round[pid.pid] = values[pid.pid]?.text
                     }
                     recordRound(round)
-                    val roundMs = SystemClock.elapsedRealtime() - roundStart
-                    _state.update { it.copy(roundMs = roundMs) }
+                    val roundEnd = SystemClock.elapsedRealtime()
+                    val carGone = silence.onRound(round, roundEnd) == CarPresence.Gone
+                    _state.update { it.copy(roundMs = roundEnd - roundStart, carGone = carGone) }
                 }
             } catch (_: ConnectionLostException) {
                 onConnectionLost(session)
@@ -778,6 +795,7 @@ class CarScanner(private val app: Application) {
                 }
                 recorder = newRecorder
                 recordedPids = pids.map { it.pid }.toSet()
+                carSilence = CarSilence()
                 recordingStartedAt = SystemClock.elapsedRealtime()
                 _state.update {
                     it.copy(recording = RecordingState(file.name, recordingStartedAt, rows = 0))
@@ -795,19 +813,31 @@ class CarScanner(private val app: Application) {
 
     fun stopRecording() {
         finishRecording()
-        if (!dashboardVisible) cancelPolling()
     }
 
     private suspend fun recordRound(values: Map<Int, String?>) {
         val active = recorder ?: return
-        val elapsed = SystemClock.elapsedRealtime() - recordingStartedAt
+        val silence = carSilence ?: return
+        val now = SystemClock.elapsedRealtime()
+        when (silence.onRound(values, now, recordedPids)) {
+            CarPresence.Answering -> Unit
+            CarPresence.Silent -> {
+                _state.update { state -> state.copy(recording = state.recording?.copy(waitingForCar = true)) }
+                return
+            }
+            CarPresence.Gone -> {
+                finishRecording(problem = uiPlural(R.plurals.msg_trip_car_silent, CAR_SILENCE_LIMIT.inWholeMinutes.toInt()))
+                return
+            }
+        }
+        val elapsed = now - recordingStartedAt
         try {
             withContext(Dispatchers.IO) { active.writeRow(OffsetDateTime.now(), elapsed, values) }
         } catch (e: IOException) {
             finishRecording(problem = uiText(R.string.msg_trip_write_failed, e.message.orEmpty()))
             return
         }
-        _state.update { state -> state.copy(recording = state.recording?.copy(rows = active.rows)) }
+        _state.update { state -> state.copy(recording = state.recording?.copy(rows = active.rows, waitingForCar = false)) }
     }
 
     /** [problem] is set when the recording ended on its own; the driver gets a notification. */
@@ -815,6 +845,9 @@ class CarScanner(private val app: Application) {
         val active = recorder ?: return
         recorder = null
         recordedPids = emptySet()
+        carSilence = null
+        // Maybe from the polling coroutine itself, which then ends after the current round.
+        if (!dashboardVisible) cancelPolling()
         active.close()
         TripRecordingService.stop(app)
         if (problem != null) {
@@ -1325,6 +1358,7 @@ class CarScanner(private val app: Application) {
                     setConnection(ConnectionState.Reconnecting(name, reconnectStep(progress)))
                 }
                 session = restored.client
+                carSilence?.onReconnected()
                 // A report describes the connection in use; the drop stays visible in the session log.
                 attempt?.outcome = SessionOutcome.Connected(restored.info.adapterVersion, restored.info.protocol)
                 publishAttempt()
