@@ -1,5 +1,6 @@
 package io.github.al0new0lf.carscanner.ui
 
+import io.github.al0new0lf.obd.ConnectionLostException
 import io.github.al0new0lf.obd.NegativeResponseException
 import io.github.al0new0lf.obd.NoDataException
 import io.github.al0new0lf.obd.ObdClient
@@ -23,14 +24,18 @@ class DtcActionsTest {
 
     /**
      * The simulated car, with [replies] instead of its own to some commands; null never finishes. The car
-     * still gets the commands in [carried], as when only the reply is lost.
+     * still gets the commands in [carried], as when only the reply is lost. The connection drops for good
+     * while waiting for the reply to [dropsAt].
      */
     private class FaultyAdapter(private val car: ObdTransport) : ObdTransport by car {
         val replies = mutableMapOf<String, String?>()
         val carried = mutableSetOf<String>()
+        var dropsAt: String? = null
+        private var dropped = false
         private var command = ""
 
         override suspend fun write(bytes: ByteArray) {
+            if (dropped) throw ConnectionLostException()
             command = bytes.decodeToString().trimEnd('\r')
             if (command !in replies) return car.write(bytes)
             if (command in carried) {
@@ -43,6 +48,8 @@ class DtcActionsTest {
         }
 
         override suspend fun read(buffer: ByteArray): Int {
+            if (command == dropsAt) dropped = true
+            if (dropped) throw ConnectionLostException()
             if (command !in replies) return car.read(buffer)
             val reply = replies[command] ?: awaitCancellation()
             return "$reply\r\r>".encodeToByteArray().copyInto(buffer).let { reply.length + 3 }
@@ -50,6 +57,9 @@ class DtcActionsTest {
     }
 
     private lateinit var adapter: FaultyAdapter
+    private var connectionsLost = 0
+
+    private suspend fun ObdClient.clearDiagnostics() = clearDiagnostics(onConnectionLost = { connectionsLost++ })
 
     private suspend fun TestScope.connected(): ObdClient {
         adapter = FaultyAdapter(SimulatedElm327(DemoScenario.IBIZA_RUNNING, clock = { currentTime }))
@@ -65,6 +75,7 @@ class DtcActionsTest {
 
         assertEquals("Fault codes cleared. The readiness monitors are reset too.", state.message!!.inEnglish())
         assertEquals(emptyList<String>(), state.report!!.stored)
+        assertEquals(0, connectionsLost)
     }
 
     @Test
@@ -120,6 +131,51 @@ class DtcActionsTest {
 
         assertNull(state.report)
         assertTrue(state.message!!.inEnglish().startsWith("Fault codes cleared, but"))
+    }
+
+    @Test
+    fun aConnectionLostAfterTheConfirmationLeavesTheCodesCleared() = runTest {
+        val client = connected()
+        adapter.dropsAt = "03"
+
+        val state = client.clearDiagnostics()
+
+        assertNull(state.report)
+        assertEquals(
+            "Fault codes cleared, but the connection was lost before they could be read again. " +
+                "Leave the ignition ON and tap Read once the app has reconnected.",
+            state.message!!.inEnglish(),
+        )
+        assertEquals(1, connectionsLost)
+    }
+
+    private val unknownAfterADrop = "It isn't known whether the codes were cleared: the connection was lost before the car " +
+        "confirmed it. Leave the ignition ON and tap Read once the app has reconnected to see."
+
+    @Test
+    fun aConnectionLostBeforeTheConfirmationClaimsNothing() = runTest {
+        val client = connected()
+        adapter.dropsAt = "04"
+
+        val state = client.clearDiagnostics()
+
+        assertNull(state.report)
+        assertEquals(unknownAfterADrop, state.message!!.inEnglish())
+        assertEquals(1, connectionsLost)
+    }
+
+    /** The drop comes while reading, but the clear itself was never confirmed. */
+    @Test
+    fun aConnectionLostAfterALostConfirmationClaimsNothing() = runTest {
+        val client = connected()
+        adapter.replies["04"] = null
+        adapter.dropsAt = "03"
+
+        val state = client.clearDiagnostics()
+
+        assertNull(state.report)
+        assertEquals(unknownAfterADrop, state.message!!.inEnglish())
+        assertEquals(1, connectionsLost)
     }
 
     /** These say that nothing was cleared; the screen has its own messages for them. */
