@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -188,8 +189,9 @@ private fun CarCard(
 @Composable
 private fun ModelYearField(year: Int?, fromVin: Boolean, onSet: (Int?) -> Unit) {
     val latest = Year.now().value + 1
-    // Keyed on the year, so a year guessed from the VIN after connecting shows up here.
-    var text by rememberSaveable(year) { mutableStateOf(year?.toString().orEmpty()) }
+    // Keyed on the year, so a year guessed from the VIN after connecting shows up here. With key(), because
+    // rememberSaveable's own inputs don't stop it from restoring the text saved for another year.
+    var text by key(year) { rememberSaveable { mutableStateOf(year?.toString().orEmpty()) } }
     val valid = text.isEmpty() || text.toIntOrNull()?.let { it in FIRST_MODEL_YEAR..latest } == true
     OutlinedTextField(
         value = text,
