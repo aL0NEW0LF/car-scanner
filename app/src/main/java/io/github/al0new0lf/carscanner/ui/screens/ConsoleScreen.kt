@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.ConsoleLine
+import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.asString
 
 private val QUICK_COMMANDS = listOf("ATRV", "ATDP", "ATI", "0100", "0101", "0902")
@@ -69,7 +70,8 @@ fun ConsoleScreen(
         if (!confirming) input = ""
     }
 
-    // Commands and replies read left to right in every language; hints and buttons follow the user's.
+    // Commands and replies read left to right in every language; hints, buttons and our own sentences
+    // follow the user's.
     val userDirection = LocalLayoutDirection.current
 
     Column(modifier.imePadding()) {
@@ -93,16 +95,20 @@ fun ConsoleScreen(
                     }
                 }
                 items(lines) { line ->
-                    Text(
-                        line.text.asString(),
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = when (line.kind) {
-                            ConsoleLine.Kind.Sent -> MaterialTheme.colorScheme.primary
-                            ConsoleLine.Kind.Reply -> MaterialTheme.colorScheme.onSurface
-                            ConsoleLine.Kind.Error -> MaterialTheme.colorScheme.error
-                        },
-                    )
+                    val direction = if (line.text is UiText.Raw) LayoutDirection.Ltr else userDirection
+                    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                        Text(
+                            line.text.asString(),
+                            modifier = Modifier.fillMaxWidth(),
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = when (line.kind) {
+                                ConsoleLine.Kind.Sent -> MaterialTheme.colorScheme.primary
+                                ConsoleLine.Kind.Reply -> MaterialTheme.colorScheme.onSurface
+                                ConsoleLine.Kind.Error -> MaterialTheme.colorScheme.error
+                            },
+                        )
+                    }
                 }
             }
 

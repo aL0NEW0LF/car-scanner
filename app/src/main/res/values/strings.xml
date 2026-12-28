@@ -112,6 +112,22 @@
     <string name="msg_reason_adapter_unfinished">the adapter didn\'t finish its reply</string>
     <!-- %1$s: the adapter's own words, such as CAN ERROR. -->
     <string name="msg_reason_adapter_replied">the adapter replied \"%1$s\"</string>
+    <string name="msg_reason_adapter_empty">the adapter sent an empty reply</string>
+    <!-- %1$s: one of the msg_refusal_ texts; %2$s and %3$s: hexadecimal. -->
+    <string name="msg_reason_refused">%1$s (service %2$s, code %3$s)</string>
+    <string name="msg_refusal_general">general reject</string>
+    <string name="msg_refusal_service_not_supported">service not supported</string>
+    <string name="msg_refusal_sub_function_not_supported">sub-function not supported</string>
+    <string name="msg_refusal_wrong_length">wrong message length or format</string>
+    <string name="msg_refusal_response_too_long">response too long</string>
+    <string name="msg_refusal_busy">the module is busy</string>
+    <string name="msg_refusal_conditions">conditions not correct</string>
+    <string name="msg_refusal_sequence">requests in the wrong order</string>
+    <string name="msg_refusal_out_of_range">request out of range</string>
+    <string name="msg_refusal_security">security access denied</string>
+    <string name="msg_refusal_sub_function_not_in_session">sub-function not supported in the active session</string>
+    <string name="msg_refusal_service_not_in_session">service not supported in the active session</string>
+    <string name="msg_refusal_unknown">unknown reason</string>
     <string name="msg_reason_dropped_again">the connection dropped again</string>
     <string name="msg_reason_local_network_blocked">Android blocks the connection (\"Nearby devices\" isn\'t allowed)</string>
     <string name="msg_trip_start_failed">Couldn\'t start recording: %1$s</string>
@@ -176,7 +192,11 @@
     <string name="msg_check_adapter_refused_module_command">The adapter refused a command needed to address a single module (%1$s).</string>
     <string name="msg_check_stopped">Check stopped.</string>
     <string name="msg_console_empty_reply">(empty reply)</string>
-    <string name="msg_console_connection_lost">Connection lost: %1$s</string>
+    <string name="msg_console_failed">The command failed: %1$s</string>
+    <!-- %1$s: the command typed, such as ATZ. -->
+    <string name="msg_console_changes_settings">%1$s wasn\'t sent: it would change adapter settings that the app relies on. To reset the adapter, disconnect and connect again.</string>
+    <string name="msg_console_hides_writes">%1$s wasn\'t sent: after it, a harmless request could change the car\'s state.</string>
+    <string name="msg_console_not_ascii">Not sent: commands can only contain plain letters, digits and symbols, without accents.</string>
 
     <!-- Trip recording notifications. -->
     <string name="notification_channel_recording">Trip recording</string>

@@ -4,7 +4,8 @@ import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.obd.simulator.DemoScenario
 
 /*
- * The OBD library speaks English: its readiness monitor names and connection steps are fixed texts.
+ * The OBD library speaks English: its readiness monitor names, connection steps and reasons for not
+ * sending a typed command are fixed texts.
  * They are matched here to translated resources; a text the app doesn't know yet (a newer library)
  * is shown as the library wrote it.
  */
@@ -67,4 +68,15 @@ fun connectStepText(step: String): UiText {
     STEPS[step]?.let { return uiText(it) }
     CONTACTING.matchEntire(step)?.let { return uiText(R.string.step_contacting, it.groupValues[1]) }
     return rawText(step)
+}
+
+private val CHANGES_SETTINGS = Regex("""(.+) changes adapter settings this session relies on; reconnect instead""")
+private val HIDES_WRITES = Regex("""After (.+), a harmless request could change the car's state""")
+
+/** Why [io.github.al0new0lf.obd.ObdClient.sendRaw] didn't send a command, in the user's language. */
+fun commandNotSentText(message: String): UiText {
+    CHANGES_SETTINGS.matchEntire(message)?.let { return uiText(R.string.msg_console_changes_settings, it.groupValues[1]) }
+    HIDES_WRITES.matchEntire(message)?.let { return uiText(R.string.msg_console_hides_writes, it.groupValues[1]) }
+    if (message == "Commands can only contain plain ASCII characters") return uiText(R.string.msg_console_not_ascii)
+    return rawText(message)
 }
