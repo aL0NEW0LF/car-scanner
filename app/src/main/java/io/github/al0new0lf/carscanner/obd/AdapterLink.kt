@@ -6,7 +6,9 @@ import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdOptions
 import io.github.al0new0lf.obd.ObdTransport
 import io.github.al0new0lf.obd.RecordingTransport
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
@@ -103,16 +105,29 @@ class AdapterLink(
     /**
      * Opens the link and runs the handshake. On failure the link is closed and the exception thrown
      * as is: [ObdClient.connect]'s, or [open]'s.
+     *
+     * Once the caller is cancelled, [onStep] isn't called any more and this ends with a
+     * [CancellationException], whatever the adapter did meanwhile.
      */
     suspend fun connect(onStep: (String) -> Unit = {}): LinkSession {
-        onStep("Opening connection…")
-        attach(open())
-        wasOpened = true
-        val client = ObdClient(Leg(generation), options)
-        return try {
-            LinkSession(client, client.connect(onStep))
+        val caller = currentCoroutineContext()
+        val step = { name: String ->
+            // A command being sent isn't cancelled, so the handshake goes on until the next one.
+            caller.ensureActive()
+            onStep(name)
+        }
+        try {
+            step("Opening connection…")
+            attach(open())
+            wasOpened = true
+            val client = ObdClient(Leg(generation), options)
+            val session = LinkSession(client, client.connect(step))
+            caller.ensureActive()
+            return session
         } catch (e: Throwable) {
             detach()
+            // Closing the link after a cancellation makes the command being sent fail as if the adapter was lost.
+            caller.ensureActive()
             throw e
         }
     }
@@ -120,7 +135,7 @@ class AdapterLink(
     /**
      * Closes the dropped link and connects again, waiting between attempts as [policy] says, until an
      * attempt works or [ReconnectPolicy.giveUpAfter] has passed. Clients of earlier connections stop
-     * working: they throw [ConnectionLostException].
+     * working: they throw [ConnectionLostException]. A cancelled caller is treated as in [connect].
      *
      * @throws ReconnectFailedException when it gives up; its cause is the last attempt's error.
      */
@@ -130,6 +145,7 @@ class AdapterLink(
         var lastError: Exception? = null
         var attempt = 0
         while (true) {
+            currentCoroutineContext().ensureActive()
             val wait = policy.delayBefore(attempt + 1)
             if (lostAt.elapsedNow() + wait > policy.giveUpAfter) throw ReconnectFailedException(attempt, lastError)
             attempt++
