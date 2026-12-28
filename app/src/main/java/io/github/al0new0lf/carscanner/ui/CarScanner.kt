@@ -545,6 +545,12 @@ class CarScanner(private val app: Application) {
                 }
             } catch (e: CancellationException) {
                 closeLink(newLink)
+                // The log may show why the user didn't want to wait. This can come seconds after the
+                // cancellation: by then, a newer attempt may be the one to report.
+                if (this@CarScanner.attempt === attempt) {
+                    keepSessionLog(attempt, newLink)
+                    publishAttempt()
+                }
                 throw e
             } catch (e: Exception) {
                 keepSessionLog(attempt, newLink)
@@ -558,8 +564,8 @@ class CarScanner(private val app: Application) {
     }
 
     /**
-     * The adapter's traffic is worth saving once the link was opened, also if the handshake failed. The
-     * recorder spans reconnections, so the log also shows a drop and what followed. Callers publish.
+     * The adapter's traffic is worth saving once the link was opened, also if the handshake failed or was
+     * cancelled. The recorder spans reconnections, so the log also shows a drop and what followed. Callers publish.
      */
     private fun keepSessionLog(attempt: ConnectionAttempt, link: AdapterLink) {
         if (link.wasOpened) attempt.recorder = link.recorder
@@ -568,6 +574,7 @@ class CarScanner(private val app: Application) {
     private fun supportedDashboardPids(connected: LinkSession): List<LivePid> =
         inUserOrder(availableDashboardPids(connected.info))
 
+    /** Also cancels a connection attempt; the next one can start right away. */
     fun disconnect() {
         connectJob?.cancel()
         reconnectJob?.cancel()

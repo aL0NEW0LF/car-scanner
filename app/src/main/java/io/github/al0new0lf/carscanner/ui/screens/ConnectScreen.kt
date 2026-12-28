@@ -450,16 +450,19 @@ private fun ConnectionStatusCard(
             when (connection) {
                 ConnectionState.Disconnected -> Text(stringResource(R.string.connect_not_connected), style = MaterialTheme.typography.titleMedium)
 
-                is ConnectionState.Connecting -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            stringResource(R.string.connect_connecting_to, isolated(connection.deviceName)),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(connection.step.asString(), style = MaterialTheme.typography.bodyMedium)
+                is ConnectionState.Connecting -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                stringResource(R.string.connect_connecting_to, isolated(connection.deviceName)),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(connection.step.asString(), style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
+                    OutlinedButton(onClick = onDisconnect) { Text(stringResource(R.string.connect_cancel)) }
                 }
 
                 is ConnectionState.Reconnecting -> {
