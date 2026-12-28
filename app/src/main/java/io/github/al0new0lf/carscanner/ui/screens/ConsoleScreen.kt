@@ -39,24 +39,27 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.ConsoleLine
+import io.github.al0new0lf.carscanner.ui.SendResult
 import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.asString
 
 private val QUICK_COMMANDS = listOf("ATRV", "ATDP", "ATI", "0100", "0101", "0902")
 
 /**
- * Developer console: send raw AT / OBD commands and see the adapter's raw reply. [onSend] returns false
- * for a command that changes the car, which it only sends once the user has confirmed it.
+ * Developer console: send raw AT / OBD commands and see the adapter's raw reply. [onSend] only sends a
+ * command that changes the car once the user has confirmed it.
  */
 @Composable
 fun ConsoleScreen(
     lines: List<ConsoleLine>,
+    connected: Boolean,
     busy: Boolean,
-    onSend: (command: String, confirmed: Boolean) -> Boolean,
+    onSend: (command: String, confirmed: Boolean) -> SendResult,
     modifier: Modifier = Modifier,
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     var confirming by rememberSaveable { mutableStateOf(false) }
+    val canSend = connected && !busy
     val listState = rememberLazyListState()
 
     LaunchedEffect(lines.size) {
@@ -64,10 +67,17 @@ fun ConsoleScreen(
     }
 
     fun send(confirmed: Boolean = false) {
-        if (input.isBlank()) return
-        confirming = !onSend(input, confirmed)
-        // Otherwise it stays in the field, to correct it after cancelling.
-        if (!confirming) input = ""
+        // The keyboard's send key can't be disabled.
+        if (!canSend || input.isBlank()) return
+        // Unless it was sent, the command stays in the field: to correct it after cancelling, or to try again.
+        when (onSend(input, confirmed)) {
+            SendResult.Sent -> {
+                confirming = false
+                input = ""
+            }
+            SendResult.NeedsConfirmation -> confirming = true
+            SendResult.NotSent -> Unit
+        }
     }
 
     // Commands and replies read left to right in every language; hints, buttons and our own sentences
@@ -119,7 +129,7 @@ fun ConsoleScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 QUICK_COMMANDS.forEach { command ->
-                    AssistChip(onClick = { onSend(command, false) }, enabled = !busy, label = { Text(command) })
+                    AssistChip(onClick = { onSend(command, false) }, enabled = canSend, label = { Text(command) })
                 }
             }
         }
@@ -151,7 +161,7 @@ fun ConsoleScreen(
                     keyboardActions = KeyboardActions(onSend = { send() }),
                 )
             }
-            Button(onClick = { send() }, enabled = !busy && input.isNotBlank()) {
+            Button(onClick = { send() }, enabled = canSend && input.isNotBlank()) {
                 Text(stringResource(R.string.console_send))
             }
         }
@@ -163,7 +173,7 @@ fun ConsoleScreen(
             title = { Text(stringResource(R.string.console_confirm_title)) },
             text = { Text(stringResource(R.string.console_confirm_text, ltr(input.trim().uppercase()))) },
             confirmButton = {
-                TextButton(onClick = { send(confirmed = true) }) { Text(stringResource(R.string.console_send)) }
+                TextButton(onClick = { send(confirmed = true) }, enabled = canSend) { Text(stringResource(R.string.console_send)) }
             },
             dismissButton = {
                 TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.console_cancel)) }

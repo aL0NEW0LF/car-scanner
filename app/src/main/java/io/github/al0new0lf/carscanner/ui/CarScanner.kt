@@ -225,6 +225,17 @@ data class ConsoleLine(val text: UiText, val kind: Kind) {
     enum class Kind { Sent, Reply, Error }
 }
 
+/** What became of a command typed on the Console tab. */
+enum class SendResult {
+    Sent,
+
+    /** It changes the car: the user has to confirm it first. */
+    NeedsConfirmation,
+
+    /** The connection has just dropped, or another command is still running. */
+    NotSent,
+}
+
 data class UiState(
     val bluetoothSupported: Boolean = true,
     val bluetoothEnabled: Boolean = false,
@@ -944,15 +955,18 @@ class CarScanner(private val app: Application) {
 
     // ---- Diagnostics: fault codes, freeze frame, readiness ----
 
-    fun readTroubleCodes() = launchDtcAction { session ->
-        session.readDiagnostics(message = null)
+    fun readTroubleCodes() {
+        launchDtcAction { session -> session.readDiagnostics(message = null) }
     }
 
-    fun clearTroubleCodes() = launchDtcAction { session -> session.clearDiagnostics() }
+    /** Returns false if nothing was started, e.g. because the connection has just dropped. */
+    fun clearTroubleCodes(): Boolean = launchDtcAction { session ->
+        session.clearDiagnostics(onConnectionLost = { onConnectionLost(session) })
+    }
 
-    private fun launchDtcAction(action: suspend (ObdClient) -> DtcState) {
-        val session = session ?: return
-        if (_state.value.dtc.loading) return
+    private fun launchDtcAction(action: suspend (ObdClient) -> DtcState): Boolean {
+        val session = session ?: return false
+        if (_state.value.dtc.loading) return false
         scope.launch {
             _state.update { it.copy(dtc = it.dtc.copy(loading = true, message = null)) }
             val result = try {
@@ -970,6 +984,7 @@ class CarScanner(private val app: Application) {
             }
             _state.update { it.copy(dtc = result) }
         }
+        return true
     }
 
     // ---- Modules ----
@@ -1264,13 +1279,13 @@ class CarScanner(private val app: Application) {
 
     /**
      * Sends a command typed on the Console tab. One that changes the car (`04` clears the fault codes)
-     * is only sent once the user [confirmed] it: until then, returns false.
+     * is only sent once the user [confirmed] it.
      */
-    fun sendRaw(text: String, confirmed: Boolean): Boolean {
-        val session = session ?: return true
+    fun sendRaw(text: String, confirmed: Boolean): SendResult {
+        val session = session ?: return SendResult.NotSent
         val command = text.trim().uppercase()
-        if (command.isEmpty() || _state.value.consoleBusy) return true
-        if (!confirmed && session.isWrite(command)) return false
+        if (command.isEmpty() || _state.value.consoleBusy) return SendResult.NotSent
+        if (!confirmed && session.isWrite(command)) return SendResult.NeedsConfirmation
 
         scope.launch {
             appendConsole(ConsoleLine(rawText("> $command"), ConsoleLine.Kind.Sent), busy = true)
@@ -1279,7 +1294,9 @@ class CarScanner(private val app: Application) {
                 ConsoleLine(if (reply.isBlank()) uiText(R.string.msg_console_empty_reply) else rawText(reply), ConsoleLine.Kind.Reply)
             } catch (e: ConnectionLostException) {
                 onConnectionLost(session)
-                ConsoleLine(uiText(R.string.msg_connection_lost), ConsoleLine.Kind.Error)
+                // The car may have carried it out, with only its reply lost.
+                val message = if (session.isWrite(command)) R.string.msg_console_write_connection_lost else R.string.msg_connection_lost
+                ConsoleLine(uiText(message), ConsoleLine.Kind.Error)
             } catch (e: ObdException) {
                 ConsoleLine(consoleFailedMessage(e), ConsoleLine.Kind.Error)
             } catch (e: IllegalArgumentException) {
@@ -1287,7 +1304,7 @@ class CarScanner(private val app: Application) {
             }
             appendConsole(line, busy = false)
         }
-        return true
+        return SendResult.Sent
     }
 
     private fun appendConsole(line: ConsoleLine, busy: Boolean) {

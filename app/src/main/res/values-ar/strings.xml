@@ -146,9 +146,11 @@
     <string name="msg_session_log_prepare_failed">تعذّر تجهيز سجل الجلسة: %1$s</string>
     <string name="msg_codes_cleared">مُسحت رموز الأعطال. وأُعيد ضبط مراقبات الجاهزية أيضًا.</string>
     <string name="msg_codes_cleared_not_read">مُسحت رموز الأعطال، لكن تعذّرت قراءتها من جديد. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة».</string>
+    <string name="msg_codes_cleared_connection_lost">مُسحت رموز الأعطال، لكن الاتصال انقطع قبل قراءتها من جديد. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» بعد عودة الاتصال.</string>
     <!-- %1$s in both: one of the msg_reason_ texts. -->
     <string name="msg_codes_clear_unconfirmed">لم تؤكد السيارة مسح الرموز: %1$s. في ما يلي ما تُبلغ عنه الآن.</string>
     <string name="msg_codes_clear_unknown">لا يُعرف هل مُسحت الرموز أم لا: %1$s. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» للتحقق.</string>
+    <string name="msg_codes_clear_connection_lost">لا يُعرف هل مُسحت الرموز أم لا: انقطع الاتصال قبل أن تؤكد السيارة ذلك. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» بعد عودة الاتصال للتحقق.</string>
     <string name="msg_car_silent">لم تستجب السيارة. شغّل الإشعال (أو شغّل المحرك) ثم أعد المحاولة.</string>
     <string name="msg_car_refused_the_request">رفضت السيارة الطلب: %1$s</string>
     <string name="msg_car_refused_a_request">رفضت السيارة أحد الطلبات: %1$s</string>
@@ -226,6 +228,7 @@
     <string name="msg_check_stopped">توقف الفحص.</string>
     <string name="msg_console_empty_reply">(رد فارغ)</string>
     <string name="msg_console_failed">فشل الأمر: %1$s</string>
+    <string name="msg_console_write_connection_lost">انقطع الاتصال. لا يُعرف هل نفّذت السيارة الأمر أم لا.</string>
     <!-- %1$s: the command typed, such as ATZ. -->
     <string name="msg_console_changes_settings">لم يُرسَل %1$s: سيغيّر إعدادات في المحوّل يعتمد عليها التطبيق. لإعادة ضبط المحوّل، اقطع الاتصال ثم اتصل من جديد.</string>
     <string name="msg_console_hides_writes">لم يُرسَل %1$s: بعده قد يغيّر طلب غير ضار حالة السيارة.</string>

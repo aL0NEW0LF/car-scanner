@@ -42,11 +42,13 @@ import io.github.al0new0lf.carscanner.ui.liveReading
 import io.github.al0new0lf.carscanner.ui.monitorLabel
 import io.github.al0new0lf.carscanner.ui.text
 
+/** [onClear] returns false if it couldn't start, e.g. because the connection has just dropped. */
 @Composable
 fun DtcScreen(
     dtc: DtcState,
+    connected: Boolean,
     onRead: () -> Unit,
-    onClear: () -> Unit,
+    onClear: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     var confirmClear by remember { mutableStateOf(false) }
@@ -58,8 +60,10 @@ fun DtcScreen(
     ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onRead, enabled = !dtc.loading) { Text(stringResource(R.string.codes_read)) }
-                OutlinedButton(onClick = { confirmClear = true }, enabled = !dtc.loading) { Text(stringResource(R.string.codes_clear)) }
+                Button(onClick = onRead, enabled = connected && !dtc.loading) { Text(stringResource(R.string.codes_read)) }
+                OutlinedButton(onClick = { confirmClear = true }, enabled = connected && !dtc.loading) {
+                    Text(stringResource(R.string.codes_clear))
+                }
                 if (dtc.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
             }
         }
@@ -112,10 +116,10 @@ fun DtcScreen(
                 Text(stringResource(R.string.codes_clear_confirm_text))
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmClear = false
-                    onClear()
-                }) { Text(stringResource(R.string.codes_clear_confirm)) }
+                // Stays open if nothing was sent: closing would look as if the codes were being cleared.
+                TextButton(onClick = { if (onClear()) confirmClear = false }, enabled = connected) {
+                    Text(stringResource(R.string.codes_clear_confirm))
+                }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.codes_cancel)) } },
         )

@@ -191,6 +191,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
                 )
                 AppTab.Codes -> DtcScreen(
                     dtc = state.dtc,
+                    connected = state.connection is ConnectionState.Connected,
                     onRead = scanner::readTroubleCodes,
                     onClear = scanner::clearTroubleCodes,
                     modifier = contentModifier,
@@ -238,6 +239,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
                 )
                 AppTab.Console -> ConsoleScreen(
                     lines = state.console,
+                    connected = state.connection is ConnectionState.Connected,
                     busy = state.consoleBusy,
                     onSend = scanner::sendRaw,
                     modifier = contentModifier,
