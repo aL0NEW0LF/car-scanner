@@ -945,27 +945,10 @@ class CarScanner(private val app: Application) {
     // ---- Diagnostics: fault codes, freeze frame, readiness ----
 
     fun readTroubleCodes() = launchDtcAction { session ->
-        readDiagnostics(session, message = null)
+        session.readDiagnostics(message = null)
     }
 
-    fun clearTroubleCodes() = launchDtcAction { session ->
-        session.clearTroubleCodes()
-        try {
-            readDiagnostics(session, message = uiText(R.string.msg_codes_cleared))
-        } catch (e: ConnectionLostException) {
-            throw e
-        } catch (_: ObdException) {
-            // Without the codes read before: they are gone.
-            DtcState(message = uiText(R.string.msg_codes_cleared_not_read))
-        }
-    }
-
-    private suspend fun readDiagnostics(session: ObdClient, message: UiText?) = DtcState(
-        report = session.readTroubleCodes(),
-        freezeFrame = session.readFreezeFrame(),
-        readiness = session.readReadiness(),
-        message = message,
-    )
+    fun clearTroubleCodes() = launchDtcAction { session -> session.clearDiagnostics() }
 
     private fun launchDtcAction(action: suspend (ObdClient) -> DtcState) {
         val session = session ?: return

@@ -124,6 +124,9 @@
     <string name="msg_session_log_prepare_failed">Impossible de préparer le journal de session : %1$s</string>
     <string name="msg_codes_cleared">Codes défaut effacés. Les moniteurs de préparation sont aussi réinitialisés.</string>
     <string name="msg_codes_cleared_not_read">Codes défaut effacés, mais ils n’ont pas pu être relus. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0».</string>
+    <!-- %1$s in both: one of the msg_reason_ texts. -->
+    <string name="msg_codes_clear_unconfirmed">La voiture n’a pas confirmé l’effacement des codes\u00A0: %1$s. Voici ce qu’elle indique maintenant.</string>
+    <string name="msg_codes_clear_unknown">Impossible de savoir si les codes ont été effacés\u00A0: %1$s. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0» pour vérifier.</string>
     <string name="msg_car_silent">La voiture n’a pas répondu. Mettez le contact (ou démarrez le moteur) et réessayez.</string>
     <string name="msg_car_refused_the_request">La voiture a refusé la requête : %1$s</string>
     <string name="msg_car_refused_a_request">La voiture a refusé une requête : %1$s</string>

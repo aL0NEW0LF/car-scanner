@@ -130,6 +130,9 @@
     <string name="msg_session_log_prepare_failed">تعذّر تجهيز سجل الجلسة: %1$s</string>
     <string name="msg_codes_cleared">مُسحت رموز الأعطال. وأُعيد ضبط مراقبات الجاهزية أيضًا.</string>
     <string name="msg_codes_cleared_not_read">مُسحت رموز الأعطال، لكن تعذّرت قراءتها من جديد. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة».</string>
+    <!-- %1$s in both: one of the msg_reason_ texts. -->
+    <string name="msg_codes_clear_unconfirmed">لم تؤكد السيارة مسح الرموز: %1$s. في ما يلي ما تُبلغ عنه الآن.</string>
+    <string name="msg_codes_clear_unknown">لا يُعرف هل مُسحت الرموز أم لا: %1$s. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» للتحقق.</string>
     <string name="msg_car_silent">لم تستجب السيارة. شغّل الإشعال (أو شغّل المحرك) ثم أعد المحاولة.</string>
     <string name="msg_car_refused_the_request">رفضت السيارة الطلب: %1$s</string>
     <string name="msg_car_refused_a_request">رفضت السيارة أحد الطلبات: %1$s</string>

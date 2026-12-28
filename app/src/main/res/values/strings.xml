@@ -128,6 +128,9 @@
     <string name="msg_session_log_prepare_failed">Couldn\'t prepare the session log: %1$s</string>
     <string name="msg_codes_cleared">Fault codes cleared. The readiness monitors are reset too.</string>
     <string name="msg_codes_cleared_not_read">Fault codes cleared, but they couldn\'t be read again. Leave the ignition ON and tap Read.</string>
+    <!-- %1$s in both: one of the msg_reason_ texts. -->
+    <string name="msg_codes_clear_unconfirmed">The car didn\'t confirm that the codes were cleared: %1$s. Below is what it reports now.</string>
+    <string name="msg_codes_clear_unknown">It isn\'t known whether the codes were cleared: %1$s. Leave the ignition ON and tap Read to see.</string>
     <string name="msg_car_silent">The car didn\'t answer. Turn the ignition ON (or start the engine) and retry.</string>
     <string name="msg_car_refused_the_request">The car refused the request: %1$s</string>
     <string name="msg_car_refused_a_request">The car refused a request: %1$s</string>
