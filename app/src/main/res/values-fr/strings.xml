@@ -140,9 +140,11 @@
     <string name="msg_session_log_prepare_failed">Impossible de préparer le journal de session : %1$s</string>
     <string name="msg_codes_cleared">Codes défaut effacés. Les moniteurs de préparation sont aussi réinitialisés.</string>
     <string name="msg_codes_cleared_not_read">Codes défaut effacés, mais ils n’ont pas pu être relus. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0».</string>
+    <string name="msg_codes_cleared_connection_lost">Codes défaut effacés, mais la connexion a été perdue avant qu’ils puissent être relus. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0» une fois l’application reconnectée.</string>
     <!-- %1$s in both: one of the msg_reason_ texts. -->
     <string name="msg_codes_clear_unconfirmed">La voiture n’a pas confirmé l’effacement des codes\u00A0: %1$s. Voici ce qu’elle indique maintenant.</string>
     <string name="msg_codes_clear_unknown">Impossible de savoir si les codes ont été effacés\u00A0: %1$s. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0» pour vérifier.</string>
+    <string name="msg_codes_clear_connection_lost">Impossible de savoir si les codes ont été effacés\u00A0: la connexion a été perdue avant la confirmation de la voiture. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0» une fois l’application reconnectée pour vérifier.</string>
     <string name="msg_car_silent">La voiture n’a pas répondu. Mettez le contact (ou démarrez le moteur) et réessayez.</string>
     <string name="msg_car_refused_the_request">La voiture a refusé la requête : %1$s</string>
     <string name="msg_car_refused_a_request">La voiture a refusé une requête : %1$s</string>
@@ -202,6 +204,7 @@
     <string name="msg_check_stopped">Contrôle arrêté.</string>
     <string name="msg_console_empty_reply">(réponse vide)</string>
     <string name="msg_console_failed">La commande a échoué\u00A0: %1$s</string>
+    <string name="msg_console_write_connection_lost">Connexion perdue. Impossible de savoir si la voiture a exécuté la commande.</string>
     <!-- %1$s: the command typed, such as ATZ. -->
     <string name="msg_console_changes_settings">%1$s n’a pas été envoyée\u00A0: elle changerait des réglages de l’adaptateur dont l’application a besoin. Pour réinitialiser l’adaptateur, déconnectez-vous puis reconnectez-vous.</string>
     <string name="msg_console_hides_writes">%1$s n’a pas été envoyée\u00A0: après elle, une requête inoffensive pourrait modifier l’état de la voiture.</string>
