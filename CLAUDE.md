@@ -168,8 +168,8 @@ separator).
   Text made outside Compose (`CarScanner`'s messages, used-car findings) is a `UiText` (resource id
   and arguments), put into words when shown; unit tests resolve it from the XML files (`XmlStrings`),
   and `TranslationsTest` checks keys, placeholders and plural forms across languages. The library
-  speaks English: monitor names, connection steps and demo scenarios are matched to resources in
-  `LibraryText.kt`; DTC descriptions and OBDb names stay English. The session log, the adapter
+  speaks English: monitor names, connection steps, demo scenarios and why a typed command wasn't sent
+  are matched to resources in `LibraryText.kt`, and errors in `FailureReasons.kt`; DTC descriptions and OBDb names stay English. The session log, the adapter
   report (for the maintainer) and the trip CSV stay English in every language.
 - **Releases**: signed APKs on GitHub Releases, built by `.github/workflows/app-release.yml` from a
   tag `app-vX.Y.Z` matching `APP_VERSION` in `gradle.properties` (`versionCode` is derived from it).

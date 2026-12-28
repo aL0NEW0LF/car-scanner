@@ -110,6 +110,22 @@
     <string name="msg_reason_no_answer">لا استجابة</string>
     <string name="msg_reason_adapter_unfinished">لم يُكمل المحوّل رده</string>
     <string name="msg_reason_adapter_replied">ردّ المحوّل بـ «%1$s»</string>
+    <string name="msg_reason_adapter_empty">أرسل المحوّل ردًا فارغًا</string>
+    <!-- %1$s: one of the msg_refusal_ texts; %2$s and %3$s: hexadecimal. -->
+    <string name="msg_reason_refused">%1$s (الخدمة %2$s، الرمز %3$s)</string>
+    <string name="msg_refusal_general">رفض عام</string>
+    <string name="msg_refusal_service_not_supported">الخدمة غير مدعومة</string>
+    <string name="msg_refusal_sub_function_not_supported">الوظيفة الفرعية غير مدعومة</string>
+    <string name="msg_refusal_wrong_length">طول الرسالة أو تنسيقها غير صحيح</string>
+    <string name="msg_refusal_response_too_long">الرد أطول من اللازم</string>
+    <string name="msg_refusal_busy">وحدة التحكم مشغولة</string>
+    <string name="msg_refusal_conditions">الشروط غير مستوفاة</string>
+    <string name="msg_refusal_sequence">ترتيب الطلبات غير صحيح</string>
+    <string name="msg_refusal_out_of_range">الطلب خارج النطاق</string>
+    <string name="msg_refusal_security">رُفض الوصول الأمني</string>
+    <string name="msg_refusal_sub_function_not_in_session">الوظيفة الفرعية غير مدعومة في الجلسة الحالية</string>
+    <string name="msg_refusal_service_not_in_session">الخدمة غير مدعومة في الجلسة الحالية</string>
+    <string name="msg_refusal_unknown">سبب غير معروف</string>
     <string name="msg_reason_dropped_again">انقطع الاتصال مرة أخرى</string>
     <string name="msg_reason_local_network_blocked">يحظر Android الاتصال (إذن «الأجهزة المجاورة» غير ممنوح)</string>
     <string name="msg_trip_start_failed">تعذّر بدء التسجيل: %1$s</string>
@@ -209,7 +225,11 @@
     <string name="msg_check_adapter_refused_module_command">رفض المحوّل أمرًا لازمًا لمخاطبة وحدة تحكم واحدة (%1$s).</string>
     <string name="msg_check_stopped">توقف الفحص.</string>
     <string name="msg_console_empty_reply">(رد فارغ)</string>
-    <string name="msg_console_connection_lost">انقطع الاتصال: %1$s</string>
+    <string name="msg_console_failed">فشل الأمر: %1$s</string>
+    <!-- %1$s: the command typed, such as ATZ. -->
+    <string name="msg_console_changes_settings">لم يُرسَل %1$s: سيغيّر إعدادات في المحوّل يعتمد عليها التطبيق. لإعادة ضبط المحوّل، اقطع الاتصال ثم اتصل من جديد.</string>
+    <string name="msg_console_hides_writes">لم يُرسَل %1$s: بعده قد يغيّر طلب غير ضار حالة السيارة.</string>
+    <string name="msg_console_not_ascii">لم يُرسَل: لا يمكن أن تحتوي الأوامر إلا على حروف لاتينية وأرقام ورموز بسيطة.</string>
 
     <!-- Trip recording notifications. -->
     <string name="notification_channel_recording">تسجيل الرحلة</string>

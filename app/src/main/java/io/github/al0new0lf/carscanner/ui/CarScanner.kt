@@ -1279,11 +1279,11 @@ class CarScanner(private val app: Application) {
                 ConsoleLine(if (reply.isBlank()) uiText(R.string.msg_console_empty_reply) else rawText(reply), ConsoleLine.Kind.Reply)
             } catch (e: ConnectionLostException) {
                 onConnectionLost(session)
-                ConsoleLine(uiText(R.string.msg_console_connection_lost, e.message.orEmpty()), ConsoleLine.Kind.Error)
+                ConsoleLine(uiText(R.string.msg_connection_lost), ConsoleLine.Kind.Error)
             } catch (e: ObdException) {
-                ConsoleLine(rawText(e.message ?: e.toString()), ConsoleLine.Kind.Error)
+                ConsoleLine(consoleFailedMessage(e), ConsoleLine.Kind.Error)
             } catch (e: IllegalArgumentException) {
-                ConsoleLine(rawText(e.message ?: e.toString()), ConsoleLine.Kind.Error)
+                ConsoleLine(commandNotSentText(e.message ?: e.toString()), ConsoleLine.Kind.Error)
             }
             appendConsole(line, busy = false)
         }
@@ -1366,6 +1366,7 @@ class CarScanner(private val app: Application) {
         is EcuNotRespondingException -> carNotReachedReason(e)
         is ConnectionLostException -> uiText(R.string.msg_reason_dropped_again)
         is LocalNetworkBlockedException -> uiText(R.string.msg_reason_local_network_blocked)
+        is ObdException -> failureReason(e)
         else -> rawText(e.message ?: e.javaClass.simpleName)
     }
 
@@ -1392,6 +1393,7 @@ class CarScanner(private val app: Application) {
         is LocalNetworkBlockedException -> uiText(R.string.msg_connect_local_network_blocked)
         is WifiAdapterUnreachableException -> uiText(R.string.msg_connect_wifi_unreachable, "${e.host}:${e.port}")
         is IOException, is ConnectionLostException -> uiText(R.string.msg_connect_failed_device, deviceName)
+        is ObdException -> uiText(R.string.msg_connect_failed, failureReason(e))
         else -> uiText(R.string.msg_connect_failed, e.message ?: e.javaClass.simpleName)
     }
 }

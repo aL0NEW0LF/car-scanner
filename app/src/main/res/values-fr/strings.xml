@@ -107,6 +107,22 @@
     <string name="msg_reason_no_answer">pas de réponse</string>
     <string name="msg_reason_adapter_unfinished">l’adaptateur n’a pas terminé sa réponse</string>
     <string name="msg_reason_adapter_replied">l’adaptateur a répondu «\u00A0%1$s\u00A0»</string>
+    <string name="msg_reason_adapter_empty">l’adaptateur a envoyé une réponse vide</string>
+    <!-- %1$s: one of the msg_refusal_ texts; %2$s and %3$s: hexadecimal. -->
+    <string name="msg_reason_refused">%1$s (service %2$s, code %3$s)</string>
+    <string name="msg_refusal_general">refus général</string>
+    <string name="msg_refusal_service_not_supported">service non pris en charge</string>
+    <string name="msg_refusal_sub_function_not_supported">sous-fonction non prise en charge</string>
+    <string name="msg_refusal_wrong_length">longueur ou format du message incorrect</string>
+    <string name="msg_refusal_response_too_long">réponse trop longue</string>
+    <string name="msg_refusal_busy">le calculateur est occupé</string>
+    <string name="msg_refusal_conditions">conditions non remplies</string>
+    <string name="msg_refusal_sequence">requêtes dans le mauvais ordre</string>
+    <string name="msg_refusal_out_of_range">requête hors limites</string>
+    <string name="msg_refusal_security">accès sécurisé refusé</string>
+    <string name="msg_refusal_sub_function_not_in_session">sous-fonction non prise en charge dans la session active</string>
+    <string name="msg_refusal_service_not_in_session">service non pris en charge dans la session active</string>
+    <string name="msg_refusal_unknown">raison inconnue</string>
     <string name="msg_reason_dropped_again">la connexion a de nouveau été coupée</string>
     <string name="msg_reason_local_network_blocked">Android bloque la connexion («\u00A0Appareils à proximité\u00A0» n’est pas autorisé)</string>
     <string name="msg_trip_start_failed">Impossible de démarrer l’enregistrement : %1$s</string>
@@ -185,7 +201,11 @@
     <string name="msg_check_adapter_refused_module_command">L’adaptateur a refusé une commande nécessaire pour s’adresser à un seul calculateur (%1$s).</string>
     <string name="msg_check_stopped">Contrôle arrêté.</string>
     <string name="msg_console_empty_reply">(réponse vide)</string>
-    <string name="msg_console_connection_lost">Connexion perdue : %1$s</string>
+    <string name="msg_console_failed">La commande a échoué\u00A0: %1$s</string>
+    <!-- %1$s: the command typed, such as ATZ. -->
+    <string name="msg_console_changes_settings">%1$s n’a pas été envoyée\u00A0: elle changerait des réglages de l’adaptateur dont l’application a besoin. Pour réinitialiser l’adaptateur, déconnectez-vous puis reconnectez-vous.</string>
+    <string name="msg_console_hides_writes">%1$s n’a pas été envoyée\u00A0: après elle, une requête inoffensive pourrait modifier l’état de la voiture.</string>
+    <string name="msg_console_not_ascii">Non envoyée\u00A0: une commande ne peut contenir que des lettres sans accent, des chiffres et des symboles simples.</string>
 
     <!-- Trip recording notifications. -->
     <string name="notification_channel_recording">Enregistrement de trajet</string>

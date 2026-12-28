@@ -12,6 +12,7 @@ import io.github.al0new0lf.obd.ObdException
 import io.github.al0new0lf.obd.ObdProtocol
 import io.github.al0new0lf.obd.ObdTimeoutException
 import io.github.al0new0lf.obd.UnansweredModule
+import java.util.Locale
 
 /*
  * Why the car or a module couldn't be reached. "Nothing answered" is about the car (often just the
@@ -42,19 +43,51 @@ private val EcuNotRespondingException.carIsSilent: Boolean
 fun failureReason(e: ObdException): UiText = when (e) {
     is NoDataException -> uiText(R.string.msg_reason_no_answer)
     is ObdTimeoutException -> uiText(R.string.msg_reason_adapter_unfinished)
-    // The prefix is the library's, in English; "replied" already says it.
-    is AdapterErrorException -> uiText(R.string.msg_reason_adapter_replied, e.reply.removePrefix("unexpected reply: "))
+    is AdapterErrorException -> when (e.reply) {
+        // The library's words, not the adapter's.
+        "(empty reply)" -> uiText(R.string.msg_reason_adapter_empty)
+        // So is this prefix; "replied" already says it.
+        else -> uiText(R.string.msg_reason_adapter_replied, e.reply.removePrefix("unexpected reply: "))
+    }
+    is NegativeResponseException -> uiText(R.string.msg_reason_refused, refusalReason(e.code), hex2(e.service), hex2(e.code))
     else -> rawText(e.message ?: e.javaClass.simpleName)
 }
 
+private fun hex2(byte: Int) = "%02X".format(Locale.ROOT, byte)
+
+/** What a negative response's code means (ISO 14229), as the library says it in English. */
+private fun refusalReason(code: Int): UiText = uiText(
+    when (code) {
+        0x10 -> R.string.msg_refusal_general
+        0x11 -> R.string.msg_refusal_service_not_supported
+        0x12 -> R.string.msg_refusal_sub_function_not_supported
+        0x13 -> R.string.msg_refusal_wrong_length
+        0x14 -> R.string.msg_refusal_response_too_long
+        0x21 -> R.string.msg_refusal_busy
+        0x22 -> R.string.msg_refusal_conditions
+        0x24 -> R.string.msg_refusal_sequence
+        0x31 -> R.string.msg_refusal_out_of_range
+        0x33 -> R.string.msg_refusal_security
+        0x7E -> R.string.msg_refusal_sub_function_not_in_session
+        0x7F -> R.string.msg_refusal_service_not_in_session
+        else -> R.string.msg_refusal_unknown
+    },
+)
+
 /**
  * The message for a request that failed on a working connection. Only a negative response is the car
- * refusing, said with [refused] (its %1$s is the library's reason); anything else is about the adapter
+ * refusing, said with [refused] (its %1$s is the reason); anything else is about the adapter
  * or the bus.
  */
 fun requestFailedMessage(e: ObdException, @StringRes refused: Int): UiText = when (e) {
-    is NegativeResponseException -> uiText(refused, e.message.orEmpty())
+    is NegativeResponseException -> uiText(refused, failureReason(e))
     else -> uiText(R.string.msg_request_failed, failureReason(e))
+}
+
+/** The same for a command typed on the Console tab, which may be for the adapter only. */
+fun consoleFailedMessage(e: ObdException): UiText = when (e) {
+    is NegativeResponseException -> uiText(R.string.msg_car_refused_the_request, failureReason(e))
+    else -> uiText(R.string.msg_console_failed, failureReason(e))
 }
 
 /**
