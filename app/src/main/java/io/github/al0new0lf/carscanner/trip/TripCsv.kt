@@ -15,7 +15,9 @@ data class TripColumn(val pid: Int, val header: String)
  * timestamp,elapsed_s,Engine speed (RPM),Vehicle speed (km/h),...
  * 2026-12-17T14:03:22.512+01:00,0.0,782,0,...
  * ```
- * One row per polling round. An empty field means the ECU didn't answer for that value.
+ * One row per polling round. An empty field means the ECU didn't answer for that value. Rows are
+ * missing while the adapter was reconnecting or the car didn't answer at all; a trip that records only
+ * the adapter's own values has rows whether the car answers or not.
  */
 object TripCsv {
 

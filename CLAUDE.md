@@ -135,7 +135,12 @@ separator).
   reports supported; user order/visibility persists in `DashboardPrefs` (SharedPreferences).
 - **Trips**: `TripRecordingService` is a `connectedDevice` foreground service that only keeps the
   process alive and, with a wake lock, the processor awake; `CarScanner` does the polling and writes rows through `TripRecorder`/`TripCsv` into
-  `filesDir/trips` (`TripStore`). Export uses the system "Save as" dialog.
+  `filesDir/trips` (`TripStore`). Export uses the system "Save as" dialog. Most cars keep the adapter powered
+  when parked, so `CarSilence` (pure, unit-tested) looks at each round: without any value from the car no row is
+  written, and after `CAR_SILENCE_LIMIT` (5 minutes) the trip ends by itself. A trip that records only
+  adapter values (`LivePid.fromAdapter`) is left alone. A reconnection starts the silence over: its
+  handshake needs an answer from the car. The Live tab stops keeping the screen on by the same rule
+  (`UiState.carGone`), trip or not.
 - **Backup**: `res/xml/data_extraction_rules.xml` keeps all of the app's data out of Android's cloud
   backup, because the README promises that nothing leaves the phone on its own (`BackupRulesTest`). A
   direct copy to a new phone takes everything.

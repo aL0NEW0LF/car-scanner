@@ -131,6 +131,14 @@
     <string name="msg_trip_start_failed">تعذّر بدء التسجيل: %1$s</string>
     <string name="msg_trip_write_failed">توقف التسجيل: %1$s</string>
     <string name="msg_trip_connection_not_restored">انقطع الاتصال بالمحوّل وتعذّرت استعادته.</string>
+    <plurals name="msg_trip_car_silent">
+        <item quantity="zero">لم تستجب السيارة منذ %1$s دقيقة (هل المحرك مطفأ؟)، لذا توقف التسجيل.</item>
+        <item quantity="one">لم تستجب السيارة منذ دقيقة واحدة (هل المحرك مطفأ؟)، لذا توقف التسجيل.</item>
+        <item quantity="two">لم تستجب السيارة منذ دقيقتين (هل المحرك مطفأ؟)، لذا توقف التسجيل.</item>
+        <item quantity="few">لم تستجب السيارة منذ %1$s دقائق (هل المحرك مطفأ؟)، لذا توقف التسجيل.</item>
+        <item quantity="many">لم تستجب السيارة منذ %1$s دقيقة (هل المحرك مطفأ؟)، لذا توقف التسجيل.</item>
+        <item quantity="other">لم تستجب السيارة منذ %1$s دقيقة (هل المحرك مطفأ؟)، لذا توقف التسجيل.</item>
+    </plurals>
     <plurals name="msg_trip_rows_saved">
         <item quantity="zero">لم يُحفظ أي صف.</item>
         <item quantity="one">حُفظ صف واحد.</item>
@@ -257,6 +265,14 @@
         <item quantity="few">انقطع الاتصال بالمحوّل، جارٍ إعادة الاتصال… · %1$s صفوف محفوظة</item>
         <item quantity="many">انقطع الاتصال بالمحوّل، جارٍ إعادة الاتصال… · %1$s صفًا محفوظًا</item>
         <item quantity="other">انقطع الاتصال بالمحوّل، جارٍ إعادة الاتصال… · %1$s صف محفوظ</item>
+    </plurals>
+    <plurals name="notification_recording_waiting">
+        <item quantity="zero">بانتظار السيارة… · لا صفوف محفوظة</item>
+        <item quantity="one">بانتظار السيارة… · صف واحد محفوظ</item>
+        <item quantity="two">بانتظار السيارة… · صفّان محفوظان</item>
+        <item quantity="few">بانتظار السيارة… · %1$s صفوف محفوظة</item>
+        <item quantity="many">بانتظار السيارة… · %1$s صفًا محفوظًا</item>
+        <item quantity="other">بانتظار السيارة… · %1$s صف محفوظ</item>
     </plurals>
     <string name="notification_recording_stopped_title">توقف تسجيل الرحلة</string>
 </resources>

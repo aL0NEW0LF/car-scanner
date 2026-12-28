@@ -100,9 +100,12 @@ class TripRecordingService : Service() {
     }
 
     private fun contentText(recording: RecordingState): String {
-        // Rows stop while the adapter is away: say why, so the trip doesn't look stuck.
-        val reconnecting = scanner.state.value.connection is ConnectionState.Reconnecting
-        val id = if (reconnecting) R.plurals.notification_recording_reconnecting else R.plurals.notification_recording_rows
+        // Rows stop while the adapter is away or the car is silent: say why, so the trip doesn't look stuck.
+        val id = when {
+            scanner.state.value.connection is ConnectionState.Reconnecting -> R.plurals.notification_recording_reconnecting
+            recording.waitingForCar -> R.plurals.notification_recording_waiting
+            else -> R.plurals.notification_recording_rows
+        }
         return resources.getQuantityString(id, recording.rows, recording.rows.toString())
     }
 

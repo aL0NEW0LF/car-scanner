@@ -24,6 +24,7 @@
         <item quantity="one">Recording · %1$s · %2$s row</item>
         <item quantity="other">Recording · %1$s · %2$s rows</item>
     </plurals>
+    <string name="live_recording_waiting">Recording · waiting for the car…</string>
     <string name="live_stop">Stop</string>
     <!-- %1$s: label of a round gauge; %2$s: its value; %3$s: its unit -->
     <string name="live_gauge_description">%1$s: %2$s %3$s. Tap for its chart.</string>

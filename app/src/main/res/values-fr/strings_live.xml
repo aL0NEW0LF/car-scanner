@@ -25,6 +25,7 @@
         <item quantity="many">Enregistrement · %1$s · %2$s lignes</item>
         <item quantity="other">Enregistrement · %1$s · %2$s lignes</item>
     </plurals>
+    <string name="live_recording_waiting">Enregistrement · en attente de la voiture…</string>
     <string name="live_stop">Arrêter</string>
     <string name="live_gauge_description">%1$s\u00A0: %2$s %3$s. Appuyez pour afficher son graphique.</string>
 

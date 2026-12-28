@@ -25,7 +25,7 @@
 
     <string name="settings_section_display">Affichage</string>
     <string name="settings_keep_screen_on">Garder l’écran allumé</string>
-    <string name="settings_keep_screen_on_detail">Tant que l’onglet En direct est ouvert ou qu’un trajet est enregistré, pour un téléphone sur un support voiture.</string>
+    <string name="settings_keep_screen_on_detail">Tant que l’onglet En direct est ouvert ou qu’un trajet est enregistré, pour un téléphone sur un support voiture. S’arrête quand la voiture ne répond plus depuis 5 minutes.</string>
 
     <string name="settings_section_storage">Stockage</string>
     <string name="settings_car_data">Données voiture téléchargées</string>

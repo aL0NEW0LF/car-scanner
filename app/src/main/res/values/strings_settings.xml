@@ -25,7 +25,7 @@
 
     <string name="settings_section_display">Display</string>
     <string name="settings_keep_screen_on">Keep the screen on</string>
-    <string name="settings_keep_screen_on_detail">While the Live tab is open or a trip is recording, for a phone in a car mount.</string>
+    <string name="settings_keep_screen_on_detail">While the Live tab is open or a trip is recording, for a phone in a car mount. Stops once the car hasn\'t answered for 5 minutes.</string>
 
     <string name="settings_section_storage">Storage</string>
     <string name="settings_car_data">Downloaded car data</string>
