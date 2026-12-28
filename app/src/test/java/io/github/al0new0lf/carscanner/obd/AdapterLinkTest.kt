@@ -11,16 +11,23 @@ import io.github.al0new0lf.obd.Transcript
 import io.github.al0new0lf.obd.TranscriptEvent
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.obd.simulator.SimulatedElm327
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -152,6 +159,59 @@ class AdapterLinkTest {
     }
 
     @Test
+    fun cancelledConnectOnASilentAdapter() = runTest {
+        assertCancelsQuietly(reconnecting = false, "Resetting adapter…", open = { SilentAdapter() })
+    }
+
+    @Test
+    fun cancelledReconnectOnASilentAdapter() = runTest {
+        assertCancelsQuietly(reconnecting = true, "Resetting adapter…", open = { SilentAdapter() })
+    }
+
+    @Test
+    fun connectCancelledAsTheReplyArrives() = runTest {
+        val adapter = SilentAdapter()
+        assertCancelsQuietly(reconnecting = false, "Resetting adapter…", open = { adapter }) { adapter.answer() }
+    }
+
+    @Test
+    fun reconnectCancelledAsTheReplyArrives() = runTest {
+        val adapter = SilentAdapter()
+        assertCancelsQuietly(reconnecting = true, "Resetting adapter…", open = { adapter }) { adapter.answer() }
+    }
+
+    @Test
+    fun cancelledConnectWhoseLinkCannotBeOpened() = runTest {
+        // A blocking Bluetooth connect doesn't notice the cancellation: it ends later, with its own error.
+        val open: suspend () -> ObdTransport = {
+            withContext(NonCancellable) { delay(12.seconds) }
+            throw IOException("read failed, socket might closed or timeout")
+        }
+        assertCancelsQuietly(reconnecting = false, "Opening connection…", open)
+        assertCancelsQuietly(reconnecting = true, "Opening connection…", open)
+    }
+
+    @Test
+    fun connectCancelledDuringTheLastCommand() = runTest {
+        // The handshake still succeeds, but nobody wants the connection any more.
+        val simulator = SimulatedElm327(DemoScenario.IBIZA_RUNNING, Random(1), clock = { testScheduler.currentTime })
+        lateinit var job: Job
+        val adapter = object : ObdTransport by simulator {
+            override suspend fun write(bytes: ByteArray) {
+                simulator.write(bytes)
+                if (bytes.decodeToString() == "0902\r") job.cancel() // the VIN, read last
+            }
+        }
+        val link = AdapterLink(ObdOptions(), timeSource = testScheduler.timeSource) { adapter }
+        var result: Result<LinkSession>? = null
+        job = launch { result = runCatching { link.connect() } }
+        advanceUntilIdle()
+
+        assertTrue("Expected a cancellation, got $result", result?.exceptionOrNull() is CancellationException)
+        assertTrue(job.isCancelled)
+    }
+
+    @Test
     fun clientOfTheDroppedConnectionCannotReachTheNewAdapter() = runTest {
         lateinit var opener: Opener
         opener = Opener(this) { opener.simulator() }
@@ -204,6 +264,63 @@ class AdapterLinkTest {
         val second = link.reconnect(policy)
         assertEquals(first.info.supportedPids, second.info.supportedPids)
         assertNotNull(second.client.readPid(0x0C).value)
+    }
+
+    /** Accepts commands but only replies when told to; closing it fails the read that is waiting. */
+    private class SilentAdapter : ObdTransport {
+        private val reply = CompletableDeferred<String>()
+
+        fun answer() {
+            reply.complete("ELM327 v2.1\r\r>")
+        }
+
+        override suspend fun write(bytes: ByteArray) = Unit
+
+        override suspend fun read(buffer: ByteArray): Int {
+            val bytes = reply.await().encodeToByteArray()
+            bytes.copyInto(buffer)
+            return bytes.size
+        }
+
+        override fun close() {
+            reply.completeExceptionally(ConnectionLostException())
+        }
+    }
+
+    /**
+     * Cancels an attempt that has got to [lastStep] and closes its link, as "Stop" does. Nothing may be
+     * reported after that, or the screen would show the attempt again. [justBefore] runs between the two.
+     */
+    private fun TestScope.assertCancelsQuietly(
+        reconnecting: Boolean,
+        lastStep: String,
+        open: suspend () -> ObdTransport,
+        justBefore: () -> Unit = {},
+    ) {
+        val link = AdapterLink(ObdOptions(), timeSource = testScheduler.timeSource, open = open)
+        val steps = mutableListOf<String>()
+        var result: Result<LinkSession>? = null
+        val job = launch {
+            result = runCatching {
+                if (reconnecting) {
+                    link.reconnect(policy) { steps += (it as? ReconnectProgress.Trying)?.step ?: it.toString() }
+                } else {
+                    link.connect { steps += it }
+                }
+            }
+        }
+        advanceTimeBy(policy.firstDelay)
+        runCurrent()
+        assertEquals(lastStep, steps.last())
+        val stepsBefore = steps.toList()
+
+        job.cancel()
+        justBefore()
+        link.close()
+        advanceUntilIdle()
+
+        assertEquals(stepsBefore, steps)
+        assertTrue("Expected a cancellation, got $result", result?.exceptionOrNull() is CancellationException)
     }
 
     private suspend fun assertConnectionLost(block: suspend () -> Unit) {
