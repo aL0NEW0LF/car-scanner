@@ -215,7 +215,10 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
                     dtc = state.dtc,
                     connected = state.connection is ConnectionState.Connected,
                     onRead = scanner::readTroubleCodes,
-                    onClear = scanner::clearTroubleCodes,
+                    confirmingClear = state.confirming == PendingWrite.ClearCodes,
+                    onAskToClear = scanner::askToClearCodes,
+                    onClear = { scanner.clearTroubleCodes() },
+                    onCancelClear = scanner::cancelWrite,
                     tests = state.monitorTests,
                     onReadTests = scanner::readMonitorTests,
                     onStopTests = scanner::stopMonitorTests,
@@ -271,7 +274,9 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
                     lines = state.console,
                     connected = state.connection is ConnectionState.Connected,
                     busy = state.consoleBusy,
+                    confirming = state.confirming as? PendingWrite.Typed,
                     onSend = scanner::sendRaw,
+                    onCancel = scanner::cancelWrite,
                     modifier = contentModifier,
                 )
             }

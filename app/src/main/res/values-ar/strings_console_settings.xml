@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="console_goes_to_all">سيصل الأمر إلى كل وحدات التحكم التي تقبل الطلبات القياسية: لم تُحدَّد أي ترويسة (ATSH).</string>
+    <string name="console_goes_where_set">سيذهب الأمر إلى حيث توجّهه الإعدادات المكتوبة سابقًا: %1$s.</string>
+    <string name="msg_console_settings_lost">انقطع الاتصال. لم تعد هذه الإعدادات المكتوبة سابقًا سارية: %1$s. اكتبها من جديد بعد عودة الاتصال إذا كنت لا تزال بحاجة إليها.</string>
+    <string name="msg_console_held_back">لم يُرسَل %1$s: الإعدادات التالية، المكتوبة قبل انقطاع الاتصال، لم تعد سارية: %2$s. اكتبها من جديد أولًا، أو أرسل %1$s مرة أخرى لإرساله من دونها.</string>
+    <string name="msg_console_not_confirmed">لم يُرسَل %1$s: انقطع الاتصال قبل أن تؤكده.</string>
+    <string name="msg_codes_clear_not_confirmed">لم تُمسح رموز الأعطال: انقطع الاتصال قبل أن تؤكد المسح. لمسحها، اضغط على «مسح الرموز» من جديد بعد عودة الاتصال.</string>
+</resources>
