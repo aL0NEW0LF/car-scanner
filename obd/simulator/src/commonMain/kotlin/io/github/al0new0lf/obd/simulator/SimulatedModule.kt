@@ -7,7 +7,7 @@ import io.github.al0new0lf.obd.simulator.SimulatedEcu.Reply
 /**
  * One control module on the simulated car's diagnostic CAN bus. It answers physical requests sent to
  * [requestId] from [responseId], with the read services of UDS (ISO 14229-1) plus clearing its
- * fault codes. The engine module also answers OBD-II services through [obd].
+ * fault codes. The engine module, and the gearbox of one car, also answer OBD-II services through [obd].
  *
  * Most addresses follow the "request + 8" convention of ISO 15765-4. Outside 7E0-7E7 they are
  * illustrative: real cars use manufacturer-specific layouts.
@@ -20,12 +20,15 @@ internal class SimulatedModule(
     val extendedAddress: Int? = null,
     private val identifiers: Map<Int, List<Int>>,
     private val memory: FaultMemory,
-    private val obd: SimulatedEcu? = null,
+    private val obd: ((request: List<Int>, nowMs: Long) -> Reply)? = null,
     /** Answers fault code reads with "response pending" first, like a busy module. */
     private val slowFaultCodeRead: Boolean = false,
     /** Identifiers whose data changes with time; null for one it doesn't have. */
     private val liveIdentifier: (identifier: Int, nowMs: Long) -> List<Int>? = { _, _ -> null },
 ) {
+    /** Whether requests to all OBD-II ECUs reach it. */
+    val isObdEcu: Boolean get() = obd != null
+
     /** A UDS fault code: the J2012 code, its failure type byte and its status byte. */
     data class Dtc(val code: String, val failureType: Int, val status: Int)
 
@@ -48,7 +51,7 @@ internal class SimulatedModule(
      */
     fun handle(request: List<Int>, nowMs: Long): List<Reply> {
         val service = request.firstOrNull() ?: return listOf(Reply.NoData)
-        if (obd != null && service in OBD_SERVICES) return listOf(obd.handle(request, nowMs))
+        if (obd != null && service in OBD_SERVICES) return listOf(obd(request, nowMs))
         return when (service) {
             0x10 -> listOf(sessionControl(request))
             0x3E -> listOf(testerPresent(request))
@@ -136,7 +139,15 @@ internal class SimulatedModule(
         const val TEST_FAILED_SINCE_LAST_CLEAR: Int = 0x20
         const val WARNING_INDICATOR: Int = 0x80
 
-        /** The services an OBD-II engine ECU answers (SAE J1979 modes 01-0A). */
+        /** The codes of modes 03 ([stored]) and 07 ([pending]) as UDS reports them. The stored ones light the lamp. */
+        fun obdCodes(stored: List<String>, pending: List<String>): List<Dtc> {
+            val status = linkedMapOf<String, Int>()
+            for (code in stored) status[code] = CONFIRMED or WARNING_INDICATOR or TEST_FAILED_SINCE_LAST_CLEAR
+            for (code in pending) status[code] = (status[code] ?: TEST_FAILED_SINCE_LAST_CLEAR) or PENDING
+            return status.map { (code, bits) -> Dtc(code, failureType = 0x00, status = bits) }
+        }
+
+        /** The services an OBD-II ECU answers (SAE J1979 modes 01-0A). */
         private val OBD_SERVICES = 0x01..0x0A
 
         private const val DEFAULT_SESSION = 0x01
@@ -160,8 +171,10 @@ internal class SimulatedModule(
          * gearbox, ABS, airbag, body and instrument cluster modules. The ABS has a stored wheel speed
          * sensor code and answers fault code reads slowly; the body module remembers a lost
          * communication with the engine.
+         *
+         * With [gearbox], that module is an OBD-II ECU too, with the codes it has there.
          */
-        fun demoCar(engine: SimulatedEcu): List<SimulatedModule> = listOf(
+        fun demoCar(engine: SimulatedEcu, gearbox: SimulatedGearboxEcu? = null): List<SimulatedModule> = listOf(
             SimulatedModule(
                 name = "Engine",
                 requestId = 0x7E0,
@@ -169,7 +182,7 @@ internal class SimulatedModule(
                 identifiers = identification("ENGINE", "SIM0ENG0001", "0410") +
                     (VIN_DID to SimulatedEcu.VIN.map { it.code }),
                 memory = engine.faultMemory,
-                obd = engine,
+                obd = engine::handle,
                 liveIdentifier = DemoCarValues(engine)::engineValue,
             ),
             SimulatedModule(
@@ -177,7 +190,8 @@ internal class SimulatedModule(
                 requestId = 0x7E1,
                 responseId = 0x7E9,
                 identifiers = identification("GEARBOX", "SIM0TCU0001", "0102"),
-                memory = FixedFaultMemory(emptyList()),
+                memory = gearbox?.faultMemory ?: FixedFaultMemory(emptyList()),
+                obd = gearbox?.let { it::handle },
                 liveIdentifier = DemoCarValues(engine)::gearboxValue,
             ),
             SimulatedModule(

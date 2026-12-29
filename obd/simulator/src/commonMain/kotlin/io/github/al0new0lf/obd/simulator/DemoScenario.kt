@@ -27,6 +27,11 @@ public enum class DemoScenario(public val displayName: String, public val descri
         description = "The same engine in a car with longer module addresses, as many Hondas, Fiats and Volvos have: " +
             "gearbox, ABS and battery modules answer UDS",
     ),
+    GEARBOX_FAULT(
+        displayName = "Demo · gearbox fault",
+        description = "The Ibiza with nothing wrong in its engine: the gearbox ECU turned on the check-engine light, " +
+            "with 1 stored + 1 pending fault code of its own",
+    ),
     ;
 
     /**

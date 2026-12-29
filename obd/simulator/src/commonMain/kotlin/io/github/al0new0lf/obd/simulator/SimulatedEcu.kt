@@ -14,22 +14,26 @@ import kotlin.random.Random
  * The car warms up from cold and repeats a 70 s drive loop: idle, accelerate to 80 km/h, cruise,
  * slow down, idle. It has two stored codes (P0301, P0171), one pending (P0420) and a freeze frame.
  */
-public class SimulatedEcu(
+public class SimulatedEcu internal constructor(
     private val startMs: Long,
-    private val random: Random = Random.Default,
+    private val random: Random,
+    /** False for an engine without anything wrong: no codes, and none that come back. */
+    private val faulty: Boolean,
 ) {
+    public constructor(startMs: Long, random: Random = Random.Default) : this(startMs, random, faulty = true)
+
     public sealed interface Reply {
         public data class Positive(val bytes: List<Int>) : Reply
         public data object NoData : Reply
         public data class Negative(val service: Int, val nrc: Int) : Reply
     }
 
-    private val storedCodes = mutableListOf("P0301", "P0171")
-    private val pendingCodes = mutableListOf("P0420")
+    private val storedCodes = if (faulty) mutableListOf("P0301", "P0171") else mutableListOf()
+    private val pendingCodes = if (faulty) mutableListOf("P0420") else mutableListOf()
     private var clearedAtMs: Long? = null
 
     /** Freeze frame #0 (PID -> data bytes), saved when the misfire was confirmed. Erased by mode 04. */
-    private var freezeFrame: Map<Int, List<Int>>? = MISFIRE_FREEZE_FRAME
+    private var freezeFrame: Map<Int, List<Int>>? = MISFIRE_FREEZE_FRAME.takeIf { faulty }
 
     /** Answers one request ([request] = service byte, then parameters) at time [nowMs]. */
     public fun handle(request: List<Int>, nowMs: Long): Reply {
@@ -62,7 +66,7 @@ public class SimulatedEcu(
     private fun mode01Pid(pid: Int, nowMs: Long): Reply {
         if (pid % 0x20 == 0) {
             return if (pid == 0 || SUPPORTED_PIDS.any { it > pid }) {
-                Reply.Positive(listOf(0x41, pid) + supportMask(pid))
+                Reply.Positive(listOf(0x41, pid) + supportMask(pid, SUPPORTED_PIDS))
             } else {
                 Reply.NoData
             }
@@ -93,16 +97,6 @@ public class SimulatedEcu(
             else -> return Reply.NoData
         }
         return Reply.Positive(listOf(0x41, pid) + data)
-    }
-
-    private fun supportMask(base: Int): List<Int> {
-        var bits = 0L
-        for (i in 1..32) {
-            val pid = base + i
-            val supported = pid in SUPPORTED_PIDS || (i == 32 && SUPPORTED_PIDS.any { it > pid })
-            if (supported) bits = bits or (1L shl (32 - i))
-        }
-        return listOf(24, 16, 8, 0).map { ((bits shr it) and 0xFF).toInt() }
     }
 
     private fun monitorStatus(nowMs: Long): List<Int> {
@@ -145,12 +139,7 @@ public class SimulatedEcu(
         if (pid % 0x20 == 0) {
             val stored = ff.keys + 0x02
             if (pid != 0 && stored.none { it > pid }) return Reply.NoData
-            var bits = 0L
-            for (i in 1..32) {
-                val p = pid + i
-                if (p in stored || (i == 32 && stored.any { it > p })) bits = bits or (1L shl (32 - i))
-            }
-            return Reply.Positive(listOf(0x42, pid, 0x00) + listOf(24, 16, 8, 0).map { ((bits shr it) and 0xFF).toInt() })
+            return Reply.Positive(listOf(0x42, pid, 0x00) + supportMask(pid, stored))
         }
         val data = ff[pid] ?: return Reply.NoData
         return Reply.Positive(listOf(0x42, pid, 0x00) + data)
@@ -164,7 +153,7 @@ public class SimulatedEcu(
     private fun pendingCodes(nowMs: Long): List<String> {
         val cleared = clearedAtMs
         // The misfire isn't really fixed: it comes back as pending a while after clearing.
-        val misfireBack = cleared != null && nowMs - cleared > MISFIRE_RETURNS_AFTER_MS
+        val misfireBack = faulty && cleared != null && nowMs - cleared > MISFIRE_RETURNS_AFTER_MS
         return if (misfireBack && MISFIRE !in pendingCodes) pendingCodes + MISFIRE else pendingCodes.toList()
     }
 
@@ -181,17 +170,8 @@ public class SimulatedEcu(
      * clearing through either one (mode 04 or service 14) clears both.
      */
     internal val faultMemory: SimulatedModule.FaultMemory = object : SimulatedModule.FaultMemory {
-        override fun codes(nowMs: Long): List<SimulatedModule.Dtc> {
-            val status = linkedMapOf<String, Int>()
-            for (code in storedCodes) {
-                status[code] = SimulatedModule.CONFIRMED or SimulatedModule.WARNING_INDICATOR or
-                    SimulatedModule.TEST_FAILED_SINCE_LAST_CLEAR
-            }
-            for (code in pendingCodes(nowMs)) {
-                status[code] = (status[code] ?: SimulatedModule.TEST_FAILED_SINCE_LAST_CLEAR) or SimulatedModule.PENDING
-            }
-            return status.map { (code, bits) -> SimulatedModule.Dtc(code, failureType = 0x00, status = bits) }
-        }
+        override fun codes(nowMs: Long): List<SimulatedModule.Dtc> =
+            SimulatedModule.obdCodes(storedCodes, pendingCodes(nowMs))
 
         override fun clear(nowMs: Long) {
             clearCodes(nowMs)
@@ -271,7 +251,8 @@ public class SimulatedEcu(
             coolant = coolant + noise(0.3),
             intakeAir = 18 + 10 * (1 - exp(-t / 300)) + noise(0.3),
             shortTrim = noise(4.0),
-            longTrim = 8.6, // slightly lean engine, matching the stored P0171
+            // Slightly lean, matching the stored P0171; without it, what the detailed tests (mode 06) say.
+            longTrim = if (faulty) 8.6 else 6.1,
             voltage = 14.15 + noise(0.05),
             runtimeSec = t.toLong(),
         )
@@ -335,6 +316,16 @@ public class SimulatedEcu(
             0x11 to listOf(percent(31.4)),
             0x1F to word(1312.0),
         )
+
+        /** Which of the 32 PIDs after [base] are [supported], as bits; the last one if any beyond them is. */
+        internal fun supportMask(base: Int, supported: Set<Int>): List<Int> {
+            var bits = 0L
+            for (i in 1..32) {
+                val pid = base + i
+                if (pid in supported || (i == 32 && supported.any { it > pid })) bits = bits or (1L shl (32 - i))
+            }
+            return listOf(24, 16, 8, 0).map { ((bits shr it) and 0xFF).toInt() }
+        }
 
         private fun byte(value: Double) = value.roundToInt().coerceIn(0, 255)
         private fun word(value: Double): List<Int> {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A demo adapter (the simulator's GEARBOX_FAULT), matched in LibraryText.kt. -->
+<resources>
+    <string name="demo_gearbox_fault">Démo · défaut de boîte de vitesses</string>
+    <string name="demo_gearbox_fault_description">L’Ibiza, sans aucun défaut côté moteur\u00A0: c’est le calculateur de boîte de vitesses qui a allumé le voyant moteur, avec 1 code défaut mémorisé + 1 en attente</string>
+</resources>

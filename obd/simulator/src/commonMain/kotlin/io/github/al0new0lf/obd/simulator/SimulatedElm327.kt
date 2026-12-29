@@ -18,13 +18,14 @@ import kotlin.time.TimeSource
  * automatic protocol mode prints `SEARCHING...`, and CAN multi-frame replies use the `014 / 0: / 1:`
  * layout (headers off) or ISO-TP frames (headers on).
  *
- * Requests go to the functional address 7DF by default, where the engine ECU answers. `AT SH`
- * sends them to one module instead: the car has engine, gearbox, ABS, airbag, body and instrument
- * cluster modules that answer UDS (ISO 14229-1) read requests. The receive filter decides which
- * replies are shown: by default only the OBD response range 7E8-7EF, so modules outside it need
- * `AT CRA` (which works the same on real adapters). Replies longer than a frame need flow control that
- * reaches the module: automatic for standard address pairs, set with `AT FC` for the others. With
- * [DemoScenario.CAN_29_BIT] the addresses are 29-bit ones, e.g. `18DB33F1` and `18DAF110`.
+ * Requests go to the functional address 7DF by default, where the engine ECU answers, and the gearbox's
+ * too with [DemoScenario.GEARBOX_FAULT]. `AT SH` sends them to one module instead: the car has engine,
+ * gearbox, ABS, airbag, body and instrument cluster modules that answer UDS (ISO 14229-1) read
+ * requests. The receive filter decides which replies are shown: by default only the OBD response range
+ * 7E8-7EF, so modules outside it need `AT CRA` (which works the same on real adapters). Replies
+ * longer than a frame need flow control that reaches the module: automatic for standard address pairs,
+ * set with `AT FC` for the others. With [DemoScenario.CAN_29_BIT] the addresses are 29-bit ones, e.g.
+ * `18DB33F1` and `18DAF110`.
  *
  * Replies only become readable after a simulated latency, like a real Bluetooth adapter.
  *
@@ -50,10 +51,11 @@ public class SimulatedElm327(
         clock,
     )
 
-    private val ecu = SimulatedEcu(startMs = clock(), random = random)
+    private val ecu = SimulatedEcu(startMs = clock(), random = random, faulty = scenario != DemoScenario.GEARBOX_FAULT)
     private val on29Bit = scenario == DemoScenario.CAN_29_BIT
+    private val gearbox = if (scenario == DemoScenario.GEARBOX_FAULT) SimulatedGearboxEcu(ecu) else null
     private val modules =
-        if (on29Bit) SimulatedModule.demoCar29Bit(ecu) else SimulatedModule.demoCar(ecu) + SimulatedModule.EXTENDED_ADDRESS_MODULE
+        if (on29Bit) SimulatedModule.demoCar29Bit(ecu) else SimulatedModule.demoCar(ecu, gearbox) + SimulatedModule.EXTENDED_ADDRESS_MODULE
     private val busProtocol = if (on29Bit) CAN_29_500 else CAN_11_500
     private val ignitionOn = scenario != DemoScenario.IGNITION_OFF
     private val flaky = scenario == DemoScenario.FLAKY_CLONE
@@ -230,21 +232,31 @@ public class SimulatedElm327(
             return Result(prefix + "NO DATA", latency)
         }
 
-        // Functional requests (7DF) reach the engine, the only OBD-II ECU of this car.
+        // Functional requests (7DF) reach every OBD-II ECU, others one module.
         val answers = modules.mapNotNull { module ->
-            addressing.receivedBy(module, request, isObdEcu = module == modules.first())?.let { module to module.handle(it, clock()) }
-        }
-        val (module, replies) = answers.firstOrNull { (module, _) -> addressing.shows(module) }
-            ?: return Result(prefix + "NO DATA", latency + NO_REPLY_WAIT_MS)
-        if (replies.size > 1) latency += RESPONSE_PENDING_MS * (replies.size - 1)
-        val body = replies.flatMap { reply ->
-            when (reply) {
-                is SimulatedEcu.Reply.Positive -> formatFrames(reply.bytes, module)
-                SimulatedEcu.Reply.NoData -> listOf("NO DATA")
-                is SimulatedEcu.Reply.Negative -> formatFrames(listOf(0x7F, reply.service, reply.nrc), module)
+            addressing.receivedBy(module, request)?.let { module to module.handle(it, clock()) }
+        }.filter { (module, _) -> addressing.shows(module) }
+        if (answers.isEmpty()) return Result(prefix + "NO DATA", latency + NO_REPLY_WAIT_MS)
+        latency += RESPONSE_PENDING_MS * answers.maxOf { (_, replies) -> replies.size - 1 }
+        val framesByModule = answers.map { (module, replies) ->
+            replies.flatMap { reply ->
+                when (reply) {
+                    is SimulatedEcu.Reply.Positive -> formatFrames(reply.bytes, module)
+                    SimulatedEcu.Reply.NoData -> emptyList()
+                    // To a request for all, an ECU keeps silent about what it doesn't have. This engine doesn't, as some.
+                    is SimulatedEcu.Reply.Negative ->
+                        if (addressing.isFunctional && module != modules.first()) {
+                            emptyList()
+                        } else {
+                            formatFrames(listOf(0x7F, reply.service, reply.nrc), module)
+                        }
+                }
             }
         }
-        return Result(prefix + body, latency, splitDelivery = flaky && random.nextDouble() < 0.3)
+        // The first frames arrive together: the rest of a long reply waits for flow control.
+        val firstLines = if (headers) 1 else 2 // the length has a line of its own
+        val body = framesByModule.flatMap { it.take(firstLines) } + framesByModule.flatMap { it.drop(firstLines) }
+        return Result(prefix + body.ifEmpty { listOf("NO DATA") }, latency, splitDelivery = flaky && random.nextDouble() < 0.3)
     }
 
     /** Formats an ECU reply like the ELM327 does on ISO 15765-4 (CAN), honouring ATS and ATH. */
