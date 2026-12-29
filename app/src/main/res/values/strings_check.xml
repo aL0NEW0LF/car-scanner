@@ -28,7 +28,7 @@
     <string name="check_pending_detail">Seen once, not confirmed yet. Often the first sign of a fault coming back after the codes were cleared: %1$s</string>
     <string name="check_pending_unknown_title">Pending fault codes couldn\'t be read</string>
     <string name="check_pending_unknown_detail">There may be some. A fault that has only been seen once may be missing here.</string>
-    <string name="check_readiness_missing_title">The engine\'s self-tests couldn\'t be read</string>
+    <string name="check_readiness_missing_title">The car\'s self-tests couldn\'t be read</string>
     <string name="check_readiness_missing_detail">The readiness monitors (PID 01) gave no usable reply.</string>
     <string name="check_clear_unknown_title">The car doesn\'t say when the codes were last cleared</string>
     <string name="check_clear_unknown_detail">It doesn\'t report the distance or warm-ups since then.</string>
@@ -91,7 +91,7 @@
     <!-- The report shared with a mechanic (usedCarReportText). -->
     <string name="check_report_title">Used-car check, %1$s</string>
     <string name="check_report_result">Result: %1$s</string>
-    <string name="check_report_engine_codes">Engine fault codes</string>
+    <string name="check_report_engine_codes">OBD fault codes</string>
     <string name="check_report_stored">Stored: %1$s</string>
     <string name="check_report_pending">Pending: %1$s</string>
     <string name="check_report_permanent">Permanent: %1$s</string>

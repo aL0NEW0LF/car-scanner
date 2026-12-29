@@ -2,7 +2,7 @@
 <resources>
     <string name="codes_read">Lire</string>
     <string name="codes_clear">Effacer les codes</string>
-    <string name="codes_intro">Lit les codes défaut, les données figées et les autotests (moniteurs de préparation) du calculateur moteur (OBD-II standard). Pour les autres calculateurs (boîte de vitesses, ABS, airbag…), voir l’onglet Calculateurs.</string>
+    <string name="codes_intro">Lit les codes défaut OBD-II standard et les autotests (moniteurs de préparation) des calculateurs liés à l’antipollution (le moteur et, sur certaines voitures, la boîte de vitesses), ainsi que les données figées. Pour les autres calculateurs (ABS, airbag…), voir l’onglet Calculateurs.</string>
 
     <string name="codes_section_stored">Mémorisés (confirmés)</string>
     <string name="codes_section_pending">En attente</string>
