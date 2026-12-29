@@ -60,7 +60,9 @@ class AdapterTextsTest {
         )
         assertEquals(emptySet<AdapterFeature>(), features(""""hdr": "7E0", "rax": "7E8""""))
         assertEquals(setOf(AdapterFeature.OffsetCarData), features(""""hdr": "714", "rax": "77E""""))
-        assertEquals(setOf(AdapterFeature.ExtendedCarData), features(""""hdr": "6F1", "rax": "612", "eax": "12""""))
+        // The adapter's own flow control message lacks the extended address.
+        val both = setOf(AdapterFeature.ExtendedCarData, AdapterFeature.OffsetCarData)
+        assertEquals(both, features(""""hdr": "6F1", "rax": "612", "eax": "12""""))
     }
 
     @Test
