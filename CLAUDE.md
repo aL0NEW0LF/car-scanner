@@ -97,7 +97,9 @@ Layers, bottom to top:
 4. **`ObdClient`** — `connect()` (reset, protocol detection trying CAN 11-bit/500k first, then auto;
    supported PIDs, VIN), `readPid`, `readTroubleCodes`, `readFreezeFrame`, `readReadiness`,
    `readMonitorTests` (mode 06, CAN only, in `MonitorTests.kt`),
-   `clearTroubleCodes`, low-level `request(...)` and raw `sendRaw`. Decoders/tables live in `Pids`,
+   `clearTroubleCodes`, low-level `request(...)` and raw `sendRaw`. One ECU's answer never stands for the car:
+   what is read for the whole car goes through `askEveryEcu` (asks again once), and `KnownEcus` (`EveryEcu.kt`)
+   decides whose answer is missing (`MissingAnswer`) or needn't come. Decoders/tables live in `Pids`,
    `Readiness`, `DtcDescriptions`. Settings of where requests go (header, filter, extended address…)
    typed for `sendRaw` apply to its requests only: the client undoes them before its own requests and
    sets them again for the next typed one (`TARGET_SETTINGS`). What a module at a 29-bit or extended address
@@ -124,6 +126,8 @@ separator).
   is recording, the adapter is disconnected.
 - The app creates `ObdClient` with `allowWrites = true`; the Codes screen asks for confirmation
   before clearing, and the Console before any command that `ObdClient.isWrite` says changes the car.
+- **Missing answers** of one of the car's ECUs (`missing` in the codes, readiness and freeze frame) are put into
+  words in `ui/MissingAnswers.kt`: never show an empty list or a good verdict without looking at them.
 - **After a clear** that worked or may have, from either place (`TypedClear`), no tab shows what was read before
   it as current: `UiState.after` (`ui/StaleResults.kt`) drops it and says why, or marks it (the used-car
   check). Reads still running compare `lastTypedClear` when they end. New results with fault codes need both.
