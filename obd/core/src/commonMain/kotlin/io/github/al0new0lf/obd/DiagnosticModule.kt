@@ -263,12 +263,23 @@ public class DiagnosticModule internal constructor(
     }
 
     /**
-     * Reads the fault codes whose status matches [statusMask] (UDS service 19, sub-function 02).
-     * The default `0xFF` returns every code the module reports.
+     * Reads the fault codes with at least one of the [DtcStatus] bits in [statusMask] (UDS service 19,
+     * sub-function 02). The default `0xAF` is every bit that says something failed, now or since the codes were
+     * last cleared. It leaves out the codes that have only 10 and 40, whose test hasn't run yet: after a clear,
+     * many modules list every code they know that way. An empty list means that the module has no other codes.
+     *
+     * `0xFF` returns every code the module sends, those included.
      */
-    public suspend fun readFaultCodes(statusMask: Int = 0xFF): List<UdsTroubleCode> {
+    public suspend fun readFaultCodes(statusMask: Int = FAILED): List<UdsTroubleCode> {
         require(statusMask in 0..0xFF) { "The status mask is one byte" }
-        return parseUdsFaultCodes(request(0x19, 0x02, statusMask))
+        val reply = try {
+            request(0x19, 0x02, statusMask)
+        } catch (e: NegativeResponseException) {
+            // Perhaps it only knows the mask for all its codes. They are picked from the reply then.
+            if (e.code != REQUEST_OUT_OF_RANGE || statusMask == ALL_CODES) throw e
+            request(0x19, 0x02, ALL_CODES)
+        }
+        return parseUdsFaultCodes(reply, statusMask)
     }
 
     /** Clears every fault code of this module (UDS service 14, all groups). Requires [ObdOptions.allowWrites]. */
@@ -284,16 +295,29 @@ public class DiagnosticModule internal constructor(
         const val SERIAL_NUMBER = 0xF18C
         const val HARDWARE_NUMBER = 0xF191
         const val SYSTEM_NAME = 0xF197
+
+        /** All the status bits but the two for a test that hasn't completed. */
+        const val FAILED = 0xAF
+        const val REQUEST_OUT_OF_RANGE = 0x31
     }
 }
 
-/** `59 02 <availability> (<3 DTC bytes> <status>)*` -> codes; groups of all-zero DTC bytes are skipped. */
-internal fun parseUdsFaultCodes(data: List<Int>): List<UdsTroubleCode> =
-    data.drop(3).chunked(4)
-        .filter { it.size == 4 }
+/** The status mask that every code matches. */
+private const val ALL_CODES = 0xFF
+
+/**
+ * `59 02 <availability> (<3 DTC bytes> <status>)*` -> codes; groups of all-zero DTC bytes are skipped, and codes
+ * that don't match [statusMask], in case the module didn't look at it. The availability says which status bits the
+ * module uses: if none, its codes can't be told apart and are all kept.
+ */
+internal fun parseUdsFaultCodes(data: List<Int>, statusMask: Int = ALL_CODES): List<UdsTroubleCode> {
+    val all = statusMask == ALL_CODES || data.getOrNull(2) == 0
+    return data.drop(3).chunked(4)
+        .filter { it.size == 4 && (all || it[3] and statusMask != 0) }
         .mapNotNull { (high, low, failureType, status) ->
             decodeDtc(high, low)?.let { UdsTroubleCode(it, failureType, DtcStatus(status)) }
         }
+}
 
 /**
  * An identifier's value as text: ASCII without the padding modules add (spaces, 00 or FF bytes),
