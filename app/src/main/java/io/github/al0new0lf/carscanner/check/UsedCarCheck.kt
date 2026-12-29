@@ -3,11 +3,15 @@ package io.github.al0new0lf.carscanner.check
 import androidx.annotation.StringRes
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.DistanceUnit
+import io.github.al0new0lf.carscanner.ui.PENDING_CODES
+import io.github.al0new0lf.carscanner.ui.PERMANENT_CODES
+import io.github.al0new0lf.carscanner.ui.STORED_CODES
 import io.github.al0new0lf.carscanner.ui.StringSource
 import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.Units
 import io.github.al0new0lf.carscanner.ui.dtcStatusLabels
 import io.github.al0new0lf.carscanner.ui.formatModuleAddress
+import io.github.al0new0lf.carscanner.ui.missingReasons
 import io.github.al0new0lf.carscanner.ui.monitorLabel
 import io.github.al0new0lf.carscanner.ui.rawText
 import io.github.al0new0lf.carscanner.ui.resolve
@@ -136,6 +140,7 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
     if (codes.stored.isNotEmpty()) {
         add(Finding(Severity.Problem, uiPlural(R.plurals.check_stored_codes, codes.stored.size), describeCodes(codes.stored)))
     }
+    addAll(missingCodeFindings(codes))
 
     val permanentOnly = codes.permanent.orEmpty() - codes.stored.toSet()
     if (permanentOnly.isNotEmpty()) {
@@ -156,18 +161,35 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
                 uiText(R.string.check_pending_detail, describeCodes(codes.pending)),
             ),
         )
-    } else if (!codes.pendingKnown) {
+    } else if (!codes.pendingKnown && codes.missing.none { it.service == PENDING_CODES }) {
         add(notRead(uiText(R.string.check_pending_unknown_title), uiText(R.string.check_pending_unknown_detail)))
     }
 
     addAll(clearFindings(r, distanceUnit))
-    readiness?.let { addAll(readinessFindings(it)) }
+    readiness?.let { addAll(missingStatusFindings(it) + readinessFindings(it)) }
         ?: add(notRead(uiText(R.string.check_readiness_missing_title), uiText(R.string.check_readiness_missing_detail)))
     r.detailedTests?.let { addAll(detailedTestFindings(it)) }
     addAll(moduleFindings(r))
 }.sortedWith(compareBy({ it.severity.ordinal }, { !it.incomplete }))
 
 internal fun notRead(title: UiText, detail: UiText) = Finding(Severity.Info, title, detail, incomplete = true)
+
+/** The lists of codes that one of the car's computers has no part in: what the others said doesn't stand for it. */
+private fun missingCodeFindings(codes: TroubleCodes): List<Finding> = listOf(
+    STORED_CODES to R.string.ecus_check_stored_title,
+    PENDING_CODES to R.string.ecus_check_pending_title,
+    PERMANENT_CODES to R.string.ecus_check_permanent_title,
+).mapNotNull { (service, title) ->
+    codes.missing.filter { it.service == service }.takeIf { it.isNotEmpty() }
+        ?.let { notRead(uiText(title), uiText(R.string.ecus_check_codes_detail, missingReasons(it))) }
+}
+
+private fun missingStatusFindings(readiness: Readiness): List<Finding> =
+    if (readiness.missing.isEmpty()) {
+        emptyList()
+    } else {
+        listOf(notRead(uiText(R.string.ecus_check_status_title), uiText(R.string.ecus_check_status_detail, missingReasons(readiness.missing))))
+    }
 
 private fun clearFindings(r: UsedCarReadings, distanceUnit: DistanceUnit): List<Finding> {
     val km = r.readiness?.kmSinceClear
@@ -205,6 +227,8 @@ private fun formatEngineTime(minutes: Int): UiText =
 private fun readinessFindings(readiness: Readiness): List<Finding> {
     val supported = readiness.supported
     val incomplete = readiness.incomplete
+    // Good news about some of the car's computers isn't about the car.
+    if (incomplete.isEmpty() && readiness.missing.isNotEmpty()) return emptyList()
     return listOf(
         when {
             // Every one of no self-tests has completed, but that isn't good news.
@@ -346,16 +370,16 @@ fun usedCarReportText(
 
     appendLine()
     appendLine(words(R.string.check_report_engine_codes))
-    appendLine("  " + words(R.string.check_report_stored, reportCodes(r.codes.stored)))
-    val unread = uiText(R.string.check_report_codes_not_read)
-    val pending = if (r.codes.pendingKnown) reportCodes(r.codes.pending) else unread
-    appendLine("  " + words(R.string.check_report_pending, pending))
-    appendLine("  " + words(R.string.check_report_permanent, r.codes.permanent?.let(::reportCodes) ?: unread))
+    val permanentKnown = r.codes.permanent != null && r.codes.missing.none { it.service == PERMANENT_CODES }
+    appendLine("  " + words(R.string.check_report_stored, reportCodes(r.codes.stored, r.codes.storedKnown)))
+    appendLine("  " + words(R.string.check_report_pending, reportCodes(r.codes.pending, r.codes.pendingKnown)))
+    appendLine("  " + words(R.string.check_report_permanent, reportCodes(r.codes.permanent.orEmpty(), permanentKnown)))
 
     r.readiness?.supported?.takeIf { it.isNotEmpty() }?.let { supported ->
         appendLine()
         appendLine(words(R.string.check_report_self_tests, supported.count { it.status == MonitorStatus.Complete }, supported.size))
         supported.forEach { appendLine("  ${if (it.status == MonitorStatus.Complete) "✓" else "…"} ${words(monitorLabel(it.name))}") }
+        if (r.readiness.missing.isNotEmpty()) appendLine("  ${Severity.Caution.symbol} ${words(R.string.ecus_check_status_title)}")
     }
     r.detailedTests?.let { detailedTestReport(it, units) }?.takeIf { it.isNotEmpty() }?.let { lines ->
         appendLine()
@@ -386,6 +410,11 @@ fun usedCarReportText(
     append(words(R.string.check_report_made_with, appVersion))
 }
 
-private fun reportCodes(codes: List<String>): UiText = if (codes.isEmpty()) uiText(R.string.check_report_none) else describeCodes(codes)
+/** [known] is false if there may be others. */
+private fun reportCodes(codes: List<String>, known: Boolean): UiText = when {
+    codes.isEmpty() -> uiText(if (known) R.string.check_report_none else R.string.check_report_codes_not_read)
+    known -> describeCodes(codes)
+    else -> uiText(R.string.ecus_report_list_incomplete, describeCodes(codes))
+}
 
 private val REPORT_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)

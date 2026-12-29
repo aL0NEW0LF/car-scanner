@@ -14,8 +14,10 @@ internal class TypedResult(val line: ConsoleLine, val clear: TypedClear?)
  * A command typed on the Console that cleared fault codes, or may have if it isn't [confirmed]: the codes
  * read before it no longer describe the car. The Codes tab's button makes one too, not [typed]. A plain
  * class, so that two of them are never equal.
+ *
+ * [everywhere] is false if some of the car's computers confirmed it, but not all that keep fault codes.
  */
-internal class TypedClear(val service: Int, val confirmed: Boolean, val typed: Boolean = true)
+internal class TypedClear(val service: Int, val confirmed: Boolean, val typed: Boolean = true, val everywhere: Boolean = true)
 
 /** OBD-II: the codes of the emissions ECUs, which the Codes tab shows. */
 internal const val CLEAR_OBD_CODES = 0x04
@@ -33,7 +35,7 @@ internal suspend fun ObdClient.sendTyped(command: String, onConnectionLost: () -
     return try {
         val reply = sendRaw(command)
         val text = if (reply.isBlank()) uiText(R.string.msg_console_empty_reply) else rawText(reply)
-        val clear = clearing?.let { clearFromReply(it.service, reply) }
+        val clear = clearing?.let { clearFromReply(it.service, reply, ecusWithFaultCodes) }
         TypedResult(ConsoleLine(text, ConsoleLine.Kind.Reply), if (clearing?.replyConfirms == false && clear != null) unconfirmed else clear)
     } catch (_: ConnectionLostException) {
         onConnectionLost()
@@ -53,19 +55,27 @@ internal suspend fun ObdClient.sendTyped(command: String, onConnectionLost: () -
     }
 }
 
-/** What [reply], the adapter's lines, says about clearing codes with [service]; null if none were cleared. */
-internal fun clearFromReply(service: Int, reply: String): TypedClear? {
+/**
+ * What [reply], the adapter's lines, says about clearing codes with [service]; null if none were cleared. The [ecus]
+ * keep OBD-II fault codes: each has to confirm a 04 itself.
+ */
+internal fun clearFromReply(service: Int, reply: String, ecus: List<String> = emptyList()): TypedClear? {
     val lines = reply.uppercase().lines().map { line -> line.filterNot { it.isWhitespace() } }.filter { it.isNotEmpty() }
     val positive = "%02X".format(Locale.ROOT, service + 0x40)
     val refusal = "7F%02X".format(Locale.ROOT, service)
     // 78 only asks to wait for the real answer.
     fun isRefusal(line: String) = replyData(line)?.let { it.startsWith(refusal) && it.substring(refusal.length).take(2) != "78" } == true
+    fun isConfirmation(line: String) = replyData(line)?.startsWith(positive) == true
+    fun allAmong(lines: List<String>) = service != CLEAR_OBD_CODES || ecus.all { ecu -> lines.any { replyAddress(it) == ecu } }
+    val confirmations = lines.filter(::isConfirmation)
     return when {
-        // With several ECUs, one that cleared its codes is enough.
-        lines.any { replyData(it)?.startsWith(positive) == true } -> TypedClear(service, confirmed = true)
+        // The codes read before are out of date as soon as one ECU cleared its own, but the others' may still be there.
+        confirmations.isNotEmpty() ->
+            TypedClear(service, confirmed = true, everywhere = lines.none(::isRefusal) && allAmong(confirmations))
         // The adapter didn't understand the command, so the car never got it.
         lines == listOf("?") -> null
-        lines.isNotEmpty() && lines.all(::isRefusal) -> null
+        // One that said nothing may have done it.
+        lines.isNotEmpty() && lines.all(::isRefusal) && allAmong(lines) -> null
         // An error, or NO DATA: the ECU may have done it and answered too late, or not at all.
         else -> TypedClear(service, confirmed = false)
     }
@@ -85,6 +95,14 @@ private fun replyData(line: String): String? {
     }
 }
 
+/** The address of the ECU that sent [line], as in [ObdClient.ecusWithFaultCodes]; empty if it isn't shown. */
+private fun replyAddress(line: String): String = when {
+    line.length % 2 == 1 -> line.take(3)
+    line.startsWith("18DA") -> line.take(8)
+    line.length >= 10 -> line.substring(4, 6)
+    else -> ""
+}
+
 /** What follows the length byte of a CAN frame; the rest is padding. */
 private fun singleFrameData(frame: String): String? {
     val length = frame.take(2).toIntOrNull(16)?.takeIf { it in 1..7 } ?: return null
@@ -102,7 +120,13 @@ internal fun DtcState.after(clear: TypedClear?): DtcState {
         report = null,
         freezeFrame = null,
         readiness = null,
-        message = uiText(if (cleared) R.string.msg_codes_cleared_from_console else R.string.msg_codes_maybe_cleared_from_console),
+        message = uiText(
+            when {
+                !cleared -> R.string.msg_codes_maybe_cleared_from_console
+                clear.everywhere -> R.string.msg_codes_cleared_from_console
+                else -> R.string.ecus_partly_cleared_from_console
+            },
+        ),
     )
 }
 

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ecus_name">le calculateur %1$s</string>
+    <string name="ecus_one">l’un des calculateurs</string>
+    <string name="ecus_silent">%1$s n’a pas répondu</string>
+    <string name="ecus_damaged">%1$s a envoyé une réponse incomplète ou altérée</string>
+    <string name="ecus_refused">%1$s a refusé</string>
+    <string name="ecus_refused_why">%1$s a refusé\u00A0: %2$s</string>
+    <string name="ecus_codes_not_listed">%1$s compte plus de codes mémorisés qu’il n’en a transmis</string>
+    <string name="ecus_stored_unknown">Codes mémorisés\u00A0: ils n’ont pas tous pu être lus, il peut donc y en avoir (%1$s). Laissez le contact mis et appuyez de nouveau sur «\u00A0Lire\u00A0».</string>
+    <string name="ecus_pending_unknown">Codes en attente\u00A0: ils n’ont pas tous pu être lus, il peut donc y en avoir (%1$s).</string>
+    <string name="ecus_permanent_unknown">Codes permanents\u00A0: ils n’ont pas tous pu être lus, il peut donc y en avoir (%1$s).</string>
+    <string name="ecus_list_incomplete">Il peut y avoir d’autres codes\u00A0: %1$s.</string>
+    <string name="ecus_freeze_frame_unknown">Elles n’ont pas pu être lues, il peut donc y en avoir\u00A0: %1$s.</string>
+    <string name="ecus_freeze_frame_another">Il peut y en avoir d’autres\u00A0: %1$s.</string>
+    <string name="ecus_status_missing">Inconnu pour l’ensemble de la voiture</string>
+    <string name="ecus_status_missing_detail">Le voyant moteur est peut-être allumé et des autotests peut-être inachevés\u00A0: %1$s. Laissez le contact mis et appuyez de nouveau sur «\u00A0Lire\u00A0».</string>
+    <string name="ecus_clear_partly">Codes défaut effacés, mais certains calculateurs de la voiture ne l’ont pas confirmé\u00A0: %1$s. Voici ce qu’elle indique maintenant.</string>
+    <string name="ecus_clear_partly_not_read">Codes défaut effacés, mais certains calculateurs de la voiture ne l’ont pas confirmé\u00A0: %1$s. Ils n’ont pas pu être relus. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0».</string>
+    <string name="ecus_clear_partly_connection_lost">Codes défaut effacés, mais certains calculateurs de la voiture ne l’ont pas confirmé\u00A0: %1$s. La connexion a été perdue avant qu’ils puissent être relus. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0» une fois l’application reconnectée.</string>
+    <string name="ecus_partly_cleared_from_console">Des codes défaut ont été effacés depuis la console, mais certains calculateurs de la voiture ne l’ont pas confirmé. Ceux lus auparavant ne sont plus affichés. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0» pour voir ce qu’il reste.</string>
+    <string name="ecus_check_stored_title">Les codes défaut mémorisés n’ont pas tous pu être lus</string>
+    <string name="ecus_check_pending_title">Les codes défaut en attente n’ont pas tous pu être lus</string>
+    <string name="ecus_check_permanent_title">Les codes défaut permanents n’ont pas tous pu être lus</string>
+    <string name="ecus_check_codes_detail">Il peut y en avoir qui ne sont pas affichés ici\u00A0: %1$s.</string>
+    <string name="ecus_check_status_title">Voyant et autotests inconnus pour l’ensemble de la voiture</string>
+    <string name="ecus_check_status_detail">Le voyant moteur est peut-être allumé et des autotests peut-être inachevés\u00A0: %1$s.</string>
+    <string name="ecus_report_list_incomplete">%1$s (il peut y en avoir d’autres)</string>
+</resources>
