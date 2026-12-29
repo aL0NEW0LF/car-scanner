@@ -111,6 +111,24 @@ class ParserFuzzTest {
     }
 
     @Test
+    fun monitorTestRepliesAcceptAnyBytes() {
+        fuzz({ random ->
+            val id = random.nextInt(0x100)
+            listOf(0x46) + (0 until random.nextInt(4)).flatMap { listOf(id) + randomBytes(random, 8, 8) } + randomBytes(random, 0, 9)
+        }) { data ->
+            for (test in parseMonitorTests(EcuResponse("7E8", data)).tests) {
+                assertEquals(data[1], test.monitorId)
+                assertTrue(test.value.isFinite() && test.valueText.isNotEmpty(), "$test")
+                val min = test.min
+                val max = test.max
+                if (test.status == MonitorTestStatus.Passed) {
+                    assertTrue((min == null || test.value >= min) && (max == null || test.value <= max), "$test")
+                }
+            }
+        }
+    }
+
+    @Test
     fun everyDtcByteCombinationRoundTrips() {
         for (high in 0..0xFF) for (low in 0..0xFF) {
             val code = decodeDtc(high, low)
