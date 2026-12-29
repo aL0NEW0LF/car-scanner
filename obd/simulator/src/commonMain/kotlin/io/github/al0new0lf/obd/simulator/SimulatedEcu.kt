@@ -32,6 +32,9 @@ public class SimulatedEcu internal constructor(
     private val pendingCodes = if (faulty) mutableListOf("P0420") else mutableListOf()
     private var clearedAtMs: Long? = null
 
+    /** What the last clear erased. */
+    private var clearedCodes = emptyList<String>()
+
     /** Freeze frame #0 (PID -> data bytes), saved when the misfire was confirmed. Erased by mode 04. */
     private var freezeFrame: Map<Int, List<Int>>? = MISFIRE_FREEZE_FRAME.takeIf { faulty }
 
@@ -157,7 +160,12 @@ public class SimulatedEcu internal constructor(
         return if (misfireBack && MISFIRE !in pendingCodes) pendingCodes + MISFIRE else pendingCodes.toList()
     }
 
+    /** Whether a self-test that a clear started again is still to complete. */
+    private fun monitorsRun(nowMs: Long): Boolean =
+        clearedAtMs != null && monitorStatus(nowMs).let { (_, continuous, _, others) -> continuous and 0x70 != 0 || others != 0 }
+
     private fun clearCodes(nowMs: Long): Reply {
+        clearedCodes = (clearedCodes + storedCodes + pendingCodes(nowMs)).distinct()
         storedCodes.clear()
         pendingCodes.clear()
         freezeFrame = null
@@ -171,7 +179,7 @@ public class SimulatedEcu internal constructor(
      */
     internal val faultMemory: SimulatedModule.FaultMemory = object : SimulatedModule.FaultMemory {
         override fun codes(nowMs: Long): List<SimulatedModule.Dtc> =
-            SimulatedModule.obdCodes(storedCodes, pendingCodes(nowMs))
+            SimulatedModule.obdCodes(storedCodes, pendingCodes(nowMs), untested = clearedCodes.takeIf { monitorsRun(nowMs) }.orEmpty())
 
         override fun clear(nowMs: Long) {
             clearCodes(nowMs)
