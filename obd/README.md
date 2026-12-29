@@ -112,7 +112,7 @@ sent in 20-byte chunks, so the default ATT MTU is enough.
 ### Other modules (UDS)
 
 Beyond the OBD-II engine data, a car's other modules (gearbox, ABS, airbag, body…) can be read
-with UDS (ISO 14229-1) on 11-bit CAN, if you know their addresses:
+with UDS (ISO 14229-1) on CAN, if you know their addresses:
 
 ```kotlin
 val abs = client.module(ModuleAddress(0x760, 0x768))   // request ID / reply ID
@@ -123,8 +123,25 @@ val raw = abs.readIdentifier(0xF187)   // any data identifier; abs.request(...) 
 abs.clearFaultCodes()                  // needs ObdOptions(allowWrites = true)
 ```
 
-To find out which modules answer, scan a list of address pairs. By default only the 8 pairs ISO
-15765-4 reserves for emission-related ECUs (7E0 / 7E8 to 7E7 / 7EF) are tried; other modules need
+How modules are addressed depends on the make:
+
+```kotlin
+ModuleAddress(0x760, 0x768)              // 11-bit CAN IDs
+ModuleAddress.normalFixed(0x28)          // 29-bit CAN, ISO 15765-4's IDs: 18DA28F1 / 18DAF128
+ModuleAddress(0x17FC007B, 0x17FE007B)    // 29-bit CAN, a manufacturer's own IDs
+ModuleAddress(0x6F1, 0x612, 0x12)        // 11-bit CAN, with the module's address in the first data byte (BMW, MINI)
+```
+
+A car's OBD connector carries one kind of ID, 11-bit or 29-bit: `client.canReach(address)` says whether requests
+to an address can be sent, and those that can't throw `IllegalStateException`. The last kind needs `AT CEA`. An
+adapter without it gets no request at all, and the caller an `UnsupportedAddressException`. Addresses 01 to 07
+there are for replies of up to 6 bytes: asking for the rest of a longer one could change something in modules that
+use no such addresses, so it throws `LongReplyException`. None of the last three kinds has been tried on a real car
+yet; replies recorded by OBDb contributors decode correctly.
+
+To find out which modules answer, scan a list of address pairs. By default only those of emission-related
+ECUs are tried (`client.obdModules`): on 11-bit CAN the 8 pairs ISO 15765-4 reserves for them (7E0 / 7E8 to
+7E7 / 7EF), on 29-bit CAN the ECUs that answered in `connect()`. Other modules need
 their manufacturer's addresses. Only the given addresses are contacted, and the scan only reads:
 
 ```kotlin
@@ -141,9 +158,9 @@ In the same way, when `connect()` gets no answer from the car, `EcuNotResponding
 lists each protocol tried and its error, such as `BUS INIT: ...ERROR`.
 
 Module requests can run while live data is polled: the client points the adapter at the module
-(`AT SH`, `AT CRA`, and custom flow control for address pairs that aren't 8 apart) and back at all
-ECUs (7DF) for OBD-II requests, holding the adapter until each request is answered. Module addresses
-are manufacturer-specific; `ModuleAddress.ENGINE` (7E0 / 7E8) is the only standard one.
+(`AT SH`, `AT CRA`, and custom flow control for address pairs that aren't the standard's) and back at all
+ECUs (7DF or 18DB33F1) for OBD-II requests, holding the adapter until each request is answered. Module addresses
+are manufacturer-specific; `ModuleAddress.ENGINE` (7E0 / 7E8, 11-bit CAN) is the only standard one.
 `readIdentification` leaves out the VIN on purpose. Adapters older than ELM327 v2.1 don't wait for
 modules that answer "response pending", so slow modules may give `NO DATA` on them.
 
@@ -158,7 +175,8 @@ download any, so where an app gets them from is up to it:
 ```kotlin
 val signalSet = SignalSet.parse(json)            // e.g. OBDb/Seat-Ibiza signalsets/v3/default.json
 for (command in signalSet.commandsFor(modelYear = 2012)) {
-    if (command.address == null) continue        // 29-bit, extended addressing or K-line: not supported yet
+    val address = command.address ?: continue    // can't be sent: K-line, or the file doesn't say where to
+    if (!client.canReach(address)) continue      // for cars with another kind of CAN
     val values = client.readSignals(command)     // module request, e.g. 714 / 77E 22 22 03
     values.forEach { println("${it.signal.name}: ${it.text} ${it.signal.unitSymbol}") }  // "Odometer: 15501 km"
 }
@@ -236,7 +254,8 @@ run in virtual time.
   client, has no guard.
   Adapter settings after which a harmless request could change the car are refused too: raw frames,
   several commands per line, and the CAN extended addresses 01 to 07. Address 07 is the high-voltage
-  battery of some BMW and Mini models: reading it takes `client.elm` and `allowWrites = true`.
+  battery of some BMW and Mini models: `client.module` reads its short values, the longer ones take
+  `client.elm` and `allowWrites = true`.
 - **Low-level access** when you need it: `client.request(0x22, 0xF1, 0x90)` returns each ECU's
   positive reply; `client.elm.send("ATRV")` returns the adapter's raw lines, and also takes settings
   that `sendRaw` refuses because the client relies on them, such as `ATZ`. `client.request` and
