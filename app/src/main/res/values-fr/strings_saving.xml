@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="msg_save_access_lost">l’application n’a plus accès à ce fichier</string>
+    <string name="msg_session_log_gone">Impossible d’enregistrer le journal de session\u00A0: l’application ne l’a plus, le fichier est donc vide.</string>
+</resources>
