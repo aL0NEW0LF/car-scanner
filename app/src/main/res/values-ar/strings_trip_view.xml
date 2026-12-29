@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trip_view_open">عرض</string>
+    <string name="trip_view_title">الرحلة</string>
+    <string name="trip_view_loading">جارٍ قراءة الرحلة…</string>
+    <string name="trip_view_missing">لم تعد هذه الرحلة موجودة على الهاتف.</string>
+    <string name="trip_view_unreadable">تتعذّر قراءة هذا الملف كرحلة.</string>
+    <string name="trip_view_empty">لا توجد قراءات في هذه الرحلة.</string>
+    <string name="trip_view_distance">نحو \u2066%1$s %2$s\u2069</string>
+    <string name="trip_view_distance_note">تقدير محسوب من سرعة المركبة، ولا يشمل الأوقات التي لا قراءة فيها.</string>
+    <string name="trip_view_hint">المس الرسم البياني لعرض قراءة. حيث ينقطع الخط لم تكن هناك قراءة.</string>
+    <string name="trip_view_show_chart">إظهار الرسم البياني</string>
+    <string name="trip_view_hide_chart">إخفاء الرسم البياني</string>
+    <string name="trip_view_no_readings">لا قراءات في هذه الرحلة</string>
+    <string name="trip_view_no_reading">لا قراءة</string>
+    <string name="trip_view_texts">مسجَّل كنص: %1$s</string>
+    <string name="trip_view_chart_description">الرسم البياني لـ%1$s طوال الرحلة ومدتها %2$s: الأدنى %3$s، المتوسط %4$s، الأقصى %5$s</string>
+</resources>

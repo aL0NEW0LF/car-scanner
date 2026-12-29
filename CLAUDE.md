@@ -141,6 +141,11 @@ separator).
   adapter values (`LivePid.fromAdapter`) is left alone. A reconnection starts the silence over: its
   handshake needs an answer from the car. The Live tab stops keeping the screen on by the same rule
   (`UiState.carGone`), trip or not.
+- **Trip viewer** (`TripViewScreen`, shown over the tabs like the settings): `TripReader` (pure) streams the
+  CSV once, takes any columns, and `SeriesBuilder` keeps at most a few thousand points per value, with the
+  peaks and the gaps. Never load a whole trip file into memory. The trip is held by `TripViewModel`, not by
+  `CarScanner`: it has nothing to do with the connection. Columns get their translated name back through
+  `TripValueName`, so a change to `TripCsv.header` or to a name in `DASHBOARD_PIDS` breaks older files.
 - **Backup**: `res/xml/data_extraction_rules.xml` keeps all of the app's data out of Android's cloud
   backup, because the README promises that nothing leaves the phone on its own (`BackupRulesTest`). A
   direct copy to a new phone takes everything.

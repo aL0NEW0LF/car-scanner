@@ -21,7 +21,7 @@
     <string name="settings_units_distance">Distance et vitesse</string>
     <string name="settings_units_temperature">Température</string>
     <string name="settings_units_pressure">Pression</string>
-    <string name="settings_units_note">Les trajets enregistrés restent en unités métriques, pour que leurs colonnes soient les mêmes pour tous les outils qui les lisent.</string>
+    <string name="settings_units_note">Les fichiers des trajets restent en unités métriques, pour que leurs colonnes soient les mêmes pour tous les outils qui les lisent.</string>
 
     <string name="settings_section_display">Affichage</string>
     <string name="settings_keep_screen_on">Garder l’écran allumé</string>

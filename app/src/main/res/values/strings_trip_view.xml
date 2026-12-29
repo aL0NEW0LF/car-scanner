@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Button of a trip in the list -->
+    <string name="trip_view_open">View</string>
+    <!-- Title of the screen that shows one trip -->
+    <string name="trip_view_title">Trip</string>
+    <string name="trip_view_loading">Reading the trip…</string>
+    <string name="trip_view_missing">This trip is no longer on the phone.</string>
+    <string name="trip_view_unreadable">This file can\'t be read as a trip.</string>
+    <string name="trip_view_empty">This trip has no readings.</string>
+    <!-- %1$s: a number; %2$s: km or mi -->
+    <string name="trip_view_distance">About %1$s %2$s</string>
+    <string name="trip_view_distance_note">Estimated from the vehicle speed. Times without a reading aren\'t counted.</string>
+    <string name="trip_view_hint">Touch a chart to see a reading. Where the line stops, there was none.</string>
+    <string name="trip_view_show_chart">Show chart</string>
+    <string name="trip_view_hide_chart">Hide chart</string>
+    <!-- Of one value, over the whole trip -->
+    <string name="trip_view_no_readings">No readings in this trip</string>
+    <!-- When a gap in the chart is touched -->
+    <string name="trip_view_no_reading">No reading</string>
+    <!-- %1$s: what the file holds instead of numbers, as it is -->
+    <string name="trip_view_texts">Recorded as text: %1$s</string>
+    <!-- %1$s: value label; %2$s: the trip\'s duration, e.g. 12:05; %3$s, %4$s, %5$s: with their unit -->
+    <string name="trip_view_chart_description">%1$s chart over the whole trip, %2$s long: min %3$s, average %4$s, max %5$s</string>
+</resources>
