@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import io.github.al0new0lf.carscanner.ui.screens.DashboardScreen
 import io.github.al0new0lf.carscanner.ui.screens.DtcScreen
 import io.github.al0new0lf.carscanner.ui.screens.ModulesScreen
 import io.github.al0new0lf.carscanner.ui.screens.SettingsScreen
+import io.github.al0new0lf.carscanner.ui.screens.TripViewScreen
 import io.github.al0new0lf.carscanner.ui.screens.TripsScreen
 
 private enum class AppTab(@param:StringRes val title: Int, val needsConnection: Boolean) {
@@ -67,7 +69,7 @@ private enum class AppTab(@param:StringRes val title: Int, val needsConnection: 
 }
 
 @Composable
-fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
+fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: TripViewModel = viewModel()) {
     val scanner = viewModel.scanner
     val state by scanner.state.collectAsStateWithLifecycle()
     val reconnecting = state.connection as? ConnectionState.Reconnecting
@@ -79,6 +81,15 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
     // Over the tabs rather than one of them: it is visited rarely, and eight tabs already scroll.
     var showSettings by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showSettings) { showSettings = false }
+    // The file of the saved trip shown over the Trips tab, and where that tab was scrolled to meanwhile.
+    var openTrip by rememberSaveable { mutableStateOf<String?>(null) }
+    val tripsList = rememberLazyListState()
+    val closeTrip = {
+        openTrip = null
+        tripViewModel.close()
+        tab = AppTab.Trips // the connection may have ended, or come back, and changed the tab
+    }
+    BackHandler(enabled = openTrip != null, onBack = closeTrip)
 
     // Jump to the dashboard when a connection is established, back to Connect when it ends.
     LaunchedEffect(inSession) {
@@ -92,7 +103,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
     // in a parked car: the adapter stays connected there.
     val view = LocalView.current
     val keepScreenOn = state.settings.keepScreenOn &&
-        (state.recording != null || (inSession && tab == AppTab.Live && !showSettings && !state.carGone))
+        (state.recording != null || (inSession && tab == AppTab.Live && !showSettings && openTrip == null && !state.carGone))
     DisposableEffect(keepScreenOn) {
         view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }
@@ -103,11 +114,11 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
     CompositionLocalProvider(LocalUnits provides state.settings.units) {
         Scaffold(
             topBar = {
-                if (showSettings) {
+                if (showSettings || openTrip != null) {
                     TopAppBar(
-                        title = { Text(stringResource(R.string.settings_title)) },
+                        title = { Text(stringResource(if (showSettings) R.string.settings_title else R.string.trip_view_title)) },
                         navigationIcon = {
-                            IconButton(onClick = { showSettings = false }) {
+                            IconButton(onClick = { if (showSettings) showSettings = false else closeTrip() }) {
                                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.settings_back))
                             }
                         },
@@ -156,6 +167,15 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
                     onSetRoundGauges = scanner::setRoundGauges,
                     onRefreshStorage = scanner::refreshStorage,
                     onDeleteCarData = scanner::deleteDownloadedCarData,
+                    modifier = contentModifier,
+                )
+                return@Scaffold
+            }
+            openTrip?.let { path ->
+                TripViewScreen(
+                    path = path,
+                    summary = state.trips.firstOrNull { it.file.path == path },
+                    viewModel = tripViewModel,
                     modifier = contentModifier,
                 )
                 return@Scaffold
@@ -233,10 +253,12 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
                     recording = state.recording,
                     message = state.tripMessage,
                     onRefresh = scanner::refreshTrips,
+                    onView = { openTrip = it.file.path },
                     onDelete = scanner::deleteTrip,
                     onExport = scanner::exportTrip,
                     onMessageShown = scanner::consumeTripMessage,
                     modifier = contentModifier,
+                    listState = tripsList,
                 )
                 AppTab.Console -> ConsoleScreen(
                     lines = state.console,

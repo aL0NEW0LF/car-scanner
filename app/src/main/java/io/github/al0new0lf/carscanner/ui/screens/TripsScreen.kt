@@ -6,14 +6,17 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -50,10 +53,12 @@ fun TripsScreen(
     recording: RecordingState?,
     message: UiText?,
     onRefresh: () -> Unit,
+    onView: (TripSummary) -> Unit,
     onDelete: (TripSummary) -> Unit,
     onExport: (TripSummary, Uri) -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -76,6 +81,7 @@ fun TripsScreen(
 
     LazyColumn(
         modifier = modifier,
+        state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -93,6 +99,7 @@ fun TripsScreen(
             TripCard(
                 trip = trip,
                 isRecording = trip.file.name == recording?.fileName,
+                onView = { onView(trip) },
                 onShare = { shareTrip(context, trip) },
                 onSave = {
                     pendingSavePath = trip.file.path
@@ -125,12 +132,15 @@ fun TripsScreen(
 private fun TripCard(
     trip: TripSummary,
     isRecording: Boolean,
+    onView: () -> Unit,
     onShare: () -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 8.dp)) {
+        // An empty trip has nothing to see, and the one being recorded isn't finished.
+        val view = if (isRecording || trip.rows == 0) Modifier else Modifier.clickable(onClick = onView)
+        Column(view.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 8.dp)) {
             Text(tripTitle(trip), style = MaterialTheme.typography.titleMedium)
             val rows = pluralStringResource(R.plurals.trips_rows, trip.rows, trip.rows)
             val details = buildList {
@@ -144,7 +154,9 @@ private fun TripCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (!isRecording) {
-                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                // On two lines where four buttons don't fit.
+                FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = onView, enabled = trip.rows > 0) { Text(stringResource(R.string.trip_view_open)) }
                     TextButton(onClick = onShare, enabled = trip.rows > 0) { Text(stringResource(R.string.trips_share)) }
                     TextButton(onClick = onSave, enabled = trip.rows > 0) { Text(stringResource(R.string.trips_save_as)) }
                     TextButton(onClick = onDelete) {
@@ -161,7 +173,7 @@ private val TITLE_FORMAT: DateTimeFormatter =
 
 // In the app's language even when it differs from the phone's (a formatter keeps the locale it was made with).
 @Composable
-private fun tripTitle(trip: TripSummary): String {
+internal fun tripTitle(trip: TripSummary): String {
     val locale = LocalConfiguration.current.locales[0]
     val format = remember(locale) { TITLE_FORMAT.withLocale(locale) }
     return trip.startedAt?.format(format) ?: trip.file.nameWithoutExtension

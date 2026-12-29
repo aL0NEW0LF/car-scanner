@@ -21,7 +21,7 @@
     <string name="settings_units_distance">المسافة والسرعة</string>
     <string name="settings_units_temperature">درجة الحرارة</string>
     <string name="settings_units_pressure">الضغط</string>
-    <string name="settings_units_note">تبقى الرحلات المسجّلة بالوحدات المترية، لتبقى أعمدتها نفسها في كل أداة تقرؤها.</string>
+    <string name="settings_units_note">تبقى ملفات الرحلات بالوحدات المترية، لتبقى أعمدتها نفسها في كل أداة تقرؤها.</string>
 
     <string name="settings_section_display">العرض</string>
     <string name="settings_keep_screen_on">إبقاء الشاشة مضاءة</string>

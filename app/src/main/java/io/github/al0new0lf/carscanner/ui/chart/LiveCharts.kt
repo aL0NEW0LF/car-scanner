@@ -50,13 +50,14 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
+import io.github.al0new0lf.carscanner.ui.screens.ltr
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-private val LINE_WIDTH = 2.dp
-private val DOT_RADIUS = 4.dp
-private val DOT_RING = 2.dp
+internal val LINE_WIDTH = 2.dp
+internal val DOT_RADIUS = 4.dp
+internal val DOT_RING = 2.dp
 
 /**
  * Tiny trend line for a dashboard tile: de-emphasised line, current value as an accent end-dot.
@@ -114,7 +115,7 @@ fun LiveChartCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (unit.isBlank()) label else stringResource(R.string.live_chart_title_with_unit, label, unit),
+                    if (unit.isBlank()) label else stringResource(R.string.live_chart_title_with_unit, label, ltr(unit)),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
@@ -307,7 +308,7 @@ private fun LiveLineChart(
     }
 }
 
-private fun DrawScope.drawTooltip(
+internal fun DrawScope.drawTooltip(
     anchor: Offset,
     plot: Rect,
     value: String,
@@ -331,7 +332,7 @@ private fun DrawScope.drawTooltip(
     drawText(timeLayout, topLeft = Offset(left + pad, top + pad + valueLayout.size.height))
 }
 
-private fun DrawScope.drawLinePath(
+internal fun DrawScope.drawLinePath(
     samples: List<Sample>,
     x: (Long) -> Float,
     y: (Float) -> Float,
@@ -345,7 +346,7 @@ private fun DrawScope.drawLinePath(
 }
 
 /** Marker with a surface-coloured ring so it stays legible on top of the line. */
-private fun DrawScope.drawEndDot(center: Offset, color: Color, ringColor: Color) {
+internal fun DrawScope.drawEndDot(center: Offset, color: Color, ringColor: Color) {
     drawCircle(ringColor, radius = DOT_RADIUS.toPx() + DOT_RING.toPx(), center = center)
     drawCircle(color, radius = DOT_RADIUS.toPx(), center = center)
 }

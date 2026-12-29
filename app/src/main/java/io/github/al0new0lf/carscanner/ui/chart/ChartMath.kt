@@ -67,10 +67,36 @@ object ChartMath {
         return 4
     }
 
+    /**
+     * Seconds between the labels of a time axis that starts at 0 and is [durationMs] long: a step that reads
+     * well on a clock (30 s, 5 min, 2 h…) and gives [maxLabels] at most, not counting the one at 0.
+     */
+    fun timeStep(durationMs: Long, maxLabels: Int): Long {
+        val shortest = durationMs / 1000.0 / maxLabels.coerceAtLeast(1)
+        return TIME_STEPS.firstOrNull { it >= shortest } ?: (ceil(shortest / DAY).toLong() * DAY)
+    }
+
+    /**
+     * The sample to show for a touch at [timeMs]: the closest one of the line that is there. Beside the
+     * [lines], in a gap, only one within [reachMs]; null if there is none.
+     */
+    fun sampleAt(lines: List<List<Sample>>, timeMs: Long, reachMs: Long): Sample? {
+        val touched = lines.firstOrNull { timeMs in it.first().timeMs..it.last().timeMs }
+        if (touched != null) return touched.minBy { abs(it.timeMs - timeMs) }
+        return lines.flatMap { listOf(it.first(), it.last()) }
+            .minByOrNull { abs(it.timeMs - timeMs) }
+            ?.takeIf { abs(it.timeMs - timeMs) <= reachMs }
+    }
+
     // Locale.ROOT: chart numbers keep 0-9 digits and a "." decimal separator in every language.
     fun format(value: Double, decimals: Int): String = String.format(Locale.ROOT, "%.${decimals}f", value)
 
     /** Display precision for stat values: whole numbers for big values, one decimal otherwise. */
     fun formatStat(value: Float): String =
         String.format(Locale.ROOT, if (abs(value) >= 100) "%.0f" else "%.1f", value)
+
+    private const val DAY = 24 * 3600L
+    private val TIME_STEPS = listOf<Long>(
+        1, 2, 5, 10, 15, 30, 60, 2 * 60, 5 * 60, 10 * 60, 15 * 60, 30 * 60, 3600, 2 * 3600, 3 * 3600, 6 * 3600, 12 * 3600, DAY,
+    )
 }

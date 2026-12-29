@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trip_view_open">Voir</string>
+    <string name="trip_view_title">Trajet</string>
+    <string name="trip_view_loading">Lecture du trajet…</string>
+    <string name="trip_view_missing">Ce trajet n’est plus sur le téléphone.</string>
+    <string name="trip_view_unreadable">Ce fichier ne peut pas être lu comme un trajet.</string>
+    <string name="trip_view_empty">Ce trajet ne contient aucune mesure.</string>
+    <string name="trip_view_distance">Environ %1$s %2$s</string>
+    <string name="trip_view_distance_note">Estimation d’après la vitesse du véhicule. Les moments sans mesure ne sont pas comptés.</string>
+    <string name="trip_view_hint">Touchez un graphique pour voir une mesure. Là où la ligne s’interrompt, il n’y en a pas eu.</string>
+    <string name="trip_view_show_chart">Afficher le graphique</string>
+    <string name="trip_view_hide_chart">Masquer le graphique</string>
+    <string name="trip_view_no_readings">Aucune mesure pendant ce trajet</string>
+    <string name="trip_view_no_reading">Aucune mesure</string>
+    <string name="trip_view_texts">Enregistré sous forme de texte\u00A0: %1$s</string>
+    <string name="trip_view_chart_description">Graphique %1$s sur tout le trajet, durée %2$s\u00A0: min %3$s, moyenne %4$s, max %5$s</string>
+</resources>
