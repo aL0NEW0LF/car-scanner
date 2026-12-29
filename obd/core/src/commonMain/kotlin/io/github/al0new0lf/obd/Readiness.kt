@@ -12,7 +12,9 @@ public data class Monitor(val name: String, val status: MonitorStatus, val conti
  * technique) check them.
  */
 public data class Readiness(
+    /** The check-engine light is asked for, by any ECU if read with [ObdClient.readReadiness]. */
     val milOn: Boolean,
+    /** Confirmed codes, those of every ECU added up if read with [ObdClient.readReadiness]. */
     val storedCodeCount: Int,
     val compressionIgnition: Boolean,
     val monitors: List<Monitor>,
@@ -63,6 +65,27 @@ public data class Readiness(
                 monitors = monitors,
                 warmUpsSinceClear = warmUps,
                 kmSinceClear = kmSinceClear,
+            )
+        }
+
+        /**
+         * What the car as a whole reports, from the status of each ECU, the engine first. A gearbox ECU can
+         * ask for the light and has self-tests of its own. A test that several ECUs have is complete once
+         * all of them have run it, as an inspection sees it.
+         */
+        internal fun combine(ecus: List<Readiness>): Readiness {
+            val engine = ecus.first()
+            // Other ECUs may not say that the engine is a diesel, so by name: what a bit means depends on that.
+            val byName = ecus.flatMap { it.monitors }.groupBy { it.name }
+            val monitors = byName.values.mapNotNull { sameTest ->
+                val fitted = sameTest.filter { it.status != MonitorStatus.NotSupported }
+                val known = engine.monitors.any { it.name == sameTest.first().name }
+                fitted.firstOrNull { it.status == MonitorStatus.Incomplete } ?: fitted.firstOrNull() ?: sameTest.first().takeIf { known }
+            }
+            return engine.copy(
+                milOn = ecus.any { it.milOn },
+                storedCodeCount = ecus.sumOf { it.storedCodeCount },
+                monitors = monitors,
             )
         }
 
