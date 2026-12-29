@@ -58,7 +58,8 @@ class UsedCarCheckTest {
         val result = check(UsedCarReadings(noCodes, readiness(), modules = listOf(gearbox)))
 
         assertEquals(Verdict.NothingReported, result.verdict)
-        assertTrue(result.findings.all { it.severity == Severity.Good })
+        // Apart from what it says about the modules it didn't ask: see CheckCoverageTest.
+        assertEquals(1, result.findings.count { it.severity != Severity.Good })
         assertEquals(Severity.Good, result.finding("All 7 self-tests have completed").severity)
         assertEquals(Severity.Good, result.finding("The codes weren't cleared recently").severity)
         assertEquals("GEARBOX", result.finding("1 other module without fault codes").detail.inEnglish())
