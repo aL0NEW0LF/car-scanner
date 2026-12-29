@@ -46,6 +46,15 @@ class ScreensTest {
             waitForText("Save as…")
         }
 
+        step("Trips: the recorded trip opens with a chart") {
+            tap("View")
+            waitForText("[\\d:]+ · ([3-9]|\\d\\d+) rows")
+            waitFor("chart") { descriptions(".* chart over the whole trip, .*").firstOrNull() }
+            scrollTo("Show chart")
+            tapIcon("Back")
+            waitForText("Save as…")
+        }
+
         step("Codes: read, and not cleared without asking") {
             openTab("Codes")
             tap("Read")

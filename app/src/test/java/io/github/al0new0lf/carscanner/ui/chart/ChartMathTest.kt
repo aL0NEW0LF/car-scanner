@@ -64,4 +64,28 @@ class ChartMathTest {
         assertEquals(1, ChartMath.decimalsFor(0.5))
         assertEquals(2, ChartMath.decimalsFor(0.25))
     }
+
+    @Test
+    fun timeAxisStepsReadWellOnAClock() {
+        assertEquals(15L, ChartMath.timeStep(durationMs = 60_000, maxLabels = 4))
+        assertEquals(5 * 60L, ChartMath.timeStep(durationMs = 18 * 60_000, maxLabels = 4))
+        assertEquals(3 * 3600L, ChartMath.timeStep(durationMs = 10 * 3_600_000, maxLabels = 4))
+        assertEquals("very narrow", 12 * 3600L, ChartMath.timeStep(durationMs = 10 * 3_600_000, maxLabels = 0))
+        assertEquals("days", 3 * 24 * 3600L, ChartMath.timeStep(durationMs = 10 * 24 * 3_600_000L, maxLabels = 4))
+        assertEquals(1L, ChartMath.timeStep(durationMs = 1_000, maxLabels = 4))
+    }
+
+    @Test
+    fun aTouchFindsTheReadingThereButNotAcrossAGap() {
+        val a = Sample(0, 1f)
+        val b = Sample(10_000, 2f)
+        val c = Sample(60_000, 3f)
+        val lines = listOf(listOf(a, b), listOf(c))
+        assertEquals(a, ChartMath.sampleAt(lines, timeMs = 4_000, reachMs = 1_000))
+        assertEquals(b, ChartMath.sampleAt(lines, timeMs = 6_000, reachMs = 1_000))
+        assertEquals(b, ChartMath.sampleAt(lines, timeMs = 10_900, reachMs = 1_000))
+        assertEquals(null, ChartMath.sampleAt(lines, timeMs = 30_000, reachMs = 1_000))
+        assertEquals("a single reading", c, ChartMath.sampleAt(lines, timeMs = 59_500, reachMs = 1_000))
+        assertEquals(null, ChartMath.sampleAt(emptyList(), timeMs = 0, reachMs = 1_000))
+    }
 }
