@@ -22,13 +22,13 @@ class ModuleScanTest {
         "7E0 22F189" to listOf("7F 22 11"),
         "7E0 22F191" to listOf("7F 22 11"),
         "7E0 22F18C" to listOf("7F 22 11"),
-        "7E0 1902FF" to listOf("7F 19 11"),
+        "7E0 1902AF" to listOf("7F 19 11"),
         "7E1 3E00" to listOf("7E 00"),
         "7E1 22F197" to listOf("62 F1 97 54 43 55"),
-        "7E1 1902FF" to listOf("59 02 FF"),
+        "7E1 1902AF" to listOf("59 02 FF"),
         "760 3E00" to listOf("7E 00"),
         "760 22F197" to listOf("62 F1 97 41 42 53"),
-        "760 1902FF" to listOf("7F 19 22"),
+        "760 1902AF" to listOf("7F 19 22"),
     )
 
     @Test
