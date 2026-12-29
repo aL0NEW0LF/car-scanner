@@ -57,6 +57,10 @@ data class UsedCarReadings(
     val moduleScanProblem: UiText? = null,
     /** Addresses the adapter failed to check: there may be a module with fault codes there. */
     val uncheckedModules: List<UnansweredModule> = emptyList(),
+    /** Asked besides the car's OBD addresses: the user's own, or the demo car's. */
+    val addedAddresses: List<ModuleAddress> = emptyList(),
+    /** Added by the user, but not asked: they are for another kind of CAN bus than this car's. */
+    val otherBusAddresses: List<ModuleAddress> = emptyList(),
     /** Null if the check didn't ask for them. */
     val detailedTests: DetailedTests? = null,
     /** The scanned module whose fault codes are the OBD ones in [codes]. */
@@ -165,6 +169,7 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
         ?: add(notRead(uiText(R.string.check_readiness_missing_title), uiText(R.string.check_readiness_missing_detail)))
     r.detailedTests?.let { addAll(detailedTestFindings(it)) }
     addAll(moduleFindings(r))
+    addAll(coverageFindings(r))
 }.sortedWith(compareBy({ it.severity.ordinal }, { !it.incomplete }))
 
 internal fun notRead(title: UiText, detail: UiText) = Finding(Severity.Info, title, detail, incomplete = true)
@@ -338,6 +343,7 @@ fun usedCarReportText(
         appendLine()
     }
     appendLine(words(R.string.check_report_result, uiText(check.verdict.headline)))
+    appendLine(words(check.coverage))
     for (finding in check.findings) {
         appendLine()
         appendLine("${finding.severity.symbol} ${words(finding.title)}")

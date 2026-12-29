@@ -6,7 +6,7 @@
     <string name="check_verdict_closer_look">تستحق فحصًا أدق</string>
     <string name="check_verdict_incomplete">لم يُبلَّغ عن أي مشكلة، لكن الفحص غير مكتمل</string>
     <string name="check_verdict_nothing">لم يُبلَّغ عن أي مشكلة</string>
-    <string name="check_limits">يقرأ هذا الفحص ما تُبلغ عنه إلكترونيات السيارة. لا يمكنه رؤية التآكل الميكانيكي أو الصدأ أو أضرار الحوادث، ولا يمكنه التحقق من عدد الكيلومترات. اطلب من ميكانيكي فحص السيارة قبل الشراء.</string>
+    <string name="check_limits">يقرأ هذا الفحص ما تُبلغ عنه وحدات التحكم التي استجابت. لا يمكنه رؤية أعطال وحدات لم يسألها أو التآكل الميكانيكي أو الصدأ أو أضرار الحوادث، ولا يمكنه التحقق من عدد الكيلومترات. اطلب من ميكانيكي فحص السيارة قبل الشراء.</string>
     <string name="check_mil_on_title">ضوء فحص المحرك مضاء</string>
     <string name="check_mil_on_detail">أكّدت إحدى وحدات التحكم في السيارة وجود عطل.</string>
     <string name="check_mil_on_driven">قُطعت بالسيارة مسافة %1$s والضوء مضاء.</string>
@@ -85,7 +85,7 @@
     <string name="check_modules_not_checked_title">لم تُفحص وحدات التحكم الأخرى</string>
     <string name="check_module_scan_not_run">لم يُجرَ البحث عن وحدات التحكم.</string>
     <string name="check_no_other_module_title">لم تستجب أي وحدة تحكم أخرى</string>
-    <string name="check_no_other_module_detail">وحدات التحكم خارج عناوين OBD القياسية تحتاج إلى إضافة عنوانها في تبويب «وحدات التحكم».</string>
+    <string name="check_no_other_module_detail">لم يعثر البحث على أي وحدة غير المحرك على العناوين التي سألها.</string>
     <string name="check_modules_unchecked_title">تعذّر فحص بعض العناوين</string>
     <string name="check_modules_unchecked_detail">أرسل المحوّل أخطاء أو ردودًا غير مكتملة عند %1$s. قد توجد هناك وحدة تحكم لها رموز أعطال لم يرها هذا الفحص: أعد تشغيله.</string>
     <string name="check_modules_unread_title">تعذّرت قراءة رموز أعطال بعض وحدات التحكم</string>

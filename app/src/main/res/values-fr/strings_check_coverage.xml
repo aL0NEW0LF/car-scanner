@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Used-car check: which modules it asked, and which it didn't (check/CheckCoverage.kt). -->
+<resources>
+    <!-- Right under the verdict: what it is about. -->
+    <string name="check_coverage_standard">Ce résultat porte sur les calculateurs qui participent à l’OBD, en général le moteur et la boîte de vitesses. L’ABS et l’airbag n’ont probablement pas été contrôlés.</string>
+    <string name="check_coverage_with_added">Ce résultat ne porte que sur les calculateurs qui ont répondu. Cherchez l’ABS et l’airbag parmi ceux nommés ci-dessous.</string>
+    <string name="check_coverage_no_scan">Ce résultat ne porte que sur les données OBD standard. L’ABS, l’airbag et les autres calculateurs n’ont pas été contrôlés.</string>
+
+    <!-- The finding that explains it: a title, then some of the sentences below in a row. -->
+    <string name="check_coverage_abs_title">L’ABS et l’airbag n’ont probablement pas été contrôlés</string>
+    <string name="check_coverage_others_title">Les calculateurs à d’autres adresses n’ont pas été contrôlés</string>
+    <string name="check_coverage_asked_standard">Le contrôle a interrogé les calculateurs qui participent à l’OBD, en général le moteur et la boîte de vitesses. L’ABS, l’airbag et la plupart des autres calculateurs ont en général des adresses choisies par le constructeur\u00A0: ils n’ont pas été interrogés et peuvent avoir des codes défaut.</string>
+    <!-- %1$s: address pairs, such as 760/768. -->
+    <string name="check_coverage_asked_added">En plus des calculateurs qui participent à l’OBD, le contrôle a interrogé ces adresses\u00A0: %1$s.</string>
+    <string name="check_coverage_silent">Rien n’a répondu à %1$s\u00A0: le contrôle ne peut rien dire d’un calculateur à cet endroit.</string>
+    <string name="check_coverage_not_found">Si vous ne voyez pas l’ABS ou l’airbag parmi les calculateurs trouvés, considérez qu’il n’a pas été contrôlé\u00A0: il peut avoir des codes défaut.</string>
+    <string name="check_coverage_add_addresses">Si vous connaissez les adresses des autres calculateurs de cette voiture, ajoutez-les dans l’onglet Calculateurs et refaites le contrôle.</string>
+</resources>

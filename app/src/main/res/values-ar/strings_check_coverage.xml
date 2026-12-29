@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Used-car check: which modules it asked, and which it didn't (check/CheckCoverage.kt). -->
+<resources>
+    <!-- Right under the verdict: what it is about. -->
+    <string name="check_coverage_standard">تخص هذه النتيجة وحدات التحكم المشاركة في OBD، وهي عادةً المحرك وعلبة التروس. وعلى الأرجح لم تُفحص وحدتا ABS والوسائد الهوائية.</string>
+    <string name="check_coverage_with_added">تخص هذه النتيجة وحدات التحكم التي استجابت فقط. ابحث عن ABS والوسائد الهوائية بين الوحدات المذكورة أدناه.</string>
+    <string name="check_coverage_no_scan">تخص هذه النتيجة بيانات OBD القياسية فقط. لم تُفحص وحدات ABS والوسائد الهوائية وغيرها.</string>
+
+    <!-- The finding that explains it: a title, then some of the sentences below in a row. -->
+    <string name="check_coverage_abs_title">على الأرجح لم تُفحص وحدتا ABS والوسائد الهوائية</string>
+    <string name="check_coverage_others_title">لم تُفحص وحدات التحكم على عناوين أخرى</string>
+    <string name="check_coverage_asked_standard">سأل الفحص وحدات التحكم المشاركة في OBD، وهي عادةً المحرك وعلبة التروس. أما ABS والوسائد الهوائية ومعظم وحدات التحكم الأخرى فلها عادةً عناوين يختارها صانع السيارة: لم تُسأل، وقد تكون لديها رموز أعطال.</string>
+    <!-- %1$s: address pairs, such as 760/768. -->
+    <string name="check_coverage_asked_added">إضافةً إلى وحدات التحكم المشاركة في OBD، سأل الفحص هذه العناوين: %1$s.</string>
+    <string name="check_coverage_silent">لم يستجب شيء عند %1$s، لذا لا يستطيع الفحص أن يقول شيئًا عن وحدة تحكم هناك.</string>
+    <string name="check_coverage_not_found">إذا لم تجد ABS أو الوسائد الهوائية بين وحدات التحكم التي عُثر عليها، فاعتبر أنها لم تُفحص: قد تكون لديها رموز أعطال.</string>
+    <string name="check_coverage_add_addresses">إذا كنت تعرف عناوين وحدات التحكم الأخرى في هذه السيارة، فأضفها في تبويب «وحدات التحكم» ثم أعد الفحص.</string>
+</resources>
