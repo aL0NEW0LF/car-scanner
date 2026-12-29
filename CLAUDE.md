@@ -129,6 +129,10 @@ separator).
   handshake, backing off per `ReconnectPolicy`. Clients of a dropped connection are cut off so a
   late request can't land in the new handshake. One `RecordingTransport` spans all reconnections,
   so the session log shows the `LOST` and what followed. A recording trip stays open across the gap.
+- **Adapter identity**: `ObdClient.identifyAdapter()` runs once after connecting, beside the first live
+  values, and not again after a reconnection. `ui/AdapterTexts.kt` (pure, unit-tested) names the adapter and
+  decides what to warn about on the Modules and Car data tabs: only what the adapter refused, never what is
+  unknown.
 - **Wi-Fi adapters** (`obd/WifiAdapter.kt`) need the `ACCESS_LOCAL_NETWORK` runtime permission on Android
   17 and later, asked for when the user connects. Older versions don't know it and report it as denied,
   so only check it through `localNetworkPermission`.

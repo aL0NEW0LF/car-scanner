@@ -43,6 +43,11 @@ Next release:
 - **Detailed self-test results** (mode 06, library and app): what the car measured in each test and its
   limits, on the Codes tab and in the used-car check.
 
+Done since, for the next release:
+
+- **Adapter identification** (library and app): recognises STN-based adapters such as OBDLink, finds out
+  what the connected adapter accepts, and warns where a feature needs a better one.
+
 ## Now: real-world testing and reach
 
 | Item | What it involves | Good for a first contribution? |
@@ -57,7 +62,6 @@ Next release:
 
 | Item | What it involves |
 |---|---|
-| **Adapter identification** | Detect STN-based adapters (`STI`) and show what the connected adapter can do, so the app can warn when a feature needs a better adapter. |
 | **OBDb on real cars** | Check the OBDb definitions on real cars, and send discoveries and test cases back to the OBDb. |
 
 ## Later

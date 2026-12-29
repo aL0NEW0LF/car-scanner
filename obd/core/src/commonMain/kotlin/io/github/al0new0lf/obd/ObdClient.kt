@@ -355,6 +355,16 @@ public class ObdClient(
         return requestTo(Target.Module(address), bytes, timeout)
     }
 
+    /** Whether the adapter accepted `ATH1`; null before [connect]. For [identifyAdapter]. */
+    internal val headersAccepted: Boolean? get() = if (supportedPids.isEmpty()) null else headers
+
+    /**
+     * Sends a question for the adapter itself, for [identifyAdapter]. It is pointed at all ECUs first: turning
+     * off a setting that a module or a typed command needs would go unnoticed.
+     */
+    internal suspend fun askAdapter(command: String, timeout: Duration): List<String> =
+        send(command, timeout, Target.AllEcus)
+
     private suspend fun requestTo(to: Target, bytes: IntArray, timeout: Duration): List<EcuResponse> {
         require(bytes.isNotEmpty() && bytes.all { it in 0..0xFF }) { "Request bytes must be 0..255" }
         val command = bytes.joinToString("") { it.toHex2() }

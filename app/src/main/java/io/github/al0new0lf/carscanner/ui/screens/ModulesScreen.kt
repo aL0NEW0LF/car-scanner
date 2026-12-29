@@ -38,11 +38,14 @@ import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.ModulesState
 import io.github.al0new0lf.carscanner.ui.UnansweredGroup
+import io.github.al0new0lf.carscanner.ui.adapterWarning
 import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.dtcStatusLabels
 import io.github.al0new0lf.carscanner.ui.formatModuleAddress
 import io.github.al0new0lf.carscanner.ui.groupByReason
+import io.github.al0new0lf.carscanner.ui.moduleScanFeatures
 import io.github.al0new0lf.carscanner.ui.parseModuleAddress
+import io.github.al0new0lf.obd.AdapterIdentity
 import io.github.al0new0lf.obd.DtcDescriptions
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.ModuleScanResult
@@ -52,6 +55,7 @@ import io.github.al0new0lf.obd.UdsTroubleCode
 fun ModulesScreen(
     modules: ModulesState,
     connected: Boolean,
+    adapter: AdapterIdentity?,
     onScan: () -> Unit,
     onStop: () -> Unit,
     onAddAddress: (ModuleAddress) -> Unit,
@@ -94,6 +98,8 @@ fun ModulesScreen(
                 },
             )
         }
+        val warning = if (connected) adapterWarning(adapter, moduleScanFeatures(modules.candidates)) else null
+        warning?.let { item { Muted(it.asString()) } }
         modules.message?.let { message -> item { Text(message.asString(), style = MaterialTheme.typography.bodyMedium) } }
 
         modules.results?.let { results ->

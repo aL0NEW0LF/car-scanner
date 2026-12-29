@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.al0new0lf.obd.AdapterIdentity
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.obd.DiagnosticsReport
@@ -67,6 +68,7 @@ import io.github.al0new0lf.carscanner.ui.BleAdapter
 import io.github.al0new0lf.carscanner.ui.ConnectionState
 import io.github.al0new0lf.carscanner.ui.PairedDevice
 import io.github.al0new0lf.carscanner.ui.UiState
+import io.github.al0new0lf.carscanner.ui.adapterTypeText
 import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.demoDescription
 import io.github.al0new0lf.carscanner.ui.demoName
@@ -199,6 +201,7 @@ fun ConnectScreen(
         item {
             ConnectionStatusCard(
                 connection = state.connection,
+                adapter = state.adapter,
                 canSaveLog = state.sessionLogAvailable,
                 canSendDiagnostics = state.diagnostics != null,
                 onDisconnect = onDisconnect,
@@ -428,6 +431,7 @@ private fun OpenAppSettings() {
 @Composable
 private fun ConnectionStatusCard(
     connection: ConnectionState,
+    adapter: AdapterIdentity?,
     canSaveLog: Boolean,
     canSendDiagnostics: Boolean,
     onDisconnect: () -> Unit,
@@ -492,6 +496,7 @@ private fun ConnectionStatusCard(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(stringResource(R.string.connect_adapter_version, ltr(info.adapterVersion)))
+                    adapter?.let(::adapterTypeText)?.let { Text(it.asString()) }
                     Text(stringResource(R.string.connect_protocol, ltr(info.protocol)))
                     val battery = info.batteryVoltage?.let { ltr(String.format(Locale.ROOT, "%.1f V", it)) }
                     Text(stringResource(R.string.connect_battery, battery ?: unknown))

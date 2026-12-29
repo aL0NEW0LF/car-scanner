@@ -10,7 +10,7 @@ USB), built for coroutines and for the quirks of cheap clone adapters.
 |---|---|
 | `obd-core` | ELM327 driver, `ObdClient`, reply parser, PID / fault code / readiness / freeze frame decoding, session recording and replay, `WifiConnector` (Wi-Fi adapters, JVM). Kotlin Multiplatform (JVM target today; no `java.*` in common code). |
 | `obd-android` | Android transports: `BluetoothConnector` (Bluetooth Classic, SPP) and `BleConnector` + `BleScanner` (Bluetooth LE). |
-| `obd-simulator` | `SimulatedElm327`: an in-process ELM327 + petrol engine ECU, to develop and test without a car. Gearbox, ABS, airbag, body and instrument cluster modules answer UDS read requests (session, tester present, identification, fault codes; the engine and gearbox also a few values from the OBDb's Seat-Ibiza definitions) and clearing, once addressed with `AT SH` (and `AT CRA` outside 7E8-7EF); `DemoScenario.moduleAddresses` lists them. |
+| `obd-simulator` | `SimulatedElm327`: an in-process ELM327 + petrol engine ECU, to develop and test without a car. Gearbox, ABS, airbag, body and instrument cluster modules answer UDS read requests (session, tester present, identification, fault codes; the engine and gearbox also a few values from the OBDb's Seat-Ibiza definitions) and clearing, once addressed with `AT SH` (and `AT CRA` outside 7E8-7EF); `DemoScenario.moduleAddresses` lists them. `SimulatedAdapter` picks the adapter: ELM327, STN chip, or a clone that refuses some commands or goes silent on them. |
 | `obd-signalsets` | Reads manufacturer-specific values (odometer, oil temperature, gearbox data…) described by [OBDb](https://github.com/OBDb) signal sets: parses the files, picks the commands for a model year, sends them to the right module and decodes the replies. Contains no OBDb data. |
 
 ## Installation
@@ -114,6 +114,22 @@ ObdClient(transport).use { client -> /* same as above */ }
 HM-10, the Vgate/OBDLink 128-bit service, 18F0). For anything else it picks a characteristic that
 can notify and write. Pass your own `BleProfile` list for adapters it doesn't recognise. Writes are
 sent in 20-byte chunks, so the default ATT MTU is enough.
+
+### What the adapter can do
+
+Clones often claim a version whose commands they don't have. `identifyAdapter` asks the adapter itself, with
+6 or 7 short commands that only read or turn off what is off already:
+
+```kotlin
+val adapter = client.identifyAdapter()   // once, after connect()
+println("${adapter.family} ${adapter.firmware} ${adapter.description}")  // "STN STN2232 v5.10.3 OBDLink MX+ r3.2.1"
+if (adapter.supports(AdapterCapability.CUSTOM_FLOW_CONTROL) == false) {
+    // Modules whose two addresses aren't 8 apart may lose replies longer than one frame.
+}
+```
+
+`supports` is null when the adapter didn't give a clear answer. `AdapterFamily.CLONE` needs evidence: a version
+that never existed, or a command missing that the claimed version has. Serial numbers are not asked for.
 
 ### Other modules (UDS)
 

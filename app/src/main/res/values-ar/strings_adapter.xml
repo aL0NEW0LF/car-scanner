@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapter_type">نوع المحوّل: %1$s</string>
+    <string name="adapter_type_elm327">نوع المحوّل: ELM327 أو متوافق معه</string>
+    <string name="adapter_type_clone">نوع المحوّل: يبدو نسخة مقلّدة من ELM327، كمعظم المحوّلات منخفضة الثمن</string>
+
+    <string name="adapter_warning_offset_scan">لا يدعم هذا المحوّل التحكم المخصّص في تدفّق البيانات: قد تنقص الأسماء وقوائم رموز الأعطال الطويلة لوحدات التحكم التي لا يكون الفرق بين عنوانيها 8 (مثل \u2066714/77E\u2069).</string>
+    <string name="adapter_warning_offset_car_data">لا يدعم هذا المحوّل التحكم المخصّص في تدفّق البيانات، وتحتاج إليه بعض وحدات التحكم في هذه السيارة لإرسال الردود الطويلة: قد تنقص بعض القيم.</string>
+    <string name="adapter_warning_extended_car_data">لا يدعم هذا المحوّل العنونة الموسّعة، وتحتاج إليها بعض وحدات التحكم في هذه السيارة: لا يمكن قراءة قيمها بهذا المحوّل.</string>
+</resources>

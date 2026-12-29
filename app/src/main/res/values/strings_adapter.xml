@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Connect tab, under the adapter's version. %1$s: its name and chip, e.g. OBDLink MX+ (STN2255). -->
+    <string name="adapter_type">Adapter type: %1$s</string>
+    <string name="adapter_type_elm327">Adapter type: ELM327 or compatible</string>
+    <!-- The adapter claims to be an ELM327 but doesn't behave like one. Most inexpensive ones do: not a fault. -->
+    <string name="adapter_type_clone">Adapter type: looks like an ELM327 clone, like most low-cost adapters</string>
+
+    <!-- Small notes on the Modules and Car data tabs, only when the adapter refused what is needed. -->
+    <string name="adapter_warning_offset_scan">This adapter doesn\'t support custom flow control: for modules whose two addresses aren\'t 8 apart (like 714/77E), names and long lists of fault codes may be missing.</string>
+    <string name="adapter_warning_offset_car_data">This adapter doesn\'t support custom flow control, which some of this car\'s modules need for long replies: a few values may be missing.</string>
+    <string name="adapter_warning_extended_car_data">This adapter doesn\'t support extended addressing, which some of this car\'s modules need: their values can\'t be read with it.</string>
+</resources>

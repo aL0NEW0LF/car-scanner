@@ -65,7 +65,11 @@ import io.github.al0new0lf.carscanner.obdb.readableCommands
 import io.github.al0new0lf.carscanner.ui.CarDataState
 import io.github.al0new0lf.carscanner.ui.LivePinResult
 import io.github.al0new0lf.carscanner.ui.LocalUnits
+import io.github.al0new0lf.carscanner.ui.UiText
+import io.github.al0new0lf.carscanner.ui.adapterWarning
 import io.github.al0new0lf.carscanner.ui.asString
+import io.github.al0new0lf.carscanner.ui.carDataFeatures
+import io.github.al0new0lf.obd.AdapterIdentity
 import java.time.Instant
 import java.time.Year
 import java.time.ZoneId
@@ -80,6 +84,7 @@ private const val FIRST_MODEL_YEAR = 1990
 fun CarDataScreen(
     carData: CarDataState,
     connected: Boolean,
+    adapter: AdapterIdentity?,
     onLoadVehicles: (refresh: Boolean) -> Unit,
     onChooseVehicle: (ObdbVehicle) -> Unit,
     onUpdate: () -> Unit,
@@ -108,6 +113,10 @@ fun CarDataScreen(
     val categories = remember(set, carData.modelYear, carData.includeUnverified) {
         set?.let { readableCategories(it, carData.modelYear, carData.includeUnverified) }.orEmpty()
     }
+    val features = remember(set, carData.modelYear, carData.includeUnverified) {
+        // Not only the readable ones: some can't be read because of the adapter.
+        carDataFeatures(set?.commandsFor(carData.modelYear).orEmpty().filter { carData.includeUnverified || !it.debug })
+    }
     // Grouped by the OBDb's paths ("Engine › DPF"), in the order they were read within a group.
     val groups = remember(carData.values) { carData.values.groupBy { pathLabel(it.path) }.toSortedMap() }
 
@@ -124,6 +133,7 @@ fun CarDataScreen(
                     carData = carData,
                     categories = categories,
                     connected = connected,
+                    adapterWarning = if (connected) adapterWarning(adapter, features) else null,
                     onSetIncludeUnverified = onSetIncludeUnverified,
                     onSetCategoryIncluded = onSetCategoryIncluded,
                     onRead = onRead,
@@ -232,6 +242,7 @@ private fun ReadCard(
     carData: CarDataState,
     categories: Map<String, Int>,
     connected: Boolean,
+    adapterWarning: UiText?,
     onSetIncludeUnverified: (Boolean) -> Unit,
     onSetCategoryIncluded: (String, Boolean) -> Unit,
     onRead: () -> Unit,
@@ -289,6 +300,7 @@ private fun ReadCard(
                 Muted(
                     stringResource(if (connected) R.string.car_data_read_note else R.string.car_data_connect_to_read),
                 )
+                adapterWarning?.let { Muted(it.asString()) }
             }
         }
     }

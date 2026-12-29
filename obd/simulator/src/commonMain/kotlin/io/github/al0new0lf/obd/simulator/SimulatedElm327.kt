@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 /**
- * In-process ELM327 v2.1 emulator, behaving like the real chip as described in the ELM327 datasheet:
+ * In-process ELM327 v2.1 emulator (or another [SimulatedAdapter]), behaving like the real chip as described in the ELM327 datasheet:
  * commands end with CR, replies end with a blank line and the `>` prompt, echo is on after reset,
  * AT E/L/S/H settings change the formatting, unknown commands answer `?`, the first request in
  * automatic protocol mode prints `SEARCHING...`, and CAN multi-frame replies use the `014 / 0: / 1:`
@@ -27,13 +27,27 @@ import kotlin.time.TimeSource
  *
  * Replies only become readable after a simulated latency, like a real Bluetooth adapter.
  *
+ * @param adapter which commands the adapter knows. Left out, it is a [SimulatedAdapter.LIMITED_CLONE] for
+ *   [DemoScenario.FLAKY_CLONE] and a [SimulatedAdapter.ELM327] otherwise.
  * @param clock milliseconds from an arbitrary origin; monotonic.
  */
 public class SimulatedElm327(
     scenario: DemoScenario,
+    private val adapter: SimulatedAdapter,
     private val random: Random = Random.Default,
     private val clock: () -> Long = monotonicClock(),
 ) : ObdTransport {
+
+    public constructor(
+        scenario: DemoScenario,
+        random: Random = Random.Default,
+        clock: () -> Long = monotonicClock(),
+    ) : this(
+        scenario,
+        if (scenario == DemoScenario.FLAKY_CLONE) SimulatedAdapter.LIMITED_CLONE else SimulatedAdapter.ELM327,
+        random,
+        clock,
+    )
 
     private val ecu = SimulatedEcu(startMs = clock(), random = random)
     private val modules = SimulatedModule.demoCar(ecu)
@@ -119,8 +133,12 @@ public class SimulatedElm327(
         val result = when {
             command.isEmpty() -> Result(emptyList(), atLatency())
             command.startsWith("AT") -> handleAt(command.substring(2))
+            adapter == SimulatedAdapter.STN2120 && command == "STI" -> Result(listOf("STN2120 v5.6.19"), atLatency())
+            adapter == SimulatedAdapter.STN2120 && command == "STDI" -> Result(listOf("Simulated OBDLink r1.0"), atLatency())
             else -> handleObd(command)
         }
+
+        if (adapter == SimulatedAdapter.SILENT_CLONE && result.lines == listOf("?")) return // not even a prompt
 
         val eol = if (lineFeeds) "\r\n" else "\r"
         val text = buildString {
@@ -135,16 +153,18 @@ public class SimulatedElm327(
         val ok = Result(listOf("OK"), atLatency())
         fun reply(text: String) = Result(listOf(text), atLatency())
 
+        val limited = adapter == SimulatedAdapter.LIMITED_CLONE || adapter == SimulatedAdapter.SILENT_CLONE
         return when {
+            limited && (cmd.startsWith("CEA") || cmd.startsWith("FC")) -> reply("?")
             cmd == "Z" || cmd == "WS" -> {
                 resetSettings()
-                Result(listOf("", ELM_ID), if (cmd == "Z") 600 else 300)
+                Result(listOf("", adapter.version), if (cmd == "Z") 600 else 300)
             }
             cmd == "D" -> {
                 resetSettings()
                 ok
             }
-            cmd == "I" -> reply(ELM_ID)
+            cmd == "I" -> reply(adapter.version)
             cmd == "@1" -> reply("OBDII to RS232 Interpreter")
             cmd == "RV" -> reply(batteryVoltage())
             cmd == "IGN" -> reply(if (ignitionOn) "ON" else "OFF")
@@ -174,6 +194,7 @@ public class SimulatedElm327(
                 receiveFilter = null
                 ok
             }
+            cmd == "CEA" -> ok // turns off extended addressing, which no module of this car uses
             RECEIVE_ADDRESS.matches(cmd) -> {
                 receiveFilter = cmd.substring(3)
                 ok
@@ -330,7 +351,6 @@ public class SimulatedElm327(
     }
 
     private companion object {
-        const val ELM_ID = "ELM327 v2.1"
         const val FUNCTIONAL_HEADER = 0x7DF
         val OBD_RESPONSE_IDS = 0x7E8..0x7EF
         const val CAN_11_500 = '6'

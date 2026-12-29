@@ -1,5 +1,8 @@
 package io.github.al0new0lf.carscanner.obd
 
+import io.github.al0new0lf.obd.AdapterCapability
+import io.github.al0new0lf.obd.AdapterFamily
+import io.github.al0new0lf.obd.AdapterIdentity
 import java.net.URLEncoder
 
 /** The adapter report issue form, `.github/ISSUE_TEMPLATE/adapter_report.yml`. */
@@ -10,7 +13,13 @@ sealed interface SessionOutcome {
     /** Still connecting, or cancelled before it finished. */
     data object Unfinished : SessionOutcome
 
-    data class Connected(val adapterVersion: String, val protocol: String, val lost: Boolean = false) : SessionOutcome
+    data class Connected(
+        val adapterVersion: String,
+        val protocol: String,
+        val lost: Boolean = false,
+        /** Null until the adapter was asked, just after connecting. */
+        val identity: AdapterIdentity? = null,
+    ) : SessionOutcome
 
     /** [problem] is what the user was shown; [error] what actually failed (see [errorDetail]). */
     data class Failed(val problem: String, val error: String) : SessionOutcome
@@ -68,6 +77,7 @@ data class DiagnosticsReport(val info: SessionLogInfo, val outcome: SessionOutco
         when (outcome) {
             is SessionOutcome.Connected -> {
                 add("Adapter reports" to outcome.adapterVersion)
+                outcome.identity?.let { addAll(identityDetails(it)) }
                 add("Protocol" to outcome.protocol)
             }
             is SessionOutcome.Failed -> {
@@ -85,6 +95,28 @@ data class DiagnosticsReport(val info: SessionLogInfo, val outcome: SessionOutco
     // URLEncoder writes spaces as "+", which isn't a space everywhere in a query. The charset goes by
     // name: the overload that takes a Charset needs Android 13.
     private fun encode(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+}
+
+/** For the adapter compatibility list. */
+private fun identityDetails(identity: AdapterIdentity): List<Pair<String, String>> = buildList {
+    val family = when (identity.family) {
+        AdapterFamily.STN -> "STN chip (${identity.firmware})"
+        AdapterFamily.ELM327 -> "ELM327 or compatible"
+        AdapterFamily.CLONE -> "looks like an ELM327 clone"
+        AdapterFamily.UNKNOWN -> "unknown"
+    }
+    add("Adapter type" to family)
+    identity.description?.let { add("Adapter calls itself" to it) }
+    val capabilities = AdapterCapability.entries.joinToString(", ") { capability ->
+        val name = capability.name.lowercase().replace('_', ' ')
+        val supported = when (identity.supports(capability)) {
+            true -> "yes"
+            false -> "no"
+            null -> "unknown"
+        }
+        "$name $supported"
+    }
+    add("Adapter supports" to capabilities)
 }
 
 private val BLUETOOTH_ADDRESS = Regex("\\b[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}\\b")
