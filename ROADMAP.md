@@ -38,6 +38,11 @@ New in library `0.4.0` and app `0.2.0`:
   app downloads the signal definitions of the car the user picks and reads them. No OBDb data is
   bundled; the app credits it.
 
+Done since, for the next release:
+
+- **Adapter identification** (library and app): recognises STN-based adapters such as OBDLink, finds out
+  what the connected adapter accepts, and warns where a feature needs a better one.
+
 ## Now: real-world testing and reach
 
 | Item | What it involves | Good for a first contribution? |
@@ -52,7 +57,6 @@ New in library `0.4.0` and app `0.2.0`:
 
 | Item | What it involves |
 |---|---|
-| **Adapter identification** | Detect STN-based adapters (`STI`) and show what the connected adapter can do, so the app can warn when a feature needs a better adapter. |
 | **OBDb on real cars** | Check the OBDb definitions on real cars, send discoveries and test cases back to the OBDb, and show their values live on the dashboard. |
 
 ## Later

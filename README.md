@@ -23,6 +23,8 @@ later.
   shares it (VIN masked) with the result, adapter and phone details, through the share sheet or as
   a pre-filled adapter report on GitHub, also after a failed connection. "Save session log" saves
   just the log, which replays as a test with the library's `ReplayTransport`.
+  Once connected, it says what kind of adapter it is (an STN chip as in OBDLink, an ELM327, or what looks
+  like a clone); the Modules and Car data tabs warn when that adapter lacks something they need.
   If the connection drops, the app reconnects by itself, retrying for up to two minutes; a trip
   being recorded continues in the same file.
 - **Live**: a dashboard of live values with round gauges and live charts. Choose and reorder the
