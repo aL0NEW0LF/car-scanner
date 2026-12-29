@@ -36,7 +36,8 @@ later.
   addresses and any address pairs you add, and shows what each one says about itself and its fault
   codes. Reading only.
 - **Check**: a used-car check for buyers: fault codes, self-tests, signs that the codes were cleared
-  recently and the other modules' codes, with a verdict and a report to share (VIN left out).
+  recently and the other modules' codes, with a verdict and a report to share (VIN left out). If you
+  clear the codes afterwards, the check stays, marked as made before that.
 - **Car data**: values beyond the OBD standard (oil temperature, gear, battery state…), read with the
   definitions of the [OBDb](https://github.com/OBDb). Pick your car and its definitions are
   downloaded from GitHub; nothing is bundled with the app. Reading only. The pin next to a value the
