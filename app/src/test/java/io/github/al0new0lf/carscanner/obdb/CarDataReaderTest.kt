@@ -5,11 +5,13 @@ import io.github.al0new0lf.carscanner.ui.inEnglish
 import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdOptions
 import io.github.al0new0lf.obd.ObdTransport
+import io.github.al0new0lf.obd.UnsupportedAddressException
 import io.github.al0new0lf.obd.signalsets.SignalSet
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.obd.simulator.SimulatedElm327
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Test
 import kotlin.random.Random
 
@@ -73,7 +75,7 @@ class CarDataReaderTest {
 
     @Test
     fun choosesWhatThisAppCanSendForTheCar() {
-        // Not the 4-digit header, the unverified one, nor the one for 2020 and later.
+        // Not the 4-digit header without a reply address, the unverified one, nor the one for 2020 and later.
         val commands = readableCommands(set, modelYear = 2012, includeUnverified = false, categories = null)
         assertEquals(listOf("F187", "1234", "F197", "0001", "0002"), commands.map { "%04X".format(it.identifier) })
 
@@ -178,6 +180,71 @@ class CarDataReaderTest {
 
         assertEquals(1, readCarData(client, commands, memory) {}.answered)
         assertEquals(2, readCarData(client, commands, memory) {}.answered)
+    }
+
+    /** Our own file too: identification of the simulated car's modules at other kinds of addresses. */
+    private fun partNumbers(vararg addresses: String) = SignalSet.parse(
+        addresses.joinToString(prefix = """{ "commands": [""", postfix = "]}") {
+            """{ $it, "cmd": {"22": "F187"}, "freq": 60, "signals": [{"id": "P", "name": "P", "fmt": {"len": 88, "max": 0, "unit": "ascii"}}]}"""
+        },
+    ).commands
+
+    private val behindExtendedAddress = """"hdr": "6F1", "rax": "640", "eax": "40""""
+
+    @Test
+    fun readsModulesAtOtherKindsOfAddresses() = runBlocking {
+        val values = mutableListOf<CarDataValue>()
+        readCarData(connected(), partNumbers(""""hdr": "7E1"""", behindExtendedAddress), CarDataMemory()) { values += it }
+        assertEquals(listOf("SIM0TCU0001", "SIM0JBE0001"), values.map { it.text })
+
+        values.clear()
+        val on29Bit = ObdClient(SimulatedElm327(DemoScenario.CAN_29_BIT, Random(1))).also { it.connect() }
+        readCarData(on29Bit, partNumbers(""""hdr": "DA28", "rax": "28""""), CarDataMemory()) { values += it }
+        assertEquals(listOf("SIM0ABS0001"), values.map { it.text })
+    }
+
+    /** Before, commands with such addresses were left out of the file, and the others read. */
+    @Test
+    fun anAdapterWithoutExtendedAddressesStillReadsTheOtherModules() = runBlocking {
+        val client = connected()
+        faulty("ATCEA40", "?", "?")
+
+        val summary = readCarData(client, partNumbers(behindExtendedAddress, behindExtendedAddress, """"hdr": "7E0""""), CarDataMemory()) {}
+
+        assertEquals(CarDataSummary(answered = 1, refused = 0, notNow = 0, noAnswer = 0, skipped = 0, unsupported = 2), summary)
+        assertEquals("not asked twice in one read", 1, adapter.sent.count { it == "ATCEA40" })
+    }
+
+    @Test
+    fun anAdapterThatCanReadNoneOfTheModulesIsToBlame() = runBlocking {
+        val client = connected()
+        faulty("ATCEA40", "?")
+        try {
+            readCarData(client, partNumbers(behindExtendedAddress), CarDataMemory()) {}
+            fail("Read something")
+        } catch (e: UnsupportedAddressException) {
+            assertEquals("ATCEA40", e.command)
+        }
+    }
+
+    @Test
+    fun aReplyThatIsTooLongForTheAdapterIsNotTheModulesFault() = runBlocking {
+        val client = connected()
+        faulty("22F187", "640F1100E62F1875349")
+
+        val summary = readCarData(client, partNumbers(behindExtendedAddress, """"hdr": "7E0""""), CarDataMemory()) {}
+
+        assertEquals(CarDataSummary(answered = 1, refused = 0, notNow = 0, noAnswer = 0, skipped = 0, tooLong = 1), summary)
+    }
+
+    @Test
+    fun saysWhatWasLeftOutBecauseOfTheAddresses() {
+        assertEquals(
+            "1 value from 1 request. 2 requests not sent: this adapter can't use those modules' kind of address. " +
+                "1 reply was too long to receive from that module with this adapter. " +
+                "3 requests left out: they are for cars with another kind of data bus.",
+            carDataSummaryText(CarDataSummary(1, 0, 0, 0, 0, unsupported = 2, tooLong = 1, forAnotherBus = 3), values = 1).inEnglish(),
+        )
     }
 
     @Test

@@ -4,6 +4,7 @@ import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.obd.AdapterLink
 import io.github.al0new0lf.obd.AdapterErrorException
 import io.github.al0new0lf.obd.EcuNotRespondingException
+import io.github.al0new0lf.obd.LongReplyException
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.ModuleScanReport
 import io.github.al0new0lf.obd.ModuleScanResult
@@ -16,6 +17,7 @@ import io.github.al0new0lf.obd.ObdProtocol
 import io.github.al0new0lf.obd.ObdTimeoutException
 import io.github.al0new0lf.obd.ProtocolAttempt
 import io.github.al0new0lf.obd.UnansweredModule
+import io.github.al0new0lf.obd.UnsupportedAddressException
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.obd.simulator.SimulatedElm327
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -205,5 +207,29 @@ class FailureReasonsTest {
 
         val engine = ModuleScanResult(ModuleAddress.ENGINE, identification = null, faultCodes = null)
         assertNull(moduleScanMessage(ModuleScanReport(listOf(engine), spoiled)))
+
+        assertEquals(
+            "Not checked, because they are for cars with another kind of data bus: 18DA28F1/18DAF128, 18DA18F1/18DAF118",
+            moduleScanMessage(
+                ModuleScanReport(listOf(engine), spoiled),
+                forAnotherBus = listOf(ModuleAddress.normalFixed(0x28), ModuleAddress.normalFixed(0x18)),
+            )?.inEnglish(),
+        )
+    }
+
+    @Test
+    fun anAdapterThatCannotUseAnAddressSaysSo() {
+        val unsupported = UnsupportedAddressException(ModuleAddress(0x6F1, 0x612, 0x12), "ATCEA12", "?")
+        assertEquals("the adapter doesn't know the command ATCEA12, needed for this kind of address", failureReason(unsupported).inEnglish())
+        assertEquals("only the start of a long reply arrived", failureReason(LongReplyException("22F187", "607F1100E62F1875349")).inEnglish())
+
+        val report = ModuleScanReport(emptyList(), listOf(UnansweredModule(unsupported.address, listOf(unsupported))))
+        assertEquals("nobody was asked", uiText(R.string.msg_modules_not_checked), moduleScanMessage(report))
+    }
+
+    @Test
+    fun aScanWithoutAnyAddressSaysWhy() {
+        assertEquals(uiText(R.string.msg_module_scan_needs_can), nothingToScanMessage { false })
+        assertEquals(uiText(R.string.addressing_no_addresses), nothingToScanMessage { it.request > 0x7FF })
     }
 }

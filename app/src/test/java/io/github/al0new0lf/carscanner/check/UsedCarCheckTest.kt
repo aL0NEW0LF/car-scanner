@@ -175,6 +175,15 @@ class UsedCarCheckTest {
     }
 
     @Test
+    fun theEngineOfA29BitCarIsNotAnotherModule() {
+        val engine = module(0x7E0, "ENGINE", "P0301" to 0x2F).copy(address = ModuleAddress.normalFixed(0x10))
+        val result = check(UsedCarReadings(noCodes, readiness(), modules = listOf(engine, gearbox), engine = engine.address))
+
+        assertEquals("GEARBOX", result.finding("1 other module without fault codes").detail.inEnglish())
+        assertFalse(usedCarReportText(result, appVersion = "0.1.0", English).contains("ENGINE"))
+    }
+
+    @Test
     fun pendingCodesThatCouldNotBeReadAreMentioned() {
         val codes = noCodes.copy(pendingKnown = false)
         val result = check(UsedCarReadings(codes, readiness()))
