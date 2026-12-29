@@ -21,8 +21,8 @@ before work starts; comment there if you want to take it on.
 Library `0.6.3`, app `0.2.8`: Bluetooth Classic, Bluetooth LE and Wi-Fi adapters; protocol
 detection; live data with multi-PID requests; stored, pending and permanent fault codes with
 descriptions; freeze frame; readiness monitors; battery voltage; automatic reconnection; trip
-recording to CSV; a raw console; session recording and replay; and a simulator, so everything works
-without a car.
+recording to CSV, with charts of a saved trip; a raw console; session recording and replay; and a
+simulator, so everything works without a car.
 
 New in library `0.4.0` and app `0.2.0`:
 
