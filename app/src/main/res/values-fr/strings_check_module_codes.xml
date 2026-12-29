@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Used-car check: fault codes that both the OBD requests and the module scan can list (check/ModuleCodes.kt). -->
+<resources>
+    <!-- Where a fault code is and its status there, after its description: "GEARBOX: Failing now, Stored". -->
+    <string name="check_code_place">%1$s\u00A0: %2$s</string>
+
+    <!-- As check_module_codes, when some of the module's codes are already shown. %1$s: module name, %2$s: number of the others. -->
+    <plurals name="check_module_more_codes">
+        <item quantity="one">%1$s\u00A0: %2$s autre code défaut</item>
+        <item quantity="many">%1$s\u00A0: %2$s autres codes défaut</item>
+        <item quantity="other">%1$s\u00A0: %2$s autres codes défaut</item>
+    </plurals>
+
+    <!-- The report. %1$s: codes, e.g. "P0730, P0720". -->
+    <string name="check_report_modules">Calculateurs</string>
+    <string name="check_report_module_listed_codes">déjà indiqués ci-dessus\u00A0: %1$s</string>
+
+    <!-- The engine answered the module scan, but not with its fault codes. %1$s: one of the msg_reason_ texts. -->
+    <string name="check_engine_codes_unread_title">La liste complète des codes défaut du moteur n’a pas pu être lue</string>
+    <string name="check_engine_codes_unread_detail">La recherche de calculateurs peut trouver des codes qui ne figurent pas parmi les codes OBD, mais leur demande au moteur a échoué\u00A0: %1$s. Relancez le contrôle.</string>
+</resources>

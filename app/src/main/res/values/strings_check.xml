@@ -99,7 +99,6 @@
     <string name="check_report_none">none</string>
     <string name="check_report_self_tests">Self-tests: %1$s of %2$s complete</string>
     <string name="check_report_since_clear">Since the codes were last cleared: %1$s</string>
-    <string name="check_report_other_modules">Other modules</string>
 
     <!-- %1$s: module name, %2$s: its address pair, %3$s: its fault codes. -->
     <string name="check_report_module">%1$s (%2$s): %3$s</string>

@@ -152,7 +152,7 @@ class UsedCarCheckTest {
             module(0x770, "AIRBAG", "B0001" to 0x89),
             gearbox,
         )
-        val result = check(UsedCarReadings(noCodes, readiness(), modules = modules))
+        val result = check(UsedCarReadings(noCodes.copy(stored = listOf("P0301")), readiness(), modules = modules))
 
         assertEquals(Severity.Caution, result.finding("ABS ESP: 1 fault code").severity)
         assertEquals(Severity.Problem, result.finding("AIRBAG: 1 fault code").severity)
@@ -170,18 +170,19 @@ class UsedCarCheckTest {
             val result = check(UsedCarReadings(noCodes, readiness(), modules = found, uncheckedModules = failed))
             val finding = result.finding("Some addresses couldn't be checked")
             assertEquals(Severity.Info, finding.severity)
-            // The engine answered the OBD requests, so it was checked.
-            assertTrue(finding.detail.inEnglish().contains("at 7E2/7EA."))
+            // The engine answered the OBD requests, but the scan can find codes there that those don't list.
+            assertTrue(finding.detail.inEnglish().contains("at 7E0/7E8, 7E2/7EA."))
         }
     }
 
     @Test
     fun theEngineOfA29BitCarIsNotAnotherModule() {
         val engine = module(0x7E0, "ENGINE", "P0301" to 0x2F).copy(address = ModuleAddress.normalFixed(0x10))
-        val result = check(UsedCarReadings(noCodes, readiness(), modules = listOf(engine, gearbox), engine = engine.address))
+        val codes = noCodes.copy(stored = listOf("P0301"))
+        val result = check(UsedCarReadings(codes, readiness(), modules = listOf(engine, gearbox), engine = engine.address))
 
         assertEquals("GEARBOX", result.finding("1 other module without fault codes").detail.inEnglish())
-        assertFalse(usedCarReportText(result, appVersion = "0.1.0", English).contains("ENGINE"))
+        assertFalse(usedCarReportText(result, appVersion = "0.1.0", English).contains("ENGINE (18DA10F1"))
     }
 
     @Test

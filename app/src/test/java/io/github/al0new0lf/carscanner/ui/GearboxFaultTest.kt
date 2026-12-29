@@ -4,6 +4,7 @@ import io.github.al0new0lf.carscanner.check.Severity
 import io.github.al0new0lf.carscanner.check.UsedCarCheck
 import io.github.al0new0lf.carscanner.check.UsedCarReadings
 import io.github.al0new0lf.carscanner.check.Verdict
+import io.github.al0new0lf.carscanner.check.usedCarReportText
 import io.github.al0new0lf.carscanner.ui.screens.readinessVerdict
 import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdOptions
@@ -68,11 +69,16 @@ class GearboxFaultTest {
 
         assertEquals(Verdict.ProblemsFound, check.verdict)
         val problems = check.findings.filter { it.severity == Severity.Problem }.associate { it.title.inEnglish() to it.detail.inEnglish() }
-        assertEquals(listOf("Check-engine light is on", "1 stored fault code", "GEARBOX: 2 fault codes"), problems.keys.toList())
+        // Once each, though the module scan finds both codes in the gearbox again.
+        assertEquals(listOf("Check-engine light is on", "1 stored fault code"), problems.keys.toList())
         // The engine says 0 km with the light on: that isn't about the gearbox's light.
         assertEquals("One of the car's computers has confirmed a fault.", problems["Check-engine light is on"])
-        assertEquals("P0730 Incorrect gear ratio", problems["1 stored fault code"])
-        assertTrue(problems.getValue("GEARBOX: 2 fault codes").contains("P0730 Incorrect gear ratio"))
+        assertEquals("P0730 Incorrect gear ratio (GEARBOX: Not failing now, Stored, Warning light)", problems["1 stored fault code"])
+        val pending = check.findings.single { it.title.inEnglish() == "1 pending fault code" }
+        assertEquals(Severity.Caution, pending.severity)
+        assertTrue(pending.detail.inEnglish(), pending.detail.inEnglish().endsWith("(GEARBOX: Pending)"))
+        val report = usedCarReportText(check, "0.1.0", English)
+        assertTrue(report, report.contains("  GEARBOX (7E1/7E9): already listed above: P0730, P0720\n"))
     }
 
     @Test

@@ -67,7 +67,7 @@ data class UsedCarReadings(
     val otherBusAddresses: List<ModuleAddress> = emptyList(),
     /** Null if the check didn't ask for them. */
     val detailedTests: DetailedTests? = null,
-    /** The scanned module whose fault codes are the OBD ones in [codes]. */
+    /** Not one of the "other modules" that the check talks about, though its scan can find codes that OBD doesn't list. */
     val engine: ModuleAddress = ModuleAddress.ENGINE,
 )
 
@@ -142,7 +142,7 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
     }
 
     if (codes.stored.isNotEmpty()) {
-        add(Finding(Severity.Problem, uiPlural(R.plurals.check_stored_codes, codes.stored.size), describeCodes(codes.stored)))
+        add(Finding(Severity.Problem, uiPlural(R.plurals.check_stored_codes, codes.stored.size), r.describeObdCodes(codes.stored)))
     }
     addAll(missingCodeFindings(codes))
 
@@ -152,7 +152,7 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
             Finding(
                 Severity.Problem,
                 uiText(R.string.check_permanent_title),
-                uiText(R.string.check_permanent_detail, describeCodes(permanentOnly)),
+                uiText(R.string.check_permanent_detail, r.describeObdCodes(permanentOnly)),
             ),
         )
     }
@@ -160,9 +160,9 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
     if (codes.pending.isNotEmpty()) {
         add(
             Finding(
-                Severity.Caution,
+                if (codes.pending.any(r::isActive)) Severity.Problem else Severity.Caution,
                 uiPlural(R.plurals.check_pending_codes, codes.pending.size),
-                uiText(R.string.check_pending_detail, describeCodes(codes.pending)),
+                uiText(R.string.check_pending_detail, r.describeObdCodes(codes.pending)),
             ),
         )
     } else if (!codes.pendingKnown && codes.missing.none { it.service == PENDING_CODES }) {
@@ -269,7 +269,8 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
             r.moduleScanProblem ?: uiText(R.string.check_module_scan_not_run),
         ),
     )
-    val unchecked = r.uncheckedModules.map { it.address }.filter { it != r.engine }
+    // The engine too: its OBD codes were read, but it may have others that only the scan would have shown.
+    val unchecked = r.uncheckedModules.map { it.address }
     val uncheckedFinding = if (unchecked.isEmpty()) {
         null
     } else {
@@ -278,29 +279,14 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
             uiText(R.string.check_modules_unchecked_detail, list(unchecked.map { rawText(formatModuleAddress(it)) })),
         )
     }
-    // The engine's codes are the OBD ones above.
     val others = modules.filter { it.address != r.engine }
-    if (others.isEmpty()) {
-        return listOfNotNull(
-            Finding(Severity.Info, uiText(R.string.check_no_other_module_title), uiText(R.string.check_no_other_module_detail)),
-            uncheckedFinding,
-        )
-    }
-    val withCodes = others.filter { !it.faultCodes.isNullOrEmpty() }
     val clean = others.filter { it.faultCodes?.isEmpty() == true }
+    // The engine has a finding of its own: many only know the OBD requests, which is no reason to say anything.
     val unread = others.filter { it.faultCodes == null }
     return buildList {
-        for (module in withCodes) {
-            val codes = module.faultCodes.orEmpty()
-            // A code failing now or lighting a warning lamp in the ABS or airbag is more than history.
-            val serious = codes.any { it.status.testFailed || it.status.warningIndicator }
-            add(
-                Finding(
-                    if (serious) Severity.Problem else Severity.Caution,
-                    uiPlural(R.plurals.check_module_codes, codes.size, moduleName(module), codes.size),
-                    codeList(codes.map { describeModuleCode(it) }),
-                ),
-            )
+        addAll(moduleCodeFindings(r, modules))
+        if (others.isEmpty()) {
+            add(Finding(Severity.Info, uiText(R.string.check_no_other_module_title), uiText(R.string.check_no_other_module_detail)))
         }
         if (clean.isNotEmpty()) {
             add(
@@ -319,6 +305,7 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
                 ),
             )
         }
+        engineCodesFinding(r)?.let(::add)
         uncheckedFinding?.let(::add)
     }
 }
@@ -331,16 +318,16 @@ private fun sentences(vararg parts: UiText): UiText = UiText.Joined(parts.toList
 private fun list(items: List<UiText>): UiText = UiText.Joined(items, uiText(R.string.list_separator))
 
 /** Fault codes with their descriptions, which come from the OBD library in English. */
-private fun codeList(items: List<UiText>): UiText = UiText.Joined(items, uiText(R.string.code_list_separator))
+internal fun codeList(items: List<UiText>): UiText = UiText.Joined(items, uiText(R.string.code_list_separator))
 
 private fun describeCodes(codes: List<String>): UiText = codeList(codes.map { rawText(describeCode(it)) })
 
-private fun describeCode(code: String): String {
+internal fun describeCode(code: String): String {
     val description = DtcDescriptions.describe(code).description ?: return code
     return "$code $description"
 }
 
-private fun describeModuleCode(code: UdsTroubleCode): UiText {
+internal fun describeModuleCode(code: UdsTroubleCode): UiText {
     val labels = dtcStatusLabels(code.status)
     if (labels.isEmpty()) return rawText(describeCode(code.code))
     return uiText(R.string.check_code_with_status, describeCode(code.code), list(labels.map { uiText(it) }))
@@ -397,15 +384,15 @@ fun usedCarReportText(
         appendLine(words(R.string.check_report_since_clear, it))
     }
 
-    r.modules?.filter { it.address != r.engine }?.takeIf { it.isNotEmpty() }?.let { modules ->
+    r.modules?.filter { it.address != r.engine || it.faultCodesReadFailed || r.codesNotInObd(it).isNotEmpty() }?.takeIf { it.isNotEmpty() }?.let { modules ->
         appendLine()
-        appendLine(words(R.string.check_report_other_modules))
+        appendLine(words(R.string.check_report_modules))
         for (module in modules) {
             val codes = module.faultCodes
             val text = when {
                 codes == null -> uiText(R.string.check_report_module_codes_unknown)
                 codes.isEmpty() -> uiText(R.string.check_report_module_no_codes)
-                else -> codeList(codes.map { describeModuleCode(it) })
+                else -> r.reportModuleCodes(module)
             }
             appendLine("  " + words(R.string.check_report_module, moduleName(module), formatModuleAddress(module.address), text))
         }
