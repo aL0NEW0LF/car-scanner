@@ -51,7 +51,8 @@ later.
   saved and the recording ends by itself, unless it only records the battery voltage, which comes from
   the adapter.
 - **Console**: send raw ELM327 / OBD requests (e.g. `010C`). One that changes the car, such as `04`,
-  asks for confirmation first.
+  asks for confirmation first, and says where it goes. If the connection drops, the app says which of
+  your settings, such as a module's header (`ATSH7E1`), no longer apply before it sends a request without them.
 - **Settings** (the gear in the top bar): language (Android 13 or later), theme and wallpaper
   colours, units (km or miles, °C or °F, kPa, bar or psi), keeping the screen on, the downloaded car
   data and the versions. Trip files stay in metric units whatever you choose.

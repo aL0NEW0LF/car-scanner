@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Where a command goes: in the question before one that changes the car, and after msg_console_held_back. -->
+    <string name="console_goes_to_all">It goes to every computer that takes standard requests: no header (ATSH) is set.</string>
+    <!-- %1$s: adapter commands, e.g. ATSH7E1. -->
+    <string name="console_goes_where_set">It goes where the settings typed before send it: %1$s.</string>
+    <!-- %1$s: adapter commands, e.g. ATSH7E1, ATCRA7E9. -->
+    <string name="msg_console_settings_lost">The connection was lost. These settings typed before no longer apply: %1$s. Type them again once the app has reconnected, if you still need them.</string>
+    <!-- %1$s: the command, e.g. 14FFFFFF; %2$s: adapter commands. -->
+    <string name="msg_console_held_back">%1$s was not sent: these settings, typed before the connection was lost, no longer apply: %2$s. Type them again first, or send %1$s again to send it without them.</string>
+    <string name="msg_console_not_confirmed">%1$s was not sent: the connection was lost before you confirmed it.</string>
+    <!-- On the Codes tab, in place of the question "Clear fault codes?". -->
+    <string name="msg_codes_clear_not_confirmed">The fault codes were not cleared: the connection was lost before you confirmed. To clear them, tap Clear codes again once the app has reconnected.</string>
+</resources>

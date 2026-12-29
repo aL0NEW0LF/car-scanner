@@ -17,10 +17,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -52,20 +48,21 @@ import io.github.al0new0lf.carscanner.ui.text
 import io.github.al0new0lf.carscanner.ui.uiPlural
 import io.github.al0new0lf.carscanner.ui.uiText
 
-/** [onClear] returns false if it couldn't start, e.g. because the connection has just dropped. */
+/** [confirmingClear] asks the user to confirm before [onClear], which ends that question if it could start. */
 @Composable
 fun DtcScreen(
     dtc: DtcState,
     connected: Boolean,
     onRead: () -> Unit,
-    onClear: () -> Boolean,
+    confirmingClear: Boolean,
+    onAskToClear: () -> Unit,
+    onClear: () -> Unit,
+    onCancelClear: () -> Unit,
     tests: MonitorTestsState,
     onReadTests: () -> Unit,
     onStopTests: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var confirmClear by remember { mutableStateOf(false) }
-
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(16.dp),
@@ -74,7 +71,7 @@ fun DtcScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onRead, enabled = connected && !dtc.loading) { Text(stringResource(R.string.codes_read)) }
-                OutlinedButton(onClick = { confirmClear = true }, enabled = connected && !dtc.loading) {
+                OutlinedButton(onClick = onAskToClear, enabled = connected && !dtc.loading) {
                     Text(stringResource(R.string.codes_clear))
                 }
                 if (dtc.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
@@ -116,20 +113,20 @@ fun DtcScreen(
         item { MonitorTestsCard(tests, canRead = connected && !dtc.loading, onReadTests, onStopTests) }
     }
 
-    if (confirmClear) {
+    if (confirmingClear) {
         AlertDialog(
-            onDismissRequest = { confirmClear = false },
+            onDismissRequest = onCancelClear,
             title = { Text(stringResource(R.string.codes_clear_confirm_title)) },
             text = {
                 Text(stringResource(R.string.codes_clear_confirm_text))
             },
             confirmButton = {
                 // Stays open if nothing was sent: closing would look as if the codes were being cleared.
-                TextButton(onClick = { if (onClear()) confirmClear = false }, enabled = connected) {
+                TextButton(onClick = onClear, enabled = connected) {
                     Text(stringResource(R.string.codes_clear_confirm))
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.codes_cancel)) } },
+            dismissButton = { TextButton(onClick = onCancelClear) { Text(stringResource(R.string.codes_cancel)) } },
         )
     }
 }

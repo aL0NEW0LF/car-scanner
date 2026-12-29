@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="console_goes_to_all">Elle ira à tous les calculateurs qui acceptent les requêtes standard\u00A0: aucun en-tête (ATSH) n’est défini.</string>
+    <string name="console_goes_where_set">Elle ira là où l’envoient les réglages saisis auparavant\u00A0: %1$s.</string>
+    <string name="msg_console_settings_lost">La connexion a été perdue. Ces réglages saisis auparavant ne s’appliquent plus\u00A0: %1$s. Saisissez-les de nouveau une fois l’application reconnectée, si vous en avez encore besoin.</string>
+    <string name="msg_console_held_back">%1$s n’a pas été envoyée\u00A0: ces réglages, saisis avant la perte de la connexion, ne s’appliquent plus\u00A0: %2$s. Saisissez-les d’abord de nouveau, ou renvoyez %1$s pour l’envoyer sans eux.</string>
+    <string name="msg_console_not_confirmed">%1$s n’a pas été envoyée\u00A0: la connexion a été perdue avant votre confirmation.</string>
+    <string name="msg_codes_clear_not_confirmed">Les codes défaut n’ont pas été effacés\u00A0: la connexion a été perdue avant votre confirmation. Pour les effacer, appuyez de nouveau sur «\u00A0Effacer les codes\u00A0» une fois l’application reconnectée.</string>
+</resources>

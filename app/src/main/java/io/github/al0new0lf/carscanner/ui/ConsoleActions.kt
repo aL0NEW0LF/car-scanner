@@ -7,8 +7,11 @@ import io.github.al0new0lf.obd.ObdException
 import io.github.al0new0lf.obd.ObdTimeoutException
 import java.util.Locale
 
-/** What a command typed on the Console did: [line] says it there; [clear] is set if it may have cleared fault codes. */
-internal class TypedResult(val line: ConsoleLine, val clear: TypedClear?)
+/**
+ * What a command typed on the Console did: [line] says it there; [clear] is set if it may have cleared fault codes.
+ * [reply] is what the adapter answered, if it did.
+ */
+internal class TypedResult(val line: ConsoleLine, val clear: TypedClear?, val reply: String? = null)
 
 /**
  * A command typed on the Console that cleared fault codes, or may have if it isn't [confirmed]: the codes
@@ -36,7 +39,7 @@ internal suspend fun ObdClient.sendTyped(command: String, onConnectionLost: () -
         val reply = sendRaw(command)
         val text = if (reply.isBlank()) uiText(R.string.msg_console_empty_reply) else rawText(reply)
         val clear = clearing?.let { clearFromReply(it.service, reply, ecusWithFaultCodes) }
-        TypedResult(ConsoleLine(text, ConsoleLine.Kind.Reply), if (clearing?.replyConfirms == false && clear != null) unconfirmed else clear)
+        TypedResult(ConsoleLine(text, ConsoleLine.Kind.Reply), if (clearing?.replyConfirms == false && clear != null) unconfirmed else clear, reply)
     } catch (_: ConnectionLostException) {
         onConnectionLost()
         // The car may have carried it out, with only its reply lost.

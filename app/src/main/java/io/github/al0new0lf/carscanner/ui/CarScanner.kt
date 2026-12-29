@@ -67,6 +67,7 @@ import io.github.al0new0lf.carscanner.trip.TripRecordingService
 import io.github.al0new0lf.carscanner.trip.TripStore
 import io.github.al0new0lf.carscanner.trip.TripSummary
 import io.github.al0new0lf.carscanner.ui.chart.Sample
+import io.github.al0new0lf.carscanner.ui.screens.ltr
 import io.github.al0new0lf.obd.AdapterIdentity
 import io.github.al0new0lf.obd.AdapterInfo
 import io.github.al0new0lf.obd.ConnectionLostException
@@ -256,8 +257,11 @@ data class ConsoleLine(val text: UiText, val kind: Kind) {
 enum class SendResult {
     Sent,
 
-    /** It changes the car: the user has to confirm it first. */
+    /** It changes the car: the user has to confirm it first (see [UiState.confirming]). */
     NeedsConfirmation,
+
+    /** Settings typed before no longer apply since the connection was lost: the Console says so, once. */
+    HeldBack,
 
     /** The connection has just dropped, or another command is still running. */
     NotSent,
@@ -297,6 +301,8 @@ data class UiState(
     val check: CheckState = CheckState(),
     val console: List<ConsoleLine> = emptyList(),
     val consoleBusy: Boolean = false,
+    /** What the user is asked to confirm before it changes the car. */
+    val confirming: PendingWrite? = null,
     /** Non-null while a trip is being recorded. */
     val recording: RecordingState? = null,
     val trips: List<TripSummary> = emptyList(),
@@ -443,6 +449,7 @@ class CarScanner(private val app: Application) {
     /** The activity is finishing (e.g. swiped away). A recording trip keeps the connection alive. */
     fun onUiDetached() {
         attachedUis = (attachedUis - 1).coerceAtLeast(0)
+        if (attachedUis == 0) cancelWrite()
         if (attachedUis == 0) stopBleScan()
         if (attachedUis == 0 && recorder == null) disconnect()
     }
@@ -575,6 +582,7 @@ class CarScanner(private val app: Application) {
             try {
                 val connected = newLink.connect { step -> setConnection(ConnectionState.Connecting(name, connectStepText(step))) }
                 keepSessionLog(attempt, newLink)
+                consoleSettings = ConsoleSettings()
                 attempt.outcome = SessionOutcome.Connected(connected.info.adapterVersion, connected.info.protocol)
                 publishAttempt()
                 _state.update { it.copy(adapter = null) }
@@ -678,6 +686,7 @@ class CarScanner(private val app: Application) {
         checkJob?.cancel()
         finishRecording()
         cancelPolling()
+        cancelWrite()
         session = null
         closeLink()
         setConnection(ConnectionState.Disconnected)
@@ -1132,9 +1141,27 @@ class CarScanner(private val app: Application) {
         launchDtcAction { session -> session.readDiagnostics(message = null) }
     }
 
-    /** Returns false if nothing was started, e.g. because the connection has just dropped. */
-    fun clearTroubleCodes(): Boolean = launchDtcAction { session ->
-        session.clearDiagnostics(onClear = whileSameCar(::onCleared), onConnectionLost = { onConnectionLost(session) })
+    /** Asks the user to confirm [clearTroubleCodes]. */
+    fun askToClearCodes() {
+        if (session != null) _state.update { it.copy(confirming = PendingWrite.ClearCodes) }
+    }
+
+    /** The user doesn't want what [UiState.confirming] asks about. */
+    fun cancelWrite() {
+        _state.update { it.copy(confirming = null) }
+    }
+
+    /**
+     * Only after [askToClearCodes] on the same connection. Returns false if nothing was started, e.g. because the
+     * connection has just dropped.
+     */
+    fun clearTroubleCodes(): Boolean {
+        if (_state.value.confirming != PendingWrite.ClearCodes) return false
+        val started = launchDtcAction { session ->
+            session.clearDiagnostics(onClear = whileSameCar(::onCleared), onConnectionLost = { onConnectionLost(session) })
+        }
+        if (started) cancelWrite()
+        return started
     }
 
     private fun launchDtcAction(action: suspend (ObdClient) -> DtcState): Boolean {
@@ -1533,29 +1560,70 @@ class CarScanner(private val app: Application) {
         monitorTests.forget(clear)
     }
 
+    /** The settings typed on the Console, on which it depends where its requests go. */
+    private var consoleSettings = ConsoleSettings()
+
     /**
      * Sends a command typed on the Console tab. One that changes the car (`04` clears the fault codes)
-     * is only sent once the user [confirmed] it.
+     * is only sent once the user [confirmed] it, on the connection where [UiState.confirming] asked about it.
      */
     fun sendRaw(text: String, confirmed: Boolean): SendResult {
         val session = session ?: return SendResult.NotSent
         val command = text.trim().uppercase()
         if (command.isEmpty() || _state.value.consoleBusy) return SendResult.NotSent
-        if (!confirmed && session.isWrite(command)) return SendResult.NeedsConfirmation
+        val settings = consoleSettings
+        if (settings.holdsBack(command)) {
+            val notice = uiText(R.string.msg_console_held_back, ltr(command), settings.lost.list())
+            consoleSettings = settings.copy(lost = emptyMap()) // the user knows now
+            val text = settings.destination(command)?.let { UiText.Joined(listOf(notice, it)) } ?: notice
+            appendConsole(ConsoleLine(text, ConsoleLine.Kind.Error))
+            return SendResult.HeldBack
+        }
+        val asked = _state.value.confirming as? PendingWrite.Typed
+        if (session.isWrite(command) && !(confirmed && asked?.command == command)) {
+            _state.update { it.copy(confirming = PendingWrite.Typed(command, settings.destination(command))) }
+            return SendResult.NeedsConfirmation
+        }
+        cancelWrite()
 
-        val asked = car
+        val askedCar = car
         scope.launch {
             appendConsole(ConsoleLine(rawText("> $command"), ConsoleLine.Kind.Sent), busy = true)
             val result = session.sendTyped(command, onConnectionLost = { onConnectionLost(session) })
-            if (car !== asked) return@launch // see whileSameCar
+            consoleSettings = if (session === this@CarScanner.session) {
+                consoleSettings.after(command, result.reply)
+            } else {
+                consoleSettings.connectionLost(sending = command)
+            }
+            if (car !== askedCar) return@launch // see whileSameCar
             result.clear?.let(::onCleared)
             appendConsole(result.line, busy = false)
         }
         return SendResult.Sent
     }
 
-    private fun appendConsole(line: ConsoleLine, busy: Boolean) {
+    private fun appendConsole(line: ConsoleLine, busy: Boolean = _state.value.consoleBusy) {
         _state.update { it.copy(console = (it.console + line).takeLast(500), consoleBusy = busy) }
+    }
+
+    /**
+     * The adapter's settings are gone with the connection, and so is what the user was asked to confirm: the
+     * next connection may be to another car. Says so, as neither may end unnoticed.
+     */
+    private fun endWhatWasTyped() {
+        when (val asked = _state.value.confirming) {
+            null -> Unit
+            PendingWrite.ClearCodes ->
+                _state.update { it.copy(dtc = it.dtc.copy(message = uiText(R.string.msg_codes_clear_not_confirmed))) }
+            is PendingWrite.Typed ->
+                appendConsole(ConsoleLine(uiText(R.string.msg_console_not_confirmed, ltr(asked.command)), ConsoleLine.Kind.Error))
+        }
+        cancelWrite()
+        if (consoleSettings.applied.isNotEmpty()) {
+            val text = uiText(R.string.msg_console_settings_lost, consoleSettings.applied.list())
+            appendConsole(ConsoleLine(text, ConsoleLine.Kind.Error))
+        }
+        consoleSettings = consoleSettings.connectionLost()
     }
 
     // ---- Helpers ----
@@ -1576,6 +1644,7 @@ class CarScanner(private val app: Application) {
         }
         publishAttempt()
         session = null
+        endWhatWasTyped()
         cancelPolling()
         _state.update { state ->
             state.copy(
