@@ -21,6 +21,8 @@ internal class SimulatedModule(
     private val obd: SimulatedEcu? = null,
     /** Answers fault code reads with "response pending" first, like a busy module. */
     private val slowFaultCodeRead: Boolean = false,
+    /** Identifiers whose data changes with time; null for one it doesn't have. */
+    private val liveIdentifier: (identifier: Int, nowMs: Long) -> List<Int>? = { _, _ -> null },
 ) {
     /** A UDS fault code: the J2012 code, its failure type byte and its status byte. */
     data class Dtc(val code: String, val failureType: Int, val status: Int)
@@ -48,7 +50,7 @@ internal class SimulatedModule(
         return when (service) {
             0x10 -> listOf(sessionControl(request))
             0x3E -> listOf(testerPresent(request))
-            0x22 -> listOf(readIdentifiers(request))
+            0x22 -> listOf(readIdentifiers(request, nowMs))
             0x19 -> {
                 val reply = readFaultCodes(request, nowMs)
                 if (slowFaultCodeRead && reply is Reply.Positive) {
@@ -83,11 +85,11 @@ internal class SimulatedModule(
     }
 
     /** `22 F1 87 F1 89` -> `62 F1 87 <data> F1 89 <data>`, leaving out identifiers it doesn't have. */
-    private fun readIdentifiers(request: List<Int>): Reply {
+    private fun readIdentifiers(request: List<Int>, nowMs: Long): Reply {
         if (request.size < 3 || request.size % 2 == 0) return Reply.Negative(0x22, NRC_INCORRECT_LENGTH)
         val data = request.drop(1).chunked(2).flatMap { (high, low) ->
             val did = (high shl 8) or low
-            identifiers[did]?.let { listOf(high, low) + it }.orEmpty()
+            (identifiers[did] ?: liveIdentifier(did, nowMs))?.let { listOf(high, low) + it }.orEmpty()
         }
         if (data.isEmpty()) return Reply.Negative(0x22, NRC_REQUEST_OUT_OF_RANGE)
         return Reply.Positive(listOf(0x62) + data)
@@ -166,6 +168,7 @@ internal class SimulatedModule(
                     (VIN_DID to SimulatedEcu.VIN.map { it.code }),
                 memory = engine.faultMemory,
                 obd = engine,
+                liveIdentifier = DemoCarValues(engine)::engineValue,
             ),
             SimulatedModule(
                 name = "Gearbox",
@@ -173,6 +176,7 @@ internal class SimulatedModule(
                 responseId = 0x7E9,
                 identifiers = identification("GEARBOX", "SIM0TCU0001", "0102"),
                 memory = FixedFaultMemory(emptyList()),
+                liveIdentifier = DemoCarValues(engine)::gearboxValue,
             ),
             SimulatedModule(
                 name = "ABS / ESP",
