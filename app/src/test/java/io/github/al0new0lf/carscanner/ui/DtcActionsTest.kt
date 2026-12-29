@@ -27,7 +27,7 @@ class DtcActionsTest {
      * still gets the commands in [carried], as when only the reply is lost. The connection drops for good
      * while waiting for the reply to [dropsAt].
      */
-    private class FaultyAdapter(private val car: ObdTransport) : ObdTransport by car {
+    internal class FaultyAdapter(private val car: ObdTransport) : ObdTransport by car {
         val replies = mutableMapOf<String, String?>()
         val carried = mutableSetOf<String>()
         var dropsAt: String? = null
