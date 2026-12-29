@@ -1,5 +1,10 @@
 package io.github.al0new0lf.carscanner.ui
 
+import io.github.al0new0lf.carscanner.check.Severity
+import io.github.al0new0lf.carscanner.check.UsedCarCheck
+import io.github.al0new0lf.carscanner.check.UsedCarReadings
+import io.github.al0new0lf.carscanner.check.Verdict
+import io.github.al0new0lf.carscanner.ui.screens.readinessVerdict
 import io.github.al0new0lf.obd.ConnectionLostException
 import io.github.al0new0lf.obd.NegativeResponseException
 import io.github.al0new0lf.obd.NoDataException
@@ -18,6 +23,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.time.LocalDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DtcActionsTest {
@@ -64,6 +70,25 @@ class DtcActionsTest {
     private suspend fun TestScope.connected(): ObdClient {
         adapter = FaultyAdapter(SimulatedElm327(DemoScenario.IBIZA_RUNNING, clock = { currentTime }))
         return ObdClient(adapter, ObdOptions(allowWrites = true)).also { it.connect() }
+    }
+
+    /** The engine (7E8) has nothing to report, but the gearbox (7E9) has a code and asks for the light. */
+    @Test
+    fun aLightTheGearboxAsksForIsOn() = runTest {
+        val client = connected()
+        adapter.replies["0101"] = "7E806410100076500\r7E906410181000000"
+        adapter.replies["03"] = "7E8024300\r7E90443010715"
+
+        val state = client.readDiagnostics(message = null)
+
+        assertEquals(listOf("P0715"), state.report!!.stored)
+        assertEquals("Check-engine light ON (1 stored code)", readinessVerdict(state.readiness!!).headline.inEnglish())
+        val check = UsedCarCheck(UsedCarReadings(state.report, state.readiness), LocalDateTime.of(2026, 12, 20, 15, 46))
+        assertEquals(Verdict.ProblemsFound, check.verdict)
+        val light = check.findings.first()
+        assertEquals(Severity.Problem, light.severity)
+        assertEquals("Check-engine light is on", light.title.inEnglish())
+        assertEquals("One of the car's computers has confirmed a fault.", light.detail.inEnglish())
     }
 
     @Test

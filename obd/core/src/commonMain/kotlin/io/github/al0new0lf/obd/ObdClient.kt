@@ -278,17 +278,29 @@ public class ObdClient(
 
     /**
      * Readiness monitors (mode 01 PID 01) with warm-ups (PID 30) and distance (PID 31) since the
-     * codes were cleared. Null if the ECU didn't answer.
+     * codes were cleared. Null if no ECU answered.
+     *
+     * With several ECUs answering, the light is on if one of them asks for it, the stored codes are
+     * added up, and a monitor is complete if it is in every ECU that has it. Warm-ups and distance are
+     * the engine's.
      */
     public suspend fun readReadiness(): Readiness? {
-        val status = dataOrNull(0x01, 0x01)?.drop(2)?.takeIf { it.size >= 4 } ?: return null
+        val ecus = try {
+            request(0x01, 0x01)
+        } catch (e: ConnectionLostException) {
+            throw e
+        } catch (_: ObdException) {
+            return null
+        }
+        val statuses = ecus.sortedBy { it.ecu }.map { it.data.drop(2) }.filter { it.size >= 4 }
+        if (statuses.isEmpty()) return null
         val warmUps = if (0x30 in supportedPids) dataOrNull(0x01, 0x30)?.getOrNull(2) else null
         val km = if (0x31 in supportedPids) {
             dataOrNull(0x01, 0x31)?.takeIf { it.size >= 4 }?.let { it[2] * 256 + it[3] }
         } else {
             null
         }
-        return Readiness.parse(status, warmUps, km)
+        return Readiness.combine(statuses.map { Readiness.parse(it, warmUps, km) })
     }
 
     /**

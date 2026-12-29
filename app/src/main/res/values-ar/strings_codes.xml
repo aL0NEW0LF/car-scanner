@@ -26,7 +26,7 @@
     <string name="codes_freeze_frame_values_unknown">تعذّرت قراءة قيمها.</string>
 
     <string name="codes_readiness_title">مراقبات الجاهزية</string>
-    <string name="codes_readiness_intro">الاختبارات الذاتية للانبعاثات في وحدة التحكم في المحرك. تقرؤها مراكز الفحص عبر OBD.</string>
+    <string name="codes_readiness_intro">الاختبارات الذاتية للانبعاثات في السيارة. تقرؤها مراكز الفحص عبر OBD.</string>
     <plurals name="codes_mil_on">
         <item quantity="zero">ضوء فحص المحرك مضاء (لا رموز مخزَّنة)</item>
         <item quantity="one">ضوء فحص المحرك مضاء (رمز واحد مخزَّن)</item>
