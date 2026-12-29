@@ -58,6 +58,7 @@ import io.github.al0new0lf.carscanner.trip.TripRecordingService
 import io.github.al0new0lf.carscanner.trip.TripStore
 import io.github.al0new0lf.carscanner.trip.TripSummary
 import io.github.al0new0lf.carscanner.ui.chart.Sample
+import io.github.al0new0lf.obd.AdapterIdentity
 import io.github.al0new0lf.obd.AdapterInfo
 import io.github.al0new0lf.obd.ConnectionLostException
 import io.github.al0new0lf.obd.EcuNotRespondingException
@@ -74,6 +75,7 @@ import io.github.al0new0lf.obd.Readiness
 import io.github.al0new0lf.obd.RecordingTransport
 import io.github.al0new0lf.obd.TroubleCodes
 import io.github.al0new0lf.obd.UnansweredModule
+import io.github.al0new0lf.obd.identifyAdapter
 import io.github.al0new0lf.obd.scanModulesWithReport
 import io.github.al0new0lf.obd.android.BleConnector
 import io.github.al0new0lf.obd.android.BleScanner
@@ -257,6 +259,8 @@ data class UiState(
     /** Android lets the app reach a Wi-Fi adapter; from Android 17 on, only once the user allowed it. */
     val localNetworkAllowed: Boolean = false,
     val connection: ConnectionState = ConnectionState.Disconnected,
+    /** What the adapter in use, or last used, is and can do; null until it was asked, just after connecting. */
+    val adapter: AdapterIdentity? = null,
     /** Supported dashboard PIDs in the user's order. */
     val dashboardPids: List<LivePid> = emptyList(),
     val live: Map<Int, LiveReading> = emptyMap(),
@@ -338,6 +342,7 @@ class CarScanner(private val app: Application) {
         var outcome: SessionOutcome = SessionOutcome.Unfinished
     }
     private var connectJob: Job? = null
+    private var identifyJob: Job? = null
     private var pollJob: Job? = null
     private var moduleScanJob: Job? = null
     private var carDataJob: Job? = null
@@ -549,6 +554,7 @@ class CarScanner(private val app: Application) {
                 _state.update {
                     it.copy(
                         connection = ConnectionState.Connected(name, connected.info),
+                        adapter = null,
                         dashboardPids = supportedDashboardPids(connected),
                         live = emptyMap(),
                         history = emptyMap(),
@@ -567,6 +573,7 @@ class CarScanner(private val app: Application) {
                         console = emptyList(),
                     )
                 }
+                identifyAdapter(connected.client)
             } catch (e: CancellationException) {
                 closeLink(newLink)
                 // The log may show why the user didn't want to wait. This can come seconds after the
@@ -595,6 +602,26 @@ class CarScanner(private val app: Application) {
         if (link.wasOpened) attempt.recorder = link.recorder
     }
 
+    /**
+     * Finds out what the adapter can do, while the Live tab already reads values. Asked once per connection: a
+     * reconnection finds the same adapter, and one that drops the link over these questions must not get them
+     * again.
+     */
+    private fun identifyAdapter(client: ObdClient) {
+        identifyJob = scope.launch {
+            val identity = try {
+                client.identifyAdapter()
+            } catch (_: ConnectionLostException) {
+                onConnectionLost(client)
+                return@launch
+            }
+            if (client !== session) return@launch
+            attempt?.let { a -> (a.outcome as? SessionOutcome.Connected)?.let { a.outcome = it.copy(identity = identity) } }
+            publishAttempt()
+            _state.update { it.copy(adapter = identity) }
+        }
+    }
+
     private fun supportedDashboardPids(connected: LinkSession): List<LivePid> =
         inUserOrder(availableDashboardPids(connected.info))
 
@@ -602,6 +629,7 @@ class CarScanner(private val app: Application) {
     fun disconnect() {
         connectJob?.cancel()
         reconnectJob?.cancel()
+        identifyJob?.cancel()
         moduleScanJob?.cancel()
         carDataJob?.cancel()
         checkJob?.cancel()
@@ -1384,7 +1412,11 @@ class CarScanner(private val app: Application) {
                 session = restored.client
                 carSilence?.onReconnected()
                 // A report describes the connection in use; the drop stays visible in the session log.
-                attempt?.outcome = SessionOutcome.Connected(restored.info.adapterVersion, restored.info.protocol)
+                attempt?.outcome = SessionOutcome.Connected(
+                    restored.info.adapterVersion,
+                    restored.info.protocol,
+                    identity = _state.value.adapter,
+                )
                 publishAttempt()
                 _state.update {
                     it.copy(

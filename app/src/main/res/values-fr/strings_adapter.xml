@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapter_type">Type d’adaptateur\u00A0: %1$s</string>
+    <string name="adapter_type_elm327">Type d’adaptateur\u00A0: ELM327 ou compatible</string>
+    <string name="adapter_type_clone">Type d’adaptateur\u00A0: semble être un clone d’ELM327, comme la plupart des adaptateurs bon marché</string>
+
+    <string name="adapter_warning_offset_scan">Cet adaptateur ne prend pas en charge le contrôle de flux personnalisé\u00A0: pour les calculateurs dont les deux adresses n’ont pas 8 d’écart (comme 714/77E), le nom et les longues listes de codes défaut peuvent manquer.</string>
+    <string name="adapter_warning_offset_car_data">Cet adaptateur ne prend pas en charge le contrôle de flux personnalisé, nécessaire aux longues réponses de certains calculateurs de cette voiture\u00A0: quelques valeurs peuvent manquer.</string>
+    <string name="adapter_warning_extended_car_data">Cet adaptateur ne prend pas en charge l’adressage étendu, nécessaire pour certains calculateurs de cette voiture\u00A0: leurs valeurs ne peuvent pas être lues avec lui.</string>
+</resources>

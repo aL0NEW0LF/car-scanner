@@ -200,6 +200,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
                 AppTab.Modules -> ModulesScreen(
                     modules = state.modules,
                     connected = state.connection is ConnectionState.Connected,
+                    adapter = state.adapter,
                     onScan = scanner::scanModules,
                     onStop = scanner::stopModuleScan,
                     onAddAddress = scanner::addModuleAddress,
@@ -218,6 +219,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
                 AppTab.CarData -> CarDataScreen(
                     carData = state.carData,
                     connected = state.connection is ConnectionState.Connected,
+                    adapter = state.adapter,
                     onLoadVehicles = scanner::loadVehicles,
                     onChooseVehicle = scanner::chooseVehicle,
                     onUpdate = scanner::updateSignalSet,
