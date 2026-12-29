@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown on the Modules tab in place of a scan from before fault codes were cleared. -->
+    <string name="msg_modules_cleared">Fault codes were cleared, so the last scan is no longer shown. Scan again to see what the modules report now.</string>
+    <string name="msg_modules_maybe_cleared">Fault codes may have been cleared, so the last scan is no longer shown. Scan again to see.</string>
+    <!-- The same for the detailed self-test results on the Codes tab. -->
+    <string name="msg_detailed_tests_cleared">Fault codes were cleared, which resets these results too, so those from before are no longer shown.</string>
+    <string name="msg_detailed_tests_maybe_cleared">Fault codes may have been cleared, which resets these results too, so those from before are no longer shown.</string>
+    <!-- Above a used-car check made before fault codes were cleared, on screen and in the shared report. -->
+    <string name="check_cleared_after">Fault codes were cleared after this check: it shows what the car reported before that.</string>
+    <string name="check_maybe_cleared_after">Fault codes may have been cleared after this check: it may not show what the car reports now.</string>
+    <!-- In place of the result of a check during which they were cleared. -->
+    <string name="msg_check_cleared_during">Fault codes were cleared during the check, so its result isn\'t shown: part of it was from before. Check again.</string>
+    <string name="msg_check_maybe_cleared_during">Fault codes may have been cleared during the check, so its result isn\'t shown: part of it may be from before. Check again.</string>
+</resources>

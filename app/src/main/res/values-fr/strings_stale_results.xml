@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="msg_modules_cleared">Des codes défaut ont été effacés\u00A0: la dernière recherche n’est donc plus affichée. Relancez-la pour voir ce que les calculateurs indiquent maintenant.</string>
+    <string name="msg_modules_maybe_cleared">Des codes défaut ont peut-être été effacés\u00A0: la dernière recherche n’est donc plus affichée. Relancez-la pour vérifier.</string>
+    <string name="msg_detailed_tests_cleared">Des codes défaut ont été effacés, ce qui réinitialise aussi ces résultats\u00A0: les précédents ne sont donc plus affichés.</string>
+    <string name="msg_detailed_tests_maybe_cleared">Des codes défaut ont peut-être été effacés, ce qui réinitialise aussi ces résultats\u00A0: les précédents ne sont donc plus affichés.</string>
+    <string name="check_cleared_after">Des codes défaut ont été effacés après ce contrôle\u00A0: il montre ce que la voiture indiquait avant.</string>
+    <string name="check_maybe_cleared_after">Des codes défaut ont peut-être été effacés après ce contrôle\u00A0: il ne montre peut-être pas ce que la voiture indique maintenant.</string>
+    <string name="msg_check_cleared_during">Des codes défaut ont été effacés pendant le contrôle\u00A0: son résultat n’est pas affiché, car une partie date d’avant. Refaites le contrôle.</string>
+    <string name="msg_check_maybe_cleared_during">Des codes défaut ont peut-être été effacés pendant le contrôle\u00A0: son résultat n’est pas affiché, car une partie date peut-être d’avant. Refaites le contrôle.</string>
+</resources>

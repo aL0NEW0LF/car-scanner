@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="msg_modules_cleared">مُسحت رموز أعطال، لذلك لم تعد نتائج البحث الأخير معروضة. أعد البحث لمعرفة ما تُبلغ عنه وحدات التحكم الآن.</string>
+    <string name="msg_modules_maybe_cleared">ربما مُسحت رموز أعطال، لذلك لم تعد نتائج البحث الأخير معروضة. أعد البحث للتحقق.</string>
+    <string name="msg_detailed_tests_cleared">مُسحت رموز أعطال، وهذا يعيد ضبط هذه النتائج أيضًا، لذلك لم تعد النتائج السابقة معروضة.</string>
+    <string name="msg_detailed_tests_maybe_cleared">ربما مُسحت رموز أعطال، وهذا يعيد ضبط هذه النتائج أيضًا، لذلك لم تعد النتائج السابقة معروضة.</string>
+    <string name="check_cleared_after">مُسحت رموز أعطال بعد هذا الفحص: فهو يعرض ما كانت السيارة تُبلغ عنه قبل ذلك.</string>
+    <string name="check_maybe_cleared_after">ربما مُسحت رموز أعطال بعد هذا الفحص: فقد لا يعرض ما تُبلغ عنه السيارة الآن.</string>
+    <string name="msg_check_cleared_during">مُسحت رموز أعطال أثناء الفحص، لذلك لا تُعرض نتيجته: جزء منها يعود إلى ما قبل المسح. أعد الفحص.</string>
+    <string name="msg_check_maybe_cleared_during">ربما مُسحت رموز أعطال أثناء الفحص، لذلك لا تُعرض نتيجته: قد يعود جزء منها إلى ما قبل المسح. أعد الفحص.</string>
+</resources>

@@ -71,11 +71,11 @@ internal class MonitorTestsReader(
         job?.cancel()
     }
 
-    /** Stops, and drops the results: clearing the fault codes resets them in the car, for example. */
-    fun forget() {
+    /** Stops, and drops the results: [clear] reset them in the car, or may have. */
+    fun forget(clear: TypedClear) {
         val running = job
         job = null
         running?.cancel()
-        update { MonitorTestsState() }
+        update { after(clear) }
     }
 }
