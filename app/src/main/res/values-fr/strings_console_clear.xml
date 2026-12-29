@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="msg_console_write_unconfirmed">La voiture n’a pas confirmé la commande\u00A0: %1$s. Impossible de savoir si elle l’a exécutée.</string>
+    <string name="msg_codes_cleared_from_console">Les codes défaut ont été effacés depuis la console\u00A0: ceux lus auparavant ne sont donc plus affichés. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0» pour voir ce que la voiture indique maintenant.</string>
+    <string name="msg_codes_maybe_cleared_from_console">Une commande envoyée depuis la console a peut-être effacé les codes défaut\u00A0: ceux lus auparavant ne sont donc plus affichés. Laissez le contact mis et appuyez sur «\u00A0Lire\u00A0» pour vérifier.</string>
+    <string name="msg_modules_cleared_from_console">Des codes défaut ont été effacés depuis la console\u00A0: la dernière recherche n’est donc plus affichée. Relancez-la pour voir ce que les calculateurs indiquent maintenant.</string>
+    <string name="msg_modules_maybe_cleared_from_console">Une commande envoyée depuis la console a peut-être effacé des codes défaut\u00A0: la dernière recherche n’est donc plus affichée. Relancez-la pour vérifier.</string>
+</resources>

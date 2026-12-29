@@ -1,0 +1,120 @@
+package io.github.al0new0lf.carscanner.ui
+
+import io.github.al0new0lf.carscanner.R
+import io.github.al0new0lf.obd.ConnectionLostException
+import io.github.al0new0lf.obd.ObdClient
+import io.github.al0new0lf.obd.ObdException
+import io.github.al0new0lf.obd.ObdTimeoutException
+import java.util.Locale
+
+/** What a command typed on the Console did: [line] says it there; [clear] is set if it may have cleared fault codes. */
+internal class TypedResult(val line: ConsoleLine, val clear: TypedClear?)
+
+/**
+ * A command typed on the Console that cleared fault codes, or may have if it isn't [confirmed]: the codes
+ * read before it no longer describe the car. A plain class, so that two of them are never equal.
+ */
+internal class TypedClear(val service: Int, val confirmed: Boolean)
+
+/** OBD-II: the codes of the emissions ECUs, which the Codes tab shows. */
+private const val CLEAR_OBD_CODES = 0x04
+
+/** UDS and KWP2000: those of the modules it is sent to, the engine's maybe among them. */
+private const val CLEAR_MODULE_CODES = 0x14
+
+/** Sends [command], which the user confirmed if it changes the car. If the connection drops, calls [onConnectionLost]. */
+internal suspend fun ObdClient.sendTyped(command: String, onConnectionLost: () -> Unit): TypedResult {
+    val sent = command.filterNot { it.isWhitespace() }.uppercase()
+    val service = clearingService(sent)
+    val unconfirmed = service?.let { TypedClear(it, confirmed = false) }
+    fun failed(message: UiText, clear: TypedClear? = null) = TypedResult(ConsoleLine(message, ConsoleLine.Kind.Error), clear)
+
+    return try {
+        val reply = sendRaw(command)
+        val text = if (reply.isBlank()) uiText(R.string.msg_console_empty_reply) else rawText(reply)
+        TypedResult(ConsoleLine(text, ConsoleLine.Kind.Reply), service?.let { clearFromReply(it, reply) })
+    } catch (_: ConnectionLostException) {
+        onConnectionLost()
+        // The car may have carried it out, with only its reply lost.
+        failed(uiText(if (isWrite(command)) R.string.msg_console_write_connection_lost else R.string.msg_connection_lost), unconfirmed)
+    } catch (e: ObdTimeoutException) {
+        // The same, unless it is a setting sent before the command that got no reply.
+        if (e.command == sent && isWrite(command)) {
+            failed(uiText(R.string.msg_console_write_unconfirmed, failureReason(e)), unconfirmed)
+        } else {
+            failed(consoleFailedMessage(e))
+        }
+    } catch (e: ObdException) {
+        failed(consoleFailedMessage(e))
+    } catch (e: IllegalArgumentException) {
+        failed(commandNotSentText(e.message ?: e.toString()))
+    }
+}
+
+/** The service [command] asks for, if it clears fault codes. */
+private fun clearingService(command: String): Int? = when (command.take(2)) {
+    "04" -> CLEAR_OBD_CODES
+    "14" -> CLEAR_MODULE_CODES
+    else -> null
+}
+
+/** What [reply], the adapter's lines, says about clearing codes with [service]; null if none were cleared. */
+internal fun clearFromReply(service: Int, reply: String): TypedClear? {
+    val lines = reply.uppercase().lines().map { line -> line.filterNot { it.isWhitespace() } }.filter { it.isNotEmpty() }
+    val positive = "%02X".format(Locale.ROOT, service + 0x40)
+    val refusal = "7F%02X".format(Locale.ROOT, service)
+    // 78 only asks to wait for the real answer.
+    fun isRefusal(line: String) = replyData(line)?.let { it.startsWith(refusal) && it.substring(refusal.length).take(2) != "78" } == true
+    return when {
+        // With several ECUs, one that cleared its codes is enough.
+        lines.any { replyData(it)?.startsWith(positive) == true } -> TypedClear(service, confirmed = true)
+        // The adapter didn't understand the command, so the car never got it.
+        lines == listOf("?") -> null
+        lines.isNotEmpty() && lines.all(::isRefusal) -> null
+        // An error, or NO DATA: the ECU may have done it and answered too late, or not at all.
+        else -> TypedClear(service, confirmed = false)
+    }
+}
+
+/**
+ * The bytes an ECU sent in [line], without the header, length and checksum that the adapter shows around
+ * them; null if there are none. Only for replies of one frame, as these all are.
+ */
+private fun replyData(line: String): String? {
+    if (line.any { it !in '0'..'9' && it !in 'A'..'F' }) return null
+    return when {
+        line.length % 2 == 1 -> singleFrameData(line.drop(3)) // CAN, 11-bit header
+        line.startsWith("18DA") -> singleFrameData(line.drop(8)) // CAN, 29-bit header
+        line.length >= 10 -> line.drop(6).dropLast(2) // K-line and J1850: 3 bytes of header, a checksum
+        else -> line // an adapter that can't show headers
+    }
+}
+
+/** What follows the length byte of a CAN frame; the rest is padding. */
+private fun singleFrameData(frame: String): String? {
+    val length = frame.take(2).toIntOrNull(16)?.takeIf { it in 1..7 } ?: return null
+    return frame.drop(2).take(length * 2)
+}
+
+/** What the Codes tab shows once [clear] was sent, null if nothing was: no codes read before it. */
+internal fun DtcState.after(clear: TypedClear?): DtcState {
+    if (clear == null || report == null) return this
+    // A module's 14 was maybe for the engine too, maybe not.
+    val cleared = clear.confirmed && clear.service == CLEAR_OBD_CODES
+    return copy(
+        report = null,
+        freezeFrame = null,
+        readiness = null,
+        message = uiText(if (cleared) R.string.msg_codes_cleared_from_console else R.string.msg_codes_maybe_cleared_from_console),
+    )
+}
+
+/** The same for the Modules tab, whose codes only a 14 is meant for. */
+internal fun ModulesState.after(clear: TypedClear?): ModulesState {
+    if (clear == null || clear.service != CLEAR_MODULE_CODES || results == null) return this
+    return copy(
+        results = null,
+        unanswered = emptyList(),
+        message = uiText(if (clear.confirmed) R.string.msg_modules_cleared_from_console else R.string.msg_modules_maybe_cleared_from_console),
+    )
+}
