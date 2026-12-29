@@ -6,9 +6,11 @@ import io.github.al0new0lf.carscanner.check.UsedCarReadings
 import io.github.al0new0lf.carscanner.check.Verdict
 import io.github.al0new0lf.carscanner.ui.screens.readinessVerdict
 import io.github.al0new0lf.obd.ConnectionLostException
+import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.NegativeResponseException
 import io.github.al0new0lf.obd.NoDataException
 import io.github.al0new0lf.obd.ObdClient
+import io.github.al0new0lf.obd.ObdException
 import io.github.al0new0lf.obd.ObdOptions
 import io.github.al0new0lf.obd.ObdTransport
 import io.github.al0new0lf.obd.simulator.DemoScenario
@@ -65,7 +67,11 @@ class DtcActionsTest {
     private lateinit var adapter: FaultyAdapter
     private var connectionsLost = 0
 
-    private suspend fun ObdClient.clearDiagnostics() = clearDiagnostics(onConnectionLost = { connectionsLost++ })
+    /** What the clears told the other tabs: true: cleared, false: maybe. */
+    private val clears = mutableListOf<Boolean>()
+
+    private suspend fun ObdClient.clearDiagnostics() =
+        clearDiagnostics(onClear = { clears += it.confirmed }, onConnectionLost = { connectionsLost++ })
 
     private suspend fun TestScope.connected(): ObdClient {
         adapter = FaultyAdapter(SimulatedElm327(DemoScenario.IBIZA_RUNNING, clock = { currentTime }))
@@ -203,7 +209,48 @@ class DtcActionsTest {
         assertEquals(1, connectionsLost)
     }
 
-    /** These say that nothing was cleared; the screen has its own messages for them. */
+    /** The other tabs keep what they read only if the codes certainly weren't cleared. */
+    @Test
+    fun tellsTheOtherTabsWhetherTheCodesWereCleared() = runTest {
+        suspend fun outcome(fault: FaultyAdapter.() -> Unit): Boolean? {
+            val client = connected()
+            client.module(ModuleAddress(0x7E1, 0x7E9)).readFaultCodes() // so that a setting comes before the 04
+            adapter.fault()
+            clears.clear()
+            try {
+                client.clearDiagnostics()
+            } catch (_: ObdException) {
+            }
+            assertTrue(clears.size <= 1)
+            return clears.singleOrNull()
+        }
+        assertEquals(true, outcome { })
+        assertEquals("read back or not", true, outcome { replies["03"] = "NO DATA" })
+        assertEquals("one of two ECUs did", true, outcome { replies["04"] = "7E80144\r7E9037F0422" })
+
+        assertEquals("no complete reply", false, outcome { replies["04"] = null })
+        assertEquals(false, outcome { replies["04"] = "CAN ERROR" })
+        assertEquals(false, outcome { replies["04"] = "NO DATA" })
+        assertEquals(false, outcome { dropsAt = "04" })
+
+        assertNull("refused", outcome { replies["04"] = "7E8037F0422" })
+        assertNull("not understood by the adapter", outcome { replies["04"] = "?" })
+        assertNull("never sent", outcome { replies["ATSH7DF"] = null })
+        assertNull("never sent", outcome { replies["ATSH7DF"] = "?" })
+    }
+
+    /** Reading the codes again takes a while: meanwhile, the other tabs must not show the old ones. */
+    @Test
+    fun tellsTheOtherTabsBeforeReadingTheCodesAgain() = runTest {
+        val client = connected()
+        adapter.dropsAt = "03"
+        var lostBefore = -1
+        client.clearDiagnostics(onClear = { lostBefore = connectionsLost }, onConnectionLost = { connectionsLost++ })
+        assertEquals(0, lostBefore)
+        assertEquals(1, connectionsLost)
+    }
+
+    /** The screen has its own messages for these. */
     @Test
     fun aRefusalAndSilenceAreLeftToTheCaller() = runTest {
         val client = connected()

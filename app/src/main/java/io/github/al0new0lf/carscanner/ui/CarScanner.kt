@@ -1111,8 +1111,7 @@ class CarScanner(private val app: Application) {
 
     /** Returns false if nothing was started, e.g. because the connection has just dropped. */
     fun clearTroubleCodes(): Boolean = launchDtcAction { session ->
-        monitorTests.forget() // The car resets them too.
-        session.clearDiagnostics(onConnectionLost = { onConnectionLost(session) })
+        session.clearDiagnostics(onClear = ::onCleared, onConnectionLost = { onConnectionLost(session) })
     }
 
     private fun launchDtcAction(action: suspend (ObdClient) -> DtcState): Boolean {
@@ -1134,8 +1133,8 @@ class CarScanner(private val app: Application) {
             } catch (e: ObdException) {
                 _state.value.dtc.copy(loading = false, message = requestFailedMessage(e, R.string.msg_car_refused_the_request))
             }
-            // Codes cleared from the Console during the read may be in it.
-            _state.update { it.copy(dtc = result.after(lastTypedClear.takeIf { clear -> clear !== clearBefore })) }
+            // Codes cleared from the Console during the read may be in it. The Codes tab's own clear comes before its read.
+            _state.update { it.copy(dtc = result.after(lastTypedClear?.takeIf { clear -> clear !== clearBefore && clear.typed })) }
         }
         return true
     }
@@ -1422,6 +1421,7 @@ class CarScanner(private val app: Application) {
         val session = session ?: return
         if (checkJob?.isActive == true) return
         val candidates = moduleCandidates(session.obdModules, _state.value.modules, session::canReach).toCheck
+        val clearBefore = lastTypedClear
         checkJob = scope.launch {
             updateCheck { CheckState(running = true, step = uiText(R.string.msg_check_step_codes)) }
             try {
@@ -1460,7 +1460,10 @@ class CarScanner(private val app: Application) {
                     engine = engineAddress(session.obdModules),
                 )
                 val distanceUnit = _state.value.settings.units.distance
-                updateCheck { copy(result = UsedCarCheck(readings, LocalDateTime.now(), distanceUnit)) }
+                updateCheck {
+                    copy(result = UsedCarCheck(readings, LocalDateTime.now(), distanceUnit))
+                        .after(lastTypedClear.takeIf { it !== clearBefore })
+                }
             } catch (e: CancellationException) {
                 updateCheck { copy(message = uiText(R.string.msg_check_stopped)) }
                 throw e
@@ -1491,8 +1494,15 @@ class CarScanner(private val app: Application) {
 
     // ---- Console ----
 
-    /** The latest command typed that may have cleared fault codes, for the reads running meanwhile. */
+    /** The latest clear of fault codes, from here or the Codes tab, that may have worked: for the reads running meanwhile. */
     private var lastTypedClear: TypedClear? = null
+
+    /** Results read before [clear] no longer describe the car. */
+    private fun onCleared(clear: TypedClear) {
+        lastTypedClear = clear
+        _state.update { it.after(clear) }
+        monitorTests.forget(clear)
+    }
 
     /**
      * Sends a command typed on the Console tab. One that changes the car (`04` clears the fault codes)
@@ -1507,11 +1517,7 @@ class CarScanner(private val app: Application) {
         scope.launch {
             appendConsole(ConsoleLine(rawText("> $command"), ConsoleLine.Kind.Sent), busy = true)
             val result = session.sendTyped(command, onConnectionLost = { onConnectionLost(session) })
-            result.clear?.let { clear ->
-                lastTypedClear = clear
-                _state.update { it.copy(dtc = it.dtc.after(clear), modules = it.modules.after(clear)) }
-                monitorTests.forget() // As after a clear from the Codes tab.
-            }
+            result.clear?.let(::onCleared)
             appendConsole(result.line, busy = false)
         }
         return SendResult.Sent

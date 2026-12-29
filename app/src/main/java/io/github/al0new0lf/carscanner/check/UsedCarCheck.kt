@@ -95,6 +95,8 @@ data class UsedCarCheck(
     val readings: UsedCarReadings,
     val takenAt: LocalDateTime,
     val distanceUnit: DistanceUnit = DistanceUnit.Kilometers,
+    /** Says that fault codes were cleared since, or may have been: the car no longer reports all of this. */
+    val clearedAfter: UiText? = null,
 ) {
     /** Most serious first. */
     val findings: List<Finding> = assessUsedCar(readings, distanceUnit)
@@ -331,6 +333,10 @@ fun usedCarReportText(
     val r = check.readings
     appendLine(words(R.string.check_report_title, check.takenAt.format(REPORT_DATE)))
     appendLine()
+    check.clearedAfter?.let {
+        appendLine("${Severity.Caution.symbol} ${words(it)}")
+        appendLine()
+    }
     appendLine(words(R.string.check_report_result, uiText(check.verdict.headline)))
     for (finding in check.findings) {
         appendLine()

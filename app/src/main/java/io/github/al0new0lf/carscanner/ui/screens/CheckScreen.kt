@@ -86,6 +86,8 @@ fun CheckScreen(
         check.message?.let { message -> item { Text(message.asString(), style = MaterialTheme.typography.bodyMedium) } }
 
         check.result?.let { result ->
+            // First, so that nobody takes the verdict for the car's present state.
+            result.clearedAfter?.let { item { ClearedAfterCard(it.asString()) } }
             item { VerdictCard(result) }
             items(result.findings) { FindingRow(it) }
             if (vin != null) {
@@ -105,6 +107,19 @@ fun CheckScreen(
             }
             item { Muted(stringResource(R.string.check_limits)) }
         }
+    }
+}
+
+@Composable
+private fun ClearedAfterCard(text: String) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
     }
 }
 

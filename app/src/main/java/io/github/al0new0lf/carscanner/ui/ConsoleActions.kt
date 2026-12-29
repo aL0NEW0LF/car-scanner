@@ -12,12 +12,13 @@ internal class TypedResult(val line: ConsoleLine, val clear: TypedClear?)
 
 /**
  * A command typed on the Console that cleared fault codes, or may have if it isn't [confirmed]: the codes
- * read before it no longer describe the car. A plain class, so that two of them are never equal.
+ * read before it no longer describe the car. The Codes tab's button makes one too, not [typed]. A plain
+ * class, so that two of them are never equal.
  */
-internal class TypedClear(val service: Int, val confirmed: Boolean)
+internal class TypedClear(val service: Int, val confirmed: Boolean, val typed: Boolean = true)
 
 /** OBD-II: the codes of the emissions ECUs, which the Codes tab shows. */
-private const val CLEAR_OBD_CODES = 0x04
+internal const val CLEAR_OBD_CODES = 0x04
 
 /** UDS and KWP2000: those of the modules it is sent to, the engine's maybe among them. */
 private const val CLEAR_MODULE_CODES = 0x14
@@ -93,6 +94,8 @@ private fun singleFrameData(frame: String): String? {
 /** What the Codes tab shows once [clear] was sent, null if nothing was: no codes read before it. */
 internal fun DtcState.after(clear: TypedClear?): DtcState {
     if (clear == null || report == null) return this
+    // The Codes tab's own button says itself what became of the codes.
+    if (!clear.typed) return copy(report = null, freezeFrame = null, readiness = null)
     // A module's 14 was maybe for the engine too, maybe not.
     val cleared = clear.confirmed && clear.service == CLEAR_OBD_CODES
     return copy(
@@ -103,12 +106,19 @@ internal fun DtcState.after(clear: TypedClear?): DtcState {
     )
 }
 
-/** The same for the Modules tab, whose codes only a 14 is meant for. */
+/** The same for the Modules tab: a 14 is meant for its codes, and a 04 clears the engine's, which are among them. */
 internal fun ModulesState.after(clear: TypedClear?): ModulesState {
-    if (clear == null || clear.service != CLEAR_MODULE_CODES || results == null) return this
+    if (clear == null || results == null) return this
     return copy(
         results = null,
         unanswered = emptyList(),
-        message = uiText(if (clear.confirmed) R.string.msg_modules_cleared_from_console else R.string.msg_modules_maybe_cleared_from_console),
+        message = uiText(
+            when {
+                clear.typed && clear.confirmed -> R.string.msg_modules_cleared_from_console
+                clear.typed -> R.string.msg_modules_maybe_cleared_from_console
+                clear.confirmed -> R.string.msg_modules_cleared
+                else -> R.string.msg_modules_maybe_cleared
+            },
+        ),
     )
 }
