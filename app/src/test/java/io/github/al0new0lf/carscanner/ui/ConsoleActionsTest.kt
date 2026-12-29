@@ -158,6 +158,90 @@ class ConsoleActionsTest {
         assertEquals(ModulesState(scanning = true), ModulesState(scanning = true).after(clear))
     }
 
+    @Test
+    fun findsTheClearInEveryCommandThatCanCarryOne() {
+        val clears = mapOf(
+            // The digit after the request is how many replies the adapter waits for.
+            0x04 to listOf(
+                "04", "041", "STPXD:04", "STPXH:7DF,D:04,R:1", "STPXD:04,H:7DF", "STPXH:686AF1,D:04,T:50,R:0", "STPXH:7E0,X:F1,D:04",
+                "ATWMC133F104", "ATWM686AF104", "ATWM8033F10104", // the last with the length in a byte of its own
+                "STIFI25,25,C133F104E9", "STPPMA250,7DF,04", "STPPMA250,7DF,0104", "ATFCSD0104",
+            ),
+            0x14 to listOf(
+                "14FFFFFF", "14FFFFFF1", "14FF00", "STPXH:7E0,D:14FFFFFF", "STPXD:14FF00,H:8410F1",
+                "ATWM8310F114FF00", "STIFI25,25,8310F114FF0097", "STPPMA2000,7E0,14FFFFFF", "STPPMA2000,7E0,0414FFFFFF", "ATFCSD0414FFFFFF",
+            ),
+        )
+        for ((service, commands) in clears) {
+            for (command in commands) assertEquals(command, service, clearingCommand(command)?.service)
+        }
+
+        val others = listOf(
+            "03", "0104", "0114", "0204001", "220414", "190214", "ATRV", "ATST14", "ATSH714", "ATCRA414", "ATCEA14", "ATSW04", "STI", "STP14", "STPTO14",
+            "STPXH:7E0,D:0104", "STPXH:7E0,D:0114", "STPXH:714,D:03", "STPXH:04,D:03,T:14", "STPXD:03,X:04,R:14", "STPXH:7E0,D:220414", "STPXH:7E0,D:",
+            "STPXH:7DF,L:04", "STPXL:14,R:1", // the adapter then asks for the data, typed as the next command
+            "ATWM686AF10104", "ATWM1404F13E", "ATWM8014F1013E", "STIFI25,25,C133F18166", "STIFI04,14,C133F18166",
+            "STPPMA2000,7E0,3E00", "STPPMA2000,7E0,023E00", "STPPMA14,414,0114", "STPPMC", "STPPMD14",
+            "ATFCSD300000", "ATFCSD300104", "ATFCSH714",
+        )
+        for (command in others) assertNull(command, clearingCommand(command))
+    }
+
+    @Test
+    fun aClearSentWithAnObdLinkCommandLeavesTheTabs() = runTest {
+        val client = connected()
+        val codes = client.readDiagnostics(message = null)
+        val report = client.scanModulesWithReport(listOf(ModuleAddress.ENGINE, gearbox))
+        val modules = ModulesState(checked = 2, total = 2, results = report.found, unanswered = report.unanswered)
+
+        adapter.replies["STPXH:7DF,D:04,R:1"] = "7E80144"
+        val obd = client.sendTyped("STPX H:7DF, D:04, R:1").clear
+        assertEquals(true, obd!!.confirmed)
+        assertNull(codes.after(obd).report)
+
+        adapter.replies["STPXH:7E1,D:14FFFFFF"] = "7E90154"
+        val module = client.sendTyped("stpx h:7e1, d:14 ff ff ff").clear
+        assertEquals(true, module!!.confirmed)
+        assertNull(modules.after(module).results)
+
+        // Not waited for.
+        adapter.replies["STPXH:7DF,D:04,R:0"] = ""
+        assertEquals(false, client.sendTyped("STPX H:7DF, D:04, R:0").clear?.confirmed)
+
+        for (reply in listOf("7E8037F0422", "?")) { // refused, and an adapter that isn't an OBDLink
+            adapter.replies["STPXD:04"] = reply
+            assertNull(reply, client.sendTyped("STPX D:04").clear)
+        }
+    }
+
+    @Test
+    fun anObdLinkClearWithoutAnswerMayHaveWorked() = runTest {
+        val client = connected()
+        adapter.replies["STPXH:7DF,D:04"] = null
+        assertEquals(false, client.sendTyped("STPX H:7DF, D:04").clear?.confirmed)
+
+        adapter.dropsAt = "STPXH:7DF,D:14FFFFFF"
+        assertEquals(false, client.sendTyped("STPX H:7DF, D:14FFFFFF").clear?.confirmed)
+        assertEquals(1, connectionsLost)
+    }
+
+    /** The adapter sends these by itself, later: what it says now isn't the car's answer. */
+    @Test
+    fun aMessageForLaterIsNeverAConfirmedClear() = runTest {
+        val client = connected()
+        val replies = mapOf(
+            "ATWMC133F104" to "OK",
+            "STPPMA250,7DF,04" to "44", // the message's number, not a positive reply
+            "STIFI25,25,C133F104E9" to "83F11144C9",
+        )
+        for ((command, reply) in replies) {
+            adapter.replies[command] = reply
+            assertEquals(command, false, client.sendTyped(command).clear?.confirmed)
+            adapter.replies[command] = "?"
+            assertNull(command, client.sendTyped(command).clear)
+        }
+    }
+
     /** true: cleared, false: maybe, null: not. */
     private fun outcome(service: Int, reply: String): Boolean? = clearFromReply(service, reply)?.confirmed
 
