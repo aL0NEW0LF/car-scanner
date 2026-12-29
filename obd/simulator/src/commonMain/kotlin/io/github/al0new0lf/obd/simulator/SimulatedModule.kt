@@ -9,13 +9,15 @@ import io.github.al0new0lf.obd.simulator.SimulatedEcu.Reply
  * [requestId] from [responseId], with the read services of UDS (ISO 14229-1) plus clearing its
  * fault codes. The engine module also answers OBD-II services through [obd].
  *
- * Addresses follow the "request + 8" convention of ISO 15765-4. Outside 7E0-7E7 they are
+ * Most addresses follow the "request + 8" convention of ISO 15765-4. Outside 7E0-7E7 they are
  * illustrative: real cars use manufacturer-specific layouts.
  */
 internal class SimulatedModule(
     val name: String,
     val requestId: Int,
     val responseId: Int,
+    /** Its address in the first data byte of requests, on a car with extended addresses; its replies are for F1. */
+    val extendedAddress: Int? = null,
     private val identifiers: Map<Int, List<Int>>,
     private val memory: FaultMemory,
     private val obd: SimulatedEcu? = null,
@@ -211,11 +213,56 @@ internal class SimulatedModule(
             ),
         )
 
+        /** One more module of [demoCar], for trying extended addresses: it isn't among [DEMO_CAR_ADDRESSES]. */
+        val EXTENDED_ADDRESS_MODULE: SimulatedModule
+            get() = SimulatedModule(
+                name = "Junction box",
+                requestId = 0x6F1,
+                responseId = 0x640,
+                extendedAddress = 0x40,
+                identifiers = identification("JUNCTION BOX", "SIM0JBE0001", "0101"),
+                memory = FixedFaultMemory(listOf(Dtc("B1234", failureType = 0x11, status = CONFIRMED))),
+            )
+
+        /**
+         * A car on 29-bit CAN: engine, gearbox and ABS with ISO 15765-4's identifiers, and a battery module with
+         * a manufacturer's own.
+         */
+        fun demoCar29Bit(engine: SimulatedEcu): List<SimulatedModule> {
+            val sameCar = demoCar(engine)
+            fun at(address: ModuleAddress, module: SimulatedModule) = SimulatedModule(
+                name = module.name,
+                requestId = address.request,
+                responseId = address.response,
+                identifiers = module.identifiers,
+                memory = module.memory,
+                obd = module.obd,
+                slowFaultCodeRead = module.slowFaultCodeRead,
+            )
+            return listOf(
+                at(ModuleAddress.normalFixed(0x10), sameCar.first { it.name == "Engine" }),
+                at(ModuleAddress.normalFixed(0x18), sameCar.first { it.name == "Gearbox" }),
+                at(ModuleAddress.normalFixed(0x28), sameCar.first { it.name == "ABS / ESP" }),
+                SimulatedModule(
+                    name = "Battery",
+                    requestId = 0x17FC007B,
+                    responseId = 0x17FE007B,
+                    identifiers = identification("BATTERY", "SIM0BMS0001", "0007"),
+                    memory = FixedFaultMemory(emptyList()),
+                ),
+            )
+        }
+
         private const val VIN_DID = 0xF190
 
         /** The request / reply addresses of [demoCar]'s modules, in the same order. */
         val DEMO_CAR_ADDRESSES: List<ModuleAddress> by lazy {
             demoCar(SimulatedEcu(startMs = 0)).map { ModuleAddress(it.requestId, it.responseId) }
+        }
+
+        /** The same for [demoCar29Bit]. */
+        val DEMO_CAR_29_BIT_ADDRESSES: List<ModuleAddress> by lazy {
+            demoCar29Bit(SimulatedEcu(startMs = 0)).map { ModuleAddress(it.requestId, it.responseId) }
         }
 
         /** System name (F197), spare part number (F187), software version (F189), serial (F18C). */

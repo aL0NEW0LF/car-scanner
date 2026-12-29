@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modules and car data at 29-bit and extended CAN addresses. -->
+<resources>
+    <string name="demo_can_29_bit">Demo · car on 29-bit CAN</string>
+    <string name="demo_can_29_bit_description">The same engine in a car with longer module addresses, as many Hondas, Fiats and Volvos have: gearbox, ABS and battery modules answer UDS</string>
+    <!-- Why a module or a value wasn't reached, as part of a sentence. %1$s: the adapter's command, e.g. ATCEA12. -->
+    <string name="addressing_reason_unsupported">the adapter doesn\'t know the command %1$s, needed for this kind of address</string>
+    <string name="addressing_reason_long_reply">only the start of a long reply arrived</string>
+    <!-- After a module scan. %1$s: address pairs, separated by list_separator. -->
+    <string name="addressing_modules_other_bus">Not checked, because they are for cars with another kind of data bus: %1$s</string>
+    <string name="addressing_no_addresses">This car uses 29-bit CAN, and its adapter doesn\'t show which addresses answer. Add the ones to check under “More addresses”.</string>
+    <!-- After reading car data, one sentence each. %1$s: how many requests. -->
+    <plurals name="addressing_car_data_unsupported">
+        <item quantity="one">%1$s request not sent: this adapter can\'t use that module\'s kind of address.</item>
+        <item quantity="other">%1$s requests not sent: this adapter can\'t use those modules\' kind of address.</item>
+    </plurals>
+    <plurals name="addressing_car_data_too_long">
+        <item quantity="one">%1$s reply was too long to receive from that module with this adapter.</item>
+        <item quantity="other">%1$s replies were too long to receive from those modules with this adapter.</item>
+    </plurals>
+    <plurals name="addressing_car_data_other_bus">
+        <item quantity="one">%1$s request left out: it is for cars with another kind of data bus.</item>
+        <item quantity="other">%1$s requests left out: they are for cars with another kind of data bus.</item>
+    </plurals>
+</resources>

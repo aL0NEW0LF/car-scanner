@@ -187,11 +187,7 @@ data class ModulesState(
     val userAddresses: List<ModuleAddress> = emptyList(),
     /** The simulated car's modules, when connected to a demo adapter. */
     val demoAddresses: List<ModuleAddress> = emptyList(),
-) {
-    /** What a scan tries: the standard OBD addresses, then the demo car's and the user's. */
-    val candidates: List<ModuleAddress>
-        get() = (ModuleAddress.OBD_ECUS + demoAddresses + userAddresses).distinct()
-}
+)
 
 data class CarDataState(
     /** Every car in the OBDb, once the car picker asked for them. */
@@ -1157,11 +1153,15 @@ class CarScanner(private val app: Application) {
 
     // ---- Modules ----
 
-    /** Looks for the car's modules at [ModulesState.candidates] and reads each one. Reading only. */
+    /** Looks for the car's modules at the [moduleCandidates] and reads each one. Reading only. */
     fun scanModules() {
         val session = session ?: return
         if (moduleScanJob?.isActive == true) return
-        val candidates = _state.value.modules.candidates
+        val (candidates, forAnotherBus) = moduleCandidates(session.obdModules, _state.value.modules, session::canReach)
+        if (candidates.isEmpty()) {
+            updateModules { copy(results = null, unanswered = emptyList(), message = nothingToScanMessage(session::canReach)) }
+            return
+        }
         moduleScanJob = scope.launch {
             updateModules {
                 copy(
@@ -1178,7 +1178,7 @@ class CarScanner(private val app: Application) {
                     updateModules { copy(checked = checked, total = total) }
                 }
                 updateModules {
-                    copy(results = report.found, unanswered = report.unanswered, message = moduleScanMessage(report))
+                    copy(results = report.found, unanswered = report.unanswered, message = moduleScanMessage(report, forAnotherBus))
                 }
             } catch (e: CancellationException) {
                 updateModules { copy(message = uiText(R.string.msg_scan_stopped)) }
@@ -1187,7 +1187,7 @@ class CarScanner(private val app: Application) {
                 onConnectionLost(session)
                 updateModules { copy(message = uiText(R.string.msg_connection_lost)) }
             } catch (_: IllegalStateException) {
-                // ObdClient.module needs 11-bit CAN.
+                // ObdClient.module needs CAN.
                 updateModules {
                     copy(message = uiText(R.string.msg_module_scan_needs_can))
                 }
@@ -1329,8 +1329,14 @@ class CarScanner(private val app: Application) {
         val set = current.signalSet ?: return
         if (carDataJob?.isActive == true) return
         val categories = readableCategories(set, current.modelYear, current.includeUnverified).keys - current.excludedCategories
-        val commands = readableCommands(set, current.modelYear, current.includeUnverified, categories)
-        if (commands.isEmpty()) return
+        val (commands, forAnotherBus) = readableCommands(set, current.modelYear, current.includeUnverified, categories)
+            .partition { command -> command.address?.let(session::canReach) == true }
+        if (commands.isEmpty()) {
+            if (forAnotherBus.isNotEmpty()) {
+                updateCarData { copy(values = emptyList(), message = uiText(R.string.msg_definitions_need_can)) }
+            }
+            return
+        }
         val memory = carDataMemory
         carDataJob = scope.launch {
             updateCarData { copy(reading = true, done = 0, total = commands.size, values = emptyList(), message = null) }
@@ -1342,7 +1348,7 @@ class CarScanner(private val app: Application) {
                     onProgress = { done, total -> updateCarData { copy(done = done, total = total) } },
                     onValues = { read -> updateCarData { copy(values = values + read) } },
                 )
-                updateCarData { copy(message = carDataSummaryText(summary, values.size)) }
+                updateCarData { copy(message = carDataSummaryText(summary.copy(forAnotherBus = forAnotherBus.size), values.size)) }
             } catch (e: CancellationException) {
                 updateCarData { copy(message = uiText(R.string.msg_reading_stopped)) }
                 throw e
@@ -1432,7 +1438,7 @@ class CarScanner(private val app: Application) {
     fun runUsedCarCheck() {
         val session = session ?: return
         if (checkJob?.isActive == true) return
-        val candidates = _state.value.modules.candidates
+        val candidates = moduleCandidates(session.obdModules, _state.value.modules, session::canReach).toCheck
         checkJob = scope.launch {
             updateCheck { CheckState(running = true, step = uiText(R.string.msg_check_step_codes)) }
             try {
@@ -1443,7 +1449,7 @@ class CarScanner(private val app: Application) {
                 val detailedTests = session.readDetailedTests { done, total ->
                     updateCheck { copy(step = uiText(R.string.detailed_tests_check_step, done, total)) }
                 }
-                var moduleScanProblem: UiText? = null
+                var moduleScanProblem = if (candidates.isEmpty()) nothingToScanMessage(session::canReach) else null
                 val moduleScan = try {
                     session.scanModulesWithReport(candidates) { checked, total ->
                         updateCheck { copy(step = uiText(R.string.msg_check_step_modules, checked.coerceAtLeast(1), total)) }
@@ -1464,10 +1470,11 @@ class CarScanner(private val app: Application) {
                     kmWithMilOn = counters[KM_WITH_MIL_ON_PID]?.value?.toInt(),
                     minutesSinceClear = counters[MINUTES_SINCE_CLEAR_PID]?.value?.toInt(),
                     supportedPids = session.supportedPids,
-                    modules = moduleScan?.found,
+                    modules = moduleScan?.found?.takeIf { candidates.isNotEmpty() },
                     uncheckedModules = moduleScan?.unanswered.orEmpty().filter { it.notChecked },
                     moduleScanProblem = moduleScanProblem,
                     detailedTests = detailedTests,
+                    engine = engineAddress(session.obdModules),
                 )
                 val distanceUnit = _state.value.settings.units.distance
                 updateCheck { copy(result = UsedCarCheck(readings, LocalDateTime.now(), distanceUnit)) }
@@ -1672,6 +1679,9 @@ internal fun carDataSummaryText(summary: CarDataSummary, values: Int): UiText = 
         if (summary.notNow > 0) add(uiPlural(R.plurals.msg_car_data_not_now, summary.notNow))
         if (summary.noAnswer > 0) add(uiPlural(R.plurals.msg_car_data_no_answer, summary.noAnswer))
         if (summary.skipped > 0) add(uiPlural(R.plurals.msg_car_data_skipped, summary.skipped))
+        if (summary.unsupported > 0) add(uiPlural(R.plurals.addressing_car_data_unsupported, summary.unsupported))
+        if (summary.tooLong > 0) add(uiPlural(R.plurals.addressing_car_data_too_long, summary.tooLong))
+        if (summary.forAnotherBus > 0) add(uiPlural(R.plurals.addressing_car_data_other_bus, summary.forAnotherBus))
     },
 )
 

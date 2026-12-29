@@ -42,6 +42,8 @@ internal enum class Bus {
  * - CAN with headers on (`ATH1`): `7E8 03 41 0D 39`. The first byte after the header is the ISO-TP
  *   PCI byte; multi-frame replies (first frame `1x`, consecutive frames `2x`) are reassembled per ECU,
  *   and padding bytes are ignored.
+ * - The same with extended addresses: `612 F1 03 62 40 0B`. The frame starts with one more byte, the
+ *   address that the reply is for.
  * - K-line / J1850 with headers on: `48 6B 10 41 0D 39 xx`: 3 header bytes (the third is the ECU
  *   address), the data, and a checksum byte.
  * - Headers off (clones that reject `ATH1`): every line is one message; CAN multi-frame replies use the
@@ -61,12 +63,13 @@ internal object FrameParser {
     /** Up to 7 bytes fit in a single frame, so a longer length is the only valid one for a multi-frame message. */
     private const val MIN_MULTI_FRAME_LENGTH = 8
 
-    fun parse(lines: List<String>, bus: Bus, headers: Boolean): List<EcuResponse> {
-        val compact = lines.map { line -> line.filterNot { it == ' ' }.uppercase() }
+    /** [extended] is the address in front of each frame ([ModuleAddress.extendedReplyAddress]); others are left out. */
+    fun parse(lines: List<String>, bus: Bus, headers: Boolean, extended: Int? = null): List<EcuResponse> {
+        val compact = compact(lines)
         var messages = when {
             !headers -> parseWithoutHeaders(compact)
             bus == Bus.LEGACY -> parseLegacy(compact)
-            else -> parseCan(compact, headerLength = if (bus == Bus.CAN_11) 3 else 8)
+            else -> parseCan(compact, bus, extended)
         }
         // A clone that said OK to ATH1 but doesn't actually show headers.
         if (messages.isEmpty() && headers) messages = parseWithoutHeaders(compact)
@@ -84,14 +87,32 @@ internal object FrameParser {
     private fun isResponsePending(data: List<Int>): Boolean =
         data.size >= 3 && data[0] == 0x7F && data[2] == 0x78
 
-    private fun parseCan(lines: List<String>, headerLength: Int): List<Message> {
+    /** Whether [lines] hold the first frame of a longer message. */
+    fun hasFirstFrame(lines: List<String>, bus: Bus, headers: Boolean, extended: Int?): Boolean =
+        compact(lines).any { line ->
+            if (headers) canFrame(line, bus, extended)?.let { (_, bytes) -> bytes[0] shr 4 == 0x1 } == true else LENGTH_LINE.matches(line)
+        }
+
+    private fun compact(lines: List<String>) = lines.map { line -> line.filterNot { it == ' ' }.uppercase() }
+
+    /** The CAN ID and the bytes of the ISO-TP frame in [line], without the [extended] address; null if there is none. */
+    private fun canFrame(line: String, bus: Bus, extended: Int?): Pair<String, List<Int>>? {
+        val headerLength = if (bus == Bus.CAN_11) 3 else 8
+        if (line.length <= headerLength || !line.isHex()) return null
+        val data = hexBytes(line.substring(headerLength)) ?: return null
+        // Several modules can share a reply ID and differ by their address only.
+        if (extended != null && data.firstOrNull() != extended) return null
+        val bytes = if (extended == null) data else data.drop(1)
+        return if (bytes.isEmpty()) null else line.substring(0, headerLength) to bytes
+    }
+
+    private fun parseCan(lines: List<String>, bus: Bus, extended: Int?): List<Message> {
         val messages = mutableListOf<Message>()
         val partial = HashMap<String, MultiFrame>()
+        // The address takes the place of one byte of a single frame.
+        val minMultiFrameLength = if (extended == null) MIN_MULTI_FRAME_LENGTH else MIN_MULTI_FRAME_LENGTH - 1
         for (line in lines) {
-            if (line.length <= headerLength || !line.isHex()) continue
-            val ecu = line.substring(0, headerLength)
-            val bytes = hexBytes(line.substring(headerLength)) ?: continue
-            if (bytes.isEmpty()) continue
+            val (ecu, bytes) = canFrame(line, bus, extended) ?: continue
             val pci = bytes[0]
             when (pci shr 4) {
                 0x0 -> { // single frame
@@ -101,7 +122,7 @@ internal object FrameParser {
                 0x1 -> { // first frame of a multi-frame message
                     val length = if (bytes.size < 2) 0 else ((pci and 0x0F) shl 8) or bytes[1]
                     // A garbled first frame: don't let it swallow the frames that follow it.
-                    if (length < MIN_MULTI_FRAME_LENGTH) {
+                    if (length < minMultiFrameLength) {
                         partial.remove(ecu)
                         continue
                     }

@@ -3,30 +3,61 @@ package io.github.al0new0lf.carscanner.ui
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.obd.DtcStatus
 import io.github.al0new0lf.obd.ModuleAddress
-import java.util.Locale
 
-/** Two 11-bit CAN IDs, request then reply: `760/768`, `760 768`, `0x760, 0x768`… */
-private val ADDRESS_PAIR = Regex("""\s*(?:0[xX])?([0-9a-fA-F]{3})\s*[/,\s-]\s*(?:0[xX])?([0-9a-fA-F]{3})\s*""")
+/** A CAN ID, 11-bit (3 digits) or 29-bit (8), and the address that some cars put in the first data byte: `6F1:12`. */
+private const val CAN_ID = """(?:0[xX])?([0-9a-fA-F]{3}|[0-9a-fA-F]{8})(?::([0-9a-fA-F]{2}))?"""
+
+/** Two of them, request then reply: `760/768`, `760 768`, `0x760, 0x768`, `18DA10F1/18DAF110`, `6F1:12/612`… */
+private val ADDRESS_PAIR = Regex("""\s*$CAN_ID\s*[/,\s-]\s*$CAN_ID\s*""")
 
 /**
- * The module address pair typed by the user, or null if it isn't one: two 3-digit hex CAN IDs up to
- * 7FF, request first, not the functional 7DF, and not the same ID twice.
+ * The module address pair typed by the user, or null if it isn't one: two hex CAN IDs of the same kind,
+ * request first, not a functional one (7DF, 18DB33F1), and not the same ID twice. With an address
+ * after the request's ID, the reply's is F1 unless given.
  */
 fun parseModuleAddress(text: String): ModuleAddress? {
-    val match = ADDRESS_PAIR.matchEntire(text) ?: return null
-    val request = match.groupValues[1].toInt(16)
-    val response = match.groupValues[2].toInt(16)
-    if (request == response) return null
+    val (requestId, extended, responseId, extendedReply) = ADDRESS_PAIR.matchEntire(text)?.destructured ?: return null
+    val request = requestId.toIntOrNull(16) ?: return null // more than an Int holds
+    val response = responseId.toIntOrNull(16) ?: return null
+    if (request == response || (extended.isEmpty() && extendedReply.isNotEmpty())) return null
     return try {
-        ModuleAddress(request, response)
+        when {
+            extended.isEmpty() -> ModuleAddress(request, response)
+            extendedReply.isEmpty() -> ModuleAddress(request, response, extended.toInt(16))
+            else -> ModuleAddress(request, response, extended.toInt(16), extendedReply.toInt(16))
+        }
     } catch (_: IllegalArgumentException) {
         null
     }
 }
 
-/** `760/768`: the form [parseModuleAddress] reads back, used for display and storage. */
-fun formatModuleAddress(address: ModuleAddress): String =
-    String.format(Locale.ROOT, "%03X/%03X", address.request, address.response)
+/** `760/768`, `18DA10F1/18DAF110` or `6F1:12/612:F1`: what [parseModuleAddress] reads back, for display and storage. */
+fun formatModuleAddress(address: ModuleAddress): String = address.toString()
+
+/** Which addresses a module scan of the connected car asks. */
+data class ModuleCandidates(
+    val toCheck: List<ModuleAddress>,
+    /** Added by the user for a car with another kind of CAN bus: requests to them can't be sent here. */
+    val forAnotherBus: List<ModuleAddress>,
+)
+
+/** The car's own OBD addresses, then the demo car's and the user's, as far as its bus carries them ([canReach]). */
+fun moduleCandidates(
+    obdModules: List<ModuleAddress>,
+    state: ModulesState,
+    canReach: (ModuleAddress) -> Boolean,
+): ModuleCandidates = ModuleCandidates(
+    toCheck = (obdModules + state.demoAddresses + state.userAddresses).distinct().filter(canReach),
+    forAnotherBus = state.userAddresses.filterNot(canReach),
+)
+
+/**
+ * Where the module is whose fault codes are the OBD ones. On 29-bit CAN each maker picks the engine's address,
+ * most often 10; if only one module takes part in OBD, it is that one.
+ */
+fun engineAddress(obdModules: List<ModuleAddress>): ModuleAddress =
+    obdModules.singleOrNull() ?: listOf(ModuleAddress.ENGINE, ModuleAddress.normalFixed(0x10)).firstOrNull { it in obdModules }
+        ?: ModuleAddress.ENGINE
 
 /** Short labels (string resources) for a module fault code's status, most important first. */
 fun dtcStatusLabels(status: DtcStatus): List<Int> = buildList {

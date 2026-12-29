@@ -22,7 +22,8 @@ enum class AdapterFeature(val needs: AdapterCapability) {
 
 /** What a scan of [candidates] asks of the adapter. */
 fun moduleScanFeatures(candidates: List<ModuleAddress>): Set<AdapterFeature> =
-    if (candidates.any { it.isOffset }) setOf(AdapterFeature.OffsetModuleScan) else emptySet()
+    // One with an extended address isn't asked at all then, and the scan says why.
+    if (candidates.any { it.extendedAddress == null && it.isOffset }) setOf(AdapterFeature.OffsetModuleScan) else emptySet()
 
 /** What reading [commands], a car's definitions, asks of the adapter. */
 fun carDataFeatures(commands: List<SignalCommand>): Set<AdapterFeature> = buildSet {
@@ -30,8 +31,13 @@ fun carDataFeatures(commands: List<SignalCommand>): Set<AdapterFeature> = buildS
     if (commands.any { it.address?.isOffset == true }) add(AdapterFeature.OffsetCarData)
 }
 
-/** The adapter's own flow control expects the reply 8 above the request. */
-private val ModuleAddress.isOffset: Boolean get() = response - request != 8
+/** The adapter's own flow control expects the standard's pairs: 8 apart, or with the two addresses in a 29-bit ID swapped. */
+private val ModuleAddress.isOffset: Boolean
+    get() = when {
+        extendedAddress != null -> true
+        request <= 0x7FF -> response - request != 8
+        else -> this != ModuleAddress.normalFixed(request shr 8 and 0xFF)
+    }
 
 /**
  * The one thing to say about the adapter where [features] are used, the most limiting first. Null if it can do

@@ -105,6 +105,33 @@ class FrameParserTest {
         assertEquals("", responses.single().ecu)
     }
 
+    private fun extended(address: Int, vararg lines: String) =
+        FrameParser.parse(lines.toList(), Bus.CAN_11, headers = true, address)
+
+    @Test
+    fun anExtendedAddressComesBeforeTheLength() {
+        assertEquals(listOf(EcuResponse("612", listOf(0x62, 0x40, 0x0B, 0x05))), extended(0xF1, "612 F1 04 62 40 0B 05 FF FF"))
+        // The same reply ID, for another scan tool.
+        assertTrue(extended(0xF1, "612 F2 04 62 40 0B 05").isEmpty())
+        assertTrue(extended(0xF1, "612 F1", "612").isEmpty())
+    }
+
+    @Test
+    fun longRepliesWithAnExtendedAddressHaveOneByteLessPerFrame() {
+        val reply = extended(0xF1, "612 F1 10 0D 62 F1 87 01 02", "612 F1 21 03 04 05 06 07 08", "612 F1 22 09 0A FF FF FF FF").single()
+        assertEquals(listOf(0x62, 0xF1, 0x87) + (1..10), reply.data)
+        // 7 bytes don't fit in one frame any more.
+        assertEquals(
+            listOf(0x61, 0x16, 0x00, 0x00, 0x00, 0x00, 0x00),
+            extended(0x2A, "758 2A 10 07 61 16 00 00 00", "758 2A 21 00 00 00 00 00 00").single().data,
+        )
+    }
+
+    @Test
+    fun responsePendingWithAnExtendedAddressIsSkipped() {
+        assertEquals(listOf(0x7E, 0x00), extended(0xF1, "612 F1 03 7F 3E 78", "612 F1 02 7E 00").single().data)
+    }
+
     @Test
     fun headersOffKeepsEveryLine() {
         val responses = FrameParser.parse(listOf("410080000000", "410040000000"), Bus.CAN_11, headers = false)

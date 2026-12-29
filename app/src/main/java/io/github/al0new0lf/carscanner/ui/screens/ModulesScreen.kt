@@ -98,7 +98,7 @@ fun ModulesScreen(
                 },
             )
         }
-        val warning = if (connected) adapterWarning(adapter, moduleScanFeatures(modules.candidates)) else null
+        val warning = if (connected) adapterWarning(adapter, moduleScanFeatures(modules.demoAddresses + modules.userAddresses)) else null
         warning?.let { item { Muted(it.asString()) } }
         modules.message?.let { message -> item { Text(message.asString(), style = MaterialTheme.typography.bodyMedium) } }
 

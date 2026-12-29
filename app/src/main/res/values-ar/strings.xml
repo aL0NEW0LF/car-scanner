@@ -167,8 +167,8 @@
     <string name="msg_modules_none_answered">لم تستجب أي وحدة تحكم. تحقق من أن الإشعال في وضع التشغيل. وحدات التحكم خارج العناوين القياسية تحتاج إلى إضافة زوج عناوينها أدناه.</string>
     <string name="msg_modules_not_checked">تعذّر فحص العناوين: أرسل المحوّل أخطاء أو ردودًا غير مكتملة. اقطع الاتصال، وافصل المحوّل ثم أعد توصيله، وابحث من جديد.</string>
     <string name="msg_scan_stopped">توقف البحث.</string>
-    <string name="msg_module_scan_needs_can">يتطلب البحث عن وحدات التحكم سيارة تعمل بـ CAN بعناوين 11 بت (معظم السيارات منذ نحو 2008). هذه السيارة تستخدم بروتوكولًا آخر.</string>
-    <string name="msg_definitions_need_can">تتطلب هذه التعريفات سيارة تعمل بـ CAN بعناوين 11 بت (معظم السيارات منذ نحو 2008). هذه السيارة تستخدم بروتوكولًا آخر.</string>
+    <string name="msg_module_scan_needs_can">يتطلب البحث عن وحدات التحكم سيارة تستخدم CAN من أجل OBD (معظم السيارات منذ نحو 2008). هذه السيارة تستخدم بروتوكولًا آخر.</string>
+    <string name="msg_definitions_need_can">هذه التعريفات مخصصة لسيارات يختلف نوع ناقل البيانات فيها عن هذه السيارة. تحقق من السيارة وسنة الطراز المختارتين أعلاه.</string>
     <string name="msg_adapter_refused_module_command">رفض المحوّل أمرًا لازمًا لمخاطبة وحدة تحكم واحدة (%1$s). بعض المحوّلات المقلَّدة لا تستطيع ذلك.</string>
     <string name="msg_github_rate_limited">يحدّ GitHub من عدد مرات التنزيل منه دون حساب. أعد المحاولة بعد ساعة.</string>
     <string name="msg_obdb_no_definitions">لا تتوفر في OBDb تعريفات لهذه السيارة بعد. قد تعمل التعريفات المشتركة لعلامتها («أي طراز»).</string>
@@ -231,7 +231,7 @@
     <string name="msg_check_step_codes">جارٍ قراءة رموز الأعطال…</string>
     <string name="msg_check_step_self_tests">جارٍ قراءة الاختبارات الذاتية…</string>
     <string name="msg_check_step_modules">البحث عن وحدات تحكم أخرى: %1$s من %2$s…</string>
-    <string name="msg_check_module_scan_needs_can">يتطلب البحث عن وحدات التحكم سيارة تعمل بـ CAN بعناوين 11 بت، وهذه السيارة تستخدم بروتوكولًا آخر.</string>
+    <string name="msg_check_module_scan_needs_can">يتطلب البحث عن وحدات التحكم سيارة تستخدم CAN من أجل OBD، وهذه السيارة تستخدم بروتوكولًا آخر.</string>
     <string name="msg_check_adapter_refused_module_command">رفض المحوّل أمرًا لازمًا لمخاطبة وحدة تحكم واحدة (%1$s).</string>
     <string name="msg_check_stopped">توقف الفحص.</string>
     <string name="msg_console_empty_reply">(رد فارغ)</string>

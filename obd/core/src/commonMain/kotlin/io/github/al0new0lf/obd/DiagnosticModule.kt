@@ -4,29 +4,83 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The CAN identifiers of one control module on an 11-bit CAN bus: requests are sent to [request],
- * replies come from [response]. For example the engine ECU is `7E0` / `7E8`; other modules use
- * manufacturer-specific pairs.
+ * The CAN identifiers of one control module: requests are sent to [request], replies come from
+ * [response]. For example the engine ECU is `7E0` / `7E8` on an 11-bit CAN bus and usually
+ * `18DA10F1` / `18DAF110` on a 29-bit one (see [normalFixed]); other modules use manufacturer-specific
+ * pairs. A car's OBD connector gives access to one kind of bus: see [ObdClient.canReach].
+ *
+ * Identifiers up to 7FF are 11-bit ones. 29-bit ones are 10000000 to 1FFFFFFF: on a CAN bus the lower
+ * identifier goes first, and those below are left to the car's urgent messages.
+ *
+ * Some cars (BMW and MINI, for example) put the module's address in the first data byte of each frame
+ * instead, ISO 15765-2's extended addressing: every request goes to `6F1`, with [extendedAddress] saying
+ * for which module.
  */
-public data class ModuleAddress(val request: Int, val response: Int) {
+public data class ModuleAddress(
+    val request: Int,
+    val response: Int,
+    /** The first data byte of the requests: which of the modules listening to [request] is meant. Null for none. */
+    val extendedAddress: Int?,
+    /** The first data byte of the replies: whom they are for, usually F1, the tester. Null without [extendedAddress]. */
+    val extendedReplyAddress: Int?,
+) {
+    /** A pair of identifiers, without extended addresses. */
+    public constructor(request: Int, response: Int) : this(request, response, null, null)
+
+    /** A module at [extendedAddress] that replies to the usual tester address, F1. */
+    public constructor(request: Int, response: Int, extendedAddress: Int) : this(request, response, extendedAddress, TESTER)
+
     init {
-        require(request in 0..0x7FF && response in 0..0x7FF) { "11-bit CAN IDs are 000..7FF" }
-        require(request != FUNCTIONAL_ID) { "7DF is the functional address of all ECUs, not one module" }
+        if (request in 0..LAST_11_BIT) {
+            require(response in 0..LAST_11_BIT) { "11-bit CAN IDs are 000..7FF" }
+            require(request != FUNCTIONAL_ID) { "7DF is the functional address of all ECUs, not one module" }
+        } else {
+            require(request in FIRST_29_BIT..LAST_29_BIT && response in FIRST_29_BIT..LAST_29_BIT) {
+                "11-bit CAN IDs are 000..7FF, 29-bit ones 10000000..1FFFFFFF, and a pair has two of the same kind"
+            }
+            require(request shr 16 and 0xFF != FUNCTIONAL_FORMAT) { "DB is the functional address of several ECUs, not one module" }
+            require(extendedAddress == null) { "Extended addresses are for 11-bit CAN IDs" }
+        }
+        require((extendedAddress == null) == (extendedReplyAddress == null)) { "An extended address needs one for the replies" }
+        require((extendedAddress ?: 0) in 0..0xFF && (extendedReplyAddress ?: 0) in 0..0xFF) { "Extended addresses are 00..FF" }
     }
 
+    /** For callers built when an address was only a pair of identifiers. */
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun copy(request: Int = this.request, response: Int = this.response): ModuleAddress =
+        ModuleAddress(request, response, extendedAddress, extendedReplyAddress)
+
+    internal val bus: Bus get() = if (request <= LAST_11_BIT) Bus.CAN_11 else Bus.CAN_29
+
     /**
-     * ISO 15765-4 pairs each reply ID with the request ID 8 below it, which is what the adapter's
-     * automatic flow control assumes. Other pairs need flow control set up by hand.
+     * The pairs that the adapter's automatic flow control assumes. ISO 15765-4 pairs each 11-bit reply ID with
+     * the request ID 8 below it, and 29-bit ones swap the two addresses in them. Others need flow control
+     * set up by hand.
      */
-    internal val isStandardPair: Boolean get() = response - request == 8
+    internal val isStandardPair: Boolean
+        get() = when {
+            extendedAddress != null -> false
+            bus == Bus.CAN_11 -> response - request == 8
+            else -> this == normalFixed(request shr 8 and 0xFF)
+        }
 
-    internal val requestHex: String get() = request.toHex3()
-    internal val responseHex: String get() = response.toHex3()
+    internal val requestHex: String get() = hexId(request)
+    internal val responseHex: String get() = hexId(response)
 
-    /** `760/768`. */
-    override fun toString(): String = "$requestHex/$responseHex"
+    private fun hexId(id: Int): String = if (bus == Bus.CAN_11) id.toHex3() else id.toString(16).uppercase()
+
+    /** `760/768`, `18DA10F1/18DAF110`, or with extended addresses `6F1:12/612:F1`. */
+    override fun toString(): String =
+        if (extendedAddress == null || extendedReplyAddress == null) {
+            "$requestHex/$responseHex"
+        } else {
+            "$requestHex:${extendedAddress.toHex2()}/$responseHex:${extendedReplyAddress.toHex2()}"
+        }
 
     public companion object {
+        /** The scan tool's address in the standards. */
+        internal const val TESTER = 0xF1
+
         /** The engine ECU's address pair, defined by ISO 15765-4 for OBD-II. */
         public val ENGINE: ModuleAddress = ModuleAddress(0x7E0, 0x7E8)
 
@@ -36,7 +90,22 @@ public data class ModuleAddress(val request: Int, val response: Int) {
          */
         public val OBD_ECUS: List<ModuleAddress> = (0..7).map { ModuleAddress(0x7E0 + it, 0x7E8 + it) }
 
+        /**
+         * The module at address [ecu] (00 to FF) on a 29-bit CAN bus, with the identifiers that ISO 15765-4 uses
+         * there for emission-related ECUs, and many makers for their other modules: `18DA<ecu>F1` and `18DAF1<ecu>`.
+         */
+        public fun normalFixed(ecu: Int): ModuleAddress {
+            require(ecu in 0..0xFF) { "ECU addresses are 00..FF" }
+            return ModuleAddress(0x18DA0000 or (ecu shl 8) or TESTER, 0x18DA0000 or (TESTER shl 8) or ecu)
+        }
+
         internal const val FUNCTIONAL_ID = 0x7DF
+
+        /** In ISO 15765-2's 29-bit IDs, `xxDBxxxx` goes to a group of ECUs and `xxDAxxxx` to one. */
+        private const val FUNCTIONAL_FORMAT = 0xDB
+        private const val LAST_11_BIT = 0x7FF
+        private const val FIRST_29_BIT = 0x10000000
+        private const val LAST_29_BIT = 0x1FFFFFFF
     }
 }
 
@@ -110,8 +179,8 @@ public data class ModuleIdentification(
 )
 
 /**
- * One control module (engine, gearbox, ABS, airbag…) reached with physical addressing on an
- * 11-bit CAN bus, using UDS (ISO 14229-1). Get one with [ObdClient.module].
+ * One control module (engine, gearbox, ABS, airbag…) reached with physical addressing on a CAN
+ * bus, using UDS (ISO 14229-1). Get one with [ObdClient.module].
  *
  * ```
  * val abs = client.module(ModuleAddress(0x760, 0x768))
@@ -120,13 +189,20 @@ public data class ModuleIdentification(
  * ```
  *
  * Requests are queued with the client's other requests. Before each one, the client points the
- * adapter at this module if it isn't already (`AT SH`, `AT CRA` and, for pairs that aren't 8 apart,
- * custom flow control), and OBD-II requests point it back at all ECUs. So a module request never
- * mixes with live data being polled at the same time.
+ * adapter at this module if it isn't already (`AT SH`, `AT CRA` and, for pairs that aren't the
+ * standard's, custom flow control), and OBD-II requests point it back at all ECUs. So a module request
+ * never mixes with live data being polled at the same time.
  *
  * Every function throws [NoDataException] if the module doesn't answer, [NegativeResponseException]
- * if it refuses, [IllegalStateException] if the car isn't on 11-bit CAN, and [ConnectionLostException]
- * if the link fails.
+ * if it refuses, [IllegalStateException] if the car's bus isn't the kind that [address] is for (see
+ * [ObdClient.canReach]), and [ConnectionLostException] if the link fails.
+ *
+ * With an [extended address][ModuleAddress.extendedAddress], they also throw
+ * [UnsupportedAddressException] if the adapter can't send it (nothing is sent then), and
+ * [IllegalArgumentException] for a request that doesn't fit in one frame (6 bytes), or that would clear
+ * codes or change something else in a module that reads the frame without the address. The addresses 01 to 07
+ * get no flow control for the same reason, so only their replies of up to 6 bytes can be read
+ * ([LongReplyException]).
  */
 public class DiagnosticModule internal constructor(
     private val client: ObdClient,

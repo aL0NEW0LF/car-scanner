@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modules and car data at 29-bit and extended CAN addresses. -->
+<resources>
+    <string name="demo_can_29_bit">Démo · voiture en CAN 29 bits</string>
+    <string name="demo_can_29_bit_description">Le même moteur dans une voiture aux adresses de calculateurs plus longues, comme beaucoup de Honda, Fiat et Volvo\u00A0: les calculateurs de boîte de vitesses, ABS et batterie répondent en UDS</string>
+    <!-- Why a module or a value wasn't reached, as part of a sentence. %1$s: the adapter's command, e.g. ATCEA12. -->
+    <string name="addressing_reason_unsupported">l’adaptateur ne connaît pas la commande %1$s, nécessaire pour ce type d’adresse</string>
+    <string name="addressing_reason_long_reply">seul le début d’une longue réponse est arrivé</string>
+    <!-- After a module scan. %1$s: address pairs, separated by list_separator. -->
+    <string name="addressing_modules_other_bus">Non vérifiées, car prévues pour des voitures dont le bus de données est d’un autre type\u00A0: %1$s</string>
+    <string name="addressing_no_addresses">Cette voiture utilise le CAN 29 bits et son adaptateur n’indique pas quelles adresses répondent. Ajoutez celles à vérifier sous «\u00A0Autres adresses\u00A0».</string>
+    <!-- After reading car data, one sentence each. %1$s: how many requests. -->
+    <plurals name="addressing_car_data_unsupported">
+        <item quantity="one">%1$s requête non envoyée\u00A0: cet adaptateur ne sait pas utiliser le type d’adresse de ce calculateur.</item>
+        <item quantity="many">%1$s requêtes non envoyées\u00A0: cet adaptateur ne sait pas utiliser le type d’adresse de ces calculateurs.</item>
+        <item quantity="other">%1$s requêtes non envoyées\u00A0: cet adaptateur ne sait pas utiliser le type d’adresse de ces calculateurs.</item>
+    </plurals>
+    <plurals name="addressing_car_data_too_long">
+        <item quantity="one">%1$s réponse trop longue pour être reçue de ce calculateur avec cet adaptateur.</item>
+        <item quantity="many">%1$s réponses trop longues pour être reçues de ces calculateurs avec cet adaptateur.</item>
+        <item quantity="other">%1$s réponses trop longues pour être reçues de ces calculateurs avec cet adaptateur.</item>
+    </plurals>
+    <plurals name="addressing_car_data_other_bus">
+        <item quantity="one">%1$s requête laissée de côté\u00A0: elle est prévue pour des voitures dont le bus de données est d’un autre type.</item>
+        <item quantity="many">%1$s requêtes laissées de côté\u00A0: elles sont prévues pour des voitures dont le bus de données est d’un autre type.</item>
+        <item quantity="other">%1$s requêtes laissées de côté\u00A0: elles sont prévues pour des voitures dont le bus de données est d’un autre type.</item>
+    </plurals>
+</resources>

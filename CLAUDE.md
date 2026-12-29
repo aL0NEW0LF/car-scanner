@@ -96,11 +96,14 @@ Layers, bottom to top:
    protocols (ISO 9141, KWP, J1850) are parsed but untested on real cars.
 4. **`ObdClient`** — `connect()` (reset, protocol detection trying CAN 11-bit/500k first, then auto;
    supported PIDs, VIN), `readPid`, `readTroubleCodes`, `readFreezeFrame`, `readReadiness`,
-   `readMonitorTests` (mode 06, CAN only, in `MonitorTests.kt`), `clearTroubleCodes`, low-level
-   `request(...)` and raw `sendRaw`. Decoders/tables live in `Pids`, `Readiness`, `DtcDescriptions`.
-   Settings of where requests go (header, filter, extended address…) typed for `sendRaw` apply to
-   its requests only: the client undoes them before its own requests and sets them again
-   for the next typed one (`TARGET_SETTINGS`).
+   `readMonitorTests` (mode 06, CAN only, in `MonitorTests.kt`),
+   `clearTroubleCodes`, low-level `request(...)` and raw `sendRaw`. Decoders/tables live in `Pids`,
+   `Readiness`, `DtcDescriptions`. Settings of where requests go (header, filter, extended address…)
+   typed for `sendRaw` apply to its requests only: the client undoes them before its own requests and
+   sets them again for the next typed one (`TARGET_SETTINGS`). What a module at a 29-bit or extended address
+   needs (`ModuleAddressing.kt`) must be confirmed by the adapter before the request is sent, and taken back
+   before any other: with an extended address in front, a harmless request can be a write to another
+   module. `requireNoHiddenWrite` and `flowControlFor` refuse those, whatever `allowWrites` says.
 
 **Write guard:** state-changing services (clear codes, mode 08, UDS writes/routines/resets/security
 access) and unsafe AT commands throw `WriteNotAllowedException` unless

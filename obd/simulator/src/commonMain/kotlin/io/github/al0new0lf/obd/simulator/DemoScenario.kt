@@ -22,12 +22,20 @@ public enum class DemoScenario(public val displayName: String, public val descri
         displayName = "Demo · ignition off",
         description = "The adapter answers but the car doesn't (tests the error path)",
     ),
+    CAN_29_BIT(
+        displayName = "Demo · car on 29-bit CAN",
+        description = "The same engine in a car with longer module addresses, as many Hondas, Fiats and Volvos have: " +
+            "gearbox, ABS and battery modules answer UDS",
+    ),
     ;
 
     /**
      * The request / reply address pairs of the simulated car's modules (engine, gearbox, ABS, airbag,
      * body, instrument cluster), to pass to `ObdClient.scanModules`. Outside 7E0-7E7 they are made up
      * for the demo, not taken from a real car.
+     *
+     * The cars on 11-bit CAN have one module more, not listed here, to try extended addresses with: `6F1:40/640:F1`.
      */
-    public val moduleAddresses: List<ModuleAddress> get() = SimulatedModule.DEMO_CAR_ADDRESSES
+    public val moduleAddresses: List<ModuleAddress>
+        get() = if (this == CAN_29_BIT) SimulatedModule.DEMO_CAR_29_BIT_ADDRESSES else SimulatedModule.DEMO_CAR_ADDRESSES
 }

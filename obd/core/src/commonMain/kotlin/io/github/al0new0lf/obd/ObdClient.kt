@@ -68,6 +68,14 @@ public class ObdClient(
     public var supportedPids: Set<Int> = emptySet()
         private set
 
+    /**
+     * Where this car's standard OBD-II ECUs are, for a module scan; known after [connect]. On 11-bit CAN, the 8
+     * pairs that ISO 15765-4 reserves ([ModuleAddress.OBD_ECUS]). On 29-bit CAN it reserves none: the ECUs
+     * that answered in [connect], none if the adapter can't show their addresses.
+     */
+    public var obdModules: List<ModuleAddress> = ModuleAddress.OBD_ECUS
+        private set
+
     /** Where the adapter sends requests and which replies it shows. */
     private sealed interface Target {
         /** All ECUs (7DF), replies from the OBD range: the adapter's defaults. */
@@ -93,6 +101,23 @@ public class ObdClient(
     private val undoTyped = LinkedHashSet<String>()
 
     /**
+     * Commands that undo settings made for one module which would spoil any other request, such as an extended
+     * address in front of it, each with how sure that setting is. Guarded by targetLock.
+     */
+    private val undoModule = LinkedHashMap<String, ModuleSetting>()
+
+    private enum class ModuleSetting {
+        /** The adapter confirmed it. */
+        MADE,
+
+        /** Sent, without an answer. */
+        MAYBE_MADE,
+
+        /** The same, and any other request could then change something in the car (see [requireNoHiddenWrite]). */
+        MAYBE_MADE_AND_RISKY,
+    }
+
+    /**
      * Resets and configures the adapter, finds the car's protocol and reads basic vehicle info.
      * [onStep] receives short progress messages for the UI.
      *
@@ -109,6 +134,7 @@ public class ObdClient(
             target = Target.AllEcus
             typedSettings.clear()
             undoTyped.clear()
+            undoModule.clear()
         }
         val version = (sendOrNull("ATZ", RESET_TIMEOUT) ?: sendOrNull("ATI"))
             ?.firstNotNullOfOrNull { ELM_VERSION.find(it)?.value }
@@ -145,6 +171,7 @@ public class ObdClient(
             val error = AdapterErrorException("0100", "unexpected reply: " + firstReply.joinToString(" / "))
             throw EcuNotRespondingException(attempts + ProtocolAttempt(answeredOn, error))
         }
+        obdModules = if (bus == Bus.CAN_29) firstResponses.mapNotNull { normalFixedAddress(it.ecu) }.distinct() else ModuleAddress.OBD_ECUS
 
         onStep("Reading vehicle info…")
         val description = sendOrNull("ATDP")?.firstOrNull() ?: "Unknown"
@@ -346,12 +373,22 @@ public class ObdClient(
 
     /**
      * A [DiagnosticModule] for the module at [address], to read its identification and fault codes
-     * with UDS. Needs an 11-bit CAN bus.
+     * with UDS. Needs a CAN bus of the kind the address is for: see [canReach].
      */
     public fun module(address: ModuleAddress): DiagnosticModule = DiagnosticModule(this, address)
 
+    /**
+     * Whether requests to [address] can be sent on the bus this car uses for OBD-II, known after [connect]:
+     * 11-bit addresses need 11-bit CAN and 29-bit ones 29-bit CAN. It says nothing about a module being there.
+     */
+    // J1939 (A) has 29-bit IDs too, but its messages aren't laid out like these requests.
+    public fun canReach(address: ModuleAddress): Boolean = address.bus == bus && protocolNumber != 'A'
+
     internal suspend fun requestModule(address: ModuleAddress, bytes: IntArray, timeout: Duration): List<EcuResponse> {
-        check(bus == Bus.CAN_11) { "Module requests need an 11-bit CAN bus" }
+        check(canReach(address)) {
+            "$address needs ${if (address.bus == Bus.CAN_11) "11" else "29"}-bit CAN, and this car uses another protocol"
+        }
+        requireNoHiddenWrite(address, bytes.toList(), ::isWrite)
         return requestTo(Target.Module(address), bytes, timeout)
     }
 
@@ -371,8 +408,15 @@ public class ObdClient(
         if (!options.allowWrites && isWrite(bytes.toList())) throw WriteNotAllowedException(command)
 
         val lines = send(command, timeout, to)
-        val responses = FrameParser.parse(lines, bus, headers)
-        if (responses.isEmpty()) throw errorFor(command, lines)
+        val extended = (to as? Target.Module)?.address?.extendedReplyAddress
+        val responses = FrameParser.parse(lines, bus, headers, extended)
+        if (responses.isEmpty()) {
+            val setsFlowControl = to is Target.Module && to.address.needsOwnFlowControl
+            if (setsFlowControl && FrameParser.hasFirstFrame(lines, bus, headers, extended)) {
+                throw LongReplyException(command, "only the start of a long reply: " + lines.joinToString(" / "))
+            }
+            throw errorFor(command, lines)
+        }
 
         val positive = responses.filter { it.isPositiveFor(*bytes) }
         if (positive.isNotEmpty()) return positive
@@ -595,16 +639,22 @@ public class ObdClient(
             // An adapter may not know one of these, but a timeout says nothing: it fails the request.
             for (command in undoTyped) elm.sendUnguarded(command, options.commandTimeout)
         }
+        val undone = undoModuleSettings()
         when (to) {
             Target.AllEcus -> {
                 // The priority bits come first: a header typed with 8 digits changes them too.
-                if (bus == Bus.CAN_29) setUpOptional("ATCP18")
+                if (bus == Bus.CAN_29 && RESET_PRIORITY !in undone) setUpOptional(RESET_PRIORITY)
                 functionalHeader()?.let { setUp("ATSH$it") }
                 setUp("ATAR")
                 if (customFlowControlWasOn) setUpOptional("ATFCSM0")
             }
-            is Target.Module -> {
-                setUp("ATSH${to.address.requestHex}")
+            is Target.Module -> if (to.address.needsOwnFlowControl) {
+                pointAtSpecialModule(to.address, customFlowControlWasOn)
+            } else {
+                // A header typed with 8 digits may have left other priority bits.
+                val priorityUnknown = from == Target.Custom || from == Target.Unknown
+                if (bus == Bus.CAN_29 && priorityUnknown && RESET_PRIORITY !in undone) setUpOptional(RESET_PRIORITY)
+                setUp("ATSH${to.address.headerHex}")
                 setUp("ATCRA${to.address.responseHex}")
                 if (!to.address.isStandardPair) {
                     // Automatic flow control follows ISO 15765-4, whose ID pairs are 8 apart, so it
@@ -620,6 +670,96 @@ public class ObdClient(
             Target.Custom, Target.Unknown -> error("Not a target to point at: $to")
         }
         target = to
+    }
+
+    /**
+     * Points at a module with an extended address or a manufacturer's own 29-bit IDs. Unlike with 11-bit pairs,
+     * the adapter's automatic flow control must not be left to guess: it would go to an unrelated ID, or without
+     * the address. So it is replaced, or turned off if it can't be.
+     */
+    private suspend fun pointAtSpecialModule(address: ModuleAddress, customFlowControlWasOn: Boolean) {
+        if (address.bus == Bus.CAN_29) setUpForModule(address, "ATCP${address.priorityHex}", undo = RESET_PRIORITY)
+        setUp("ATSH${address.headerHex}")
+        setUp("ATCRA${address.responseHex}")
+        val flowControl = flowControlFor(address, ::isWrite)?.joinToString("") { it.toHex2() }
+        address.extendedAddress?.let {
+            // No doubt may be left about the addresses that get no flow control, so ask first whether the
+            // adapter knows the command, in the form that sets nothing.
+            if (flowControl == null) confirmForModule(address, "ATCEA")
+            setUpForModule(address, "ATCEA${it.toHex2()}", undo = "ATCEA", risky = flowControl == null)
+        }
+        // F1 is the default.
+        address.extendedReplyAddress?.takeIf { it != ModuleAddress.TESTER }?.toHex2()?.let { reply ->
+            try {
+                setUpForModule(address, "ATCER$reply", undo = "ATCEA") // which puts back F1 too
+            } catch (_: UnsupportedAddressException) {
+                // ELM327 before 2.2 and OBDLink take the tester address for this.
+                setUpForModule(address, "ATTA$reply", undo = "ATTAF1")
+            }
+        }
+
+        val custom = flowControl != null && setUpOptional("ATFCSH${address.requestHex}") &&
+            setUpOptional("ATFCSD$flowControl") && setUpOptional("ATFCSM1")
+        if (custom) return
+        setUpForModule(address, "ATCFC0", undo = "ATCFC1")
+        if (customFlowControlWasOn) setUpOptional("ATFCSM0")
+    }
+
+    /**
+     * Sends [command], which the module at [address] can't be reached without and which [undo] takes back before
+     * the next request to anything else.
+     */
+    private suspend fun setUpForModule(address: ModuleAddress, command: String, undo: String, risky: Boolean = false) {
+        if (undo !in undoModule) {
+            undoModule[undo] = if (risky) ModuleSetting.MAYBE_MADE_AND_RISKY else ModuleSetting.MAYBE_MADE
+        }
+        try {
+            confirmForModule(address, command)
+        } catch (e: UnsupportedAddressException) {
+            if (e.reply != NO_REPLY && undoModule[undo] != ModuleSetting.MADE) undoModule -= undo // nothing was set
+            throw e
+        }
+        undoModule[undo] = ModuleSetting.MADE
+    }
+
+    /** Sends [command] and fails unless the adapter confirms it. */
+    private suspend fun confirmForModule(address: ModuleAddress, command: String) {
+        val lines = try {
+            elm.sendUnguarded(command, options.commandTimeout)
+        } catch (_: ObdTimeoutException) {
+            // Some clones don't even show a prompt after a command they don't know.
+            throw UnsupportedAddressException(address, command, NO_REPLY)
+        }
+        if (lines.any { it.trim() == "OK" }) return
+        val reply = lines.joinToString(" / ").ifEmpty { "(empty reply)" }
+        if (lines.any { it.trim() == "?" }) throw UnsupportedAddressException(address, command, reply)
+        throw AdapterErrorException(command, reply)
+    }
+
+    /**
+     * Undoes [setUpForModule]'s settings and returns the commands sent. Fails, and so does the request that needs
+     * it, unless the adapter confirms each: with an address still in front, a request would mean something else.
+     */
+    private suspend fun undoModuleSettings(): Set<String> {
+        val undone = undoModule.keys.toSet()
+        for (command in undone) {
+            val setting = undoModule[command]
+            val lines = try {
+                elm.sendUnguarded(command, options.commandTimeout)
+            } catch (e: ObdTimeoutException) {
+                // Silent both times: it doesn't know these commands. Otherwise, or if that would be a risky
+                // mistake, only a new connection helps.
+                if (setting != ModuleSetting.MAYBE_MADE) throw e
+                undoModule -= command
+                continue
+            }
+            val unknown = setting != ModuleSetting.MADE && lines.any { it.trim() == "?" }
+            if (!unknown && lines.none { it.trim() == "OK" }) {
+                throw AdapterErrorException(command, lines.joinToString(" / ").ifEmpty { "(empty reply)" })
+            }
+            undoModule -= command
+        }
+        return undone
     }
 
     /** Sets again what was typed for [sendRaw], on top of the defaults. */
@@ -667,15 +807,13 @@ public class ObdClient(
         }
     }
 
-    /** Sends an AT command that older or clone adapters may not know. */
-    private suspend fun setUpOptional(command: String) {
-        try {
-            elm.sendUnguarded(command, options.commandTimeout)
-        } catch (e: ConnectionLostException) {
-            throw e
-        } catch (_: ObdException) {
-            // Not supported: carry on without it.
-        }
+    /** Sends an AT command that older or clone adapters may not know. False if they don't: carry on without it. */
+    private suspend fun setUpOptional(command: String): Boolean = try {
+        elm.sendUnguarded(command, options.commandTimeout).any { it.trim() == "OK" }
+    } catch (e: ConnectionLostException) {
+        throw e
+    } catch (_: ObdException) {
+        false
     }
 
     /** A typed command the way adapters read it: spaces and case don't matter. */
@@ -705,6 +843,11 @@ public class ObdClient(
     private companion object {
         val ELM_VERSION = Regex("""ELM327\s*v?[\d.]+""", RegexOption.IGNORE_CASE)
         val RESET_TIMEOUT = 5.seconds
+
+        /** The priority bits of standard 29-bit requests (`18DB33F1`), the adapter's default. */
+        const val RESET_PRIORITY = "ATCP18"
+
+        const val NO_REPLY = "(no reply)"
 
         /** SAE J1979 limit for one mode 01 request on CAN (7 data bytes with the service byte). */
         const val MAX_PIDS_PER_REQUEST = 6

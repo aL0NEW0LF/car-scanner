@@ -44,6 +44,10 @@ class AdapterTextsTest {
     fun aScanNeedsFlowControlOnlyForAddressesNot8Apart() {
         assertEquals(emptySet<AdapterFeature>(), moduleScanFeatures(ModuleAddress.OBD_ECUS + ModuleAddress(0x760, 0x768)))
         assertEquals(setOf(AdapterFeature.OffsetModuleScan), moduleScanFeatures(listOf(ModuleAddress(0x714, 0x77E))))
+        // On 29-bit CAN the standard's pairs swap the two addresses, and the others need it.
+        assertEquals(emptySet<AdapterFeature>(), moduleScanFeatures(listOf(ModuleAddress.normalFixed(0x28))))
+        assertEquals(setOf(AdapterFeature.OffsetModuleScan), moduleScanFeatures(listOf(ModuleAddress(0x1DD01635, 0x1EC6AE80))))
+        assertEquals(emptySet<AdapterFeature>(), moduleScanFeatures(listOf(ModuleAddress(0x6F1, 0x612, 0x12))))
     }
 
     @Test
