@@ -284,24 +284,30 @@ public class ObdClient(
     /**
      * Mode 02 freeze frame [frame] (usually only 0 exists): the code that triggered it and every
      * decodable PID the ECU stored. Null if the ECU doesn't support mode 02.
+     *
+     * With several ECUs answering, it is the engine's, or if that has none, the one of the next ECU that does.
      */
     public suspend fun readFreezeFrame(frame: Int = 0): FreezeFrame? {
-        val dtcData = dataOrNull(0x02, 0x02, frame) ?: return null
-        if (dtcData.size < 5) return null
-        val dtc = decodeDtc(dtcData[3], dtcData[4]) ?: return FreezeFrame(dtc = null, values = emptyList())
+        val ecus = responsesOrEmpty(0x02, 0x02, frame).filter { it.data.size >= 5 }.sortedBy { it.ecu }
+        if (ecus.isEmpty()) return null
+        // An ECU without a frame answers too, with 00 00 for the code.
+        val (ecu, dtc) = ecus.firstNotNullOfOrNull { reply -> decodeDtc(reply.data[3], reply.data[4])?.let { reply.ecu to it } }
+            ?: return FreezeFrame(dtc = null, values = emptyList())
+        suspend fun storedValue(pid: Int): List<Int>? =
+            responsesOrEmpty(0x02, pid, frame).firstOrNull { it.ecu == ecu }?.data?.drop(3)
 
         val stored = mutableSetOf<Int>()
         var base = 0x00
         while (base <= 0xE0 && (base == 0 || base in stored)) {
-            val mask = dataOrNull(0x02, base, frame) ?: break
-            stored += SupportedPids.decode(mask.drop(3), base)
+            val mask = storedValue(base) ?: break
+            stored += SupportedPids.decode(mask, base)
             base += 0x20
         }
         // Some ECUs don't answer "02 00": try the PIDs they support live instead.
         val candidates = stored.ifEmpty { supportedPids }
 
         val values = Pids.all.filter { it.pid in candidates }.mapNotNull { spec ->
-            dataOrNull(0x02, spec.pid, frame)?.let { spec.decode(it.drop(3)) }
+            storedValue(spec.pid)?.let { spec.decode(it) }
         }
         return FreezeFrame(dtc, values)
     }
@@ -600,12 +606,16 @@ public class ObdClient(
     }
 
     /** The data of the main ECU's positive reply, or null on any error except a lost connection. */
-    private suspend fun dataOrNull(vararg bytes: Int): List<Int>? = try {
-        primary(request(*bytes)).data
+    private suspend fun dataOrNull(vararg bytes: Int): List<Int>? =
+        responsesOrEmpty(*bytes).takeIf { it.isNotEmpty() }?.let { primary(it).data }
+
+    /** Every ECU's positive reply, or none on any error except a lost connection. */
+    private suspend fun responsesOrEmpty(vararg bytes: Int): List<EcuResponse> = try {
+        request(*bytes)
     } catch (e: ConnectionLostException) {
         throw e
     } catch (_: ObdException) {
-        null
+        emptyList()
     }
 
     private suspend fun sendOrNull(command: String, timeout: Duration = options.commandTimeout): List<String>? = try {
