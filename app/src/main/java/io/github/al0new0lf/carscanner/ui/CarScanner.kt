@@ -546,7 +546,8 @@ class CarScanner(private val app: Application) {
         connect(demoName(scenario).resolve(app.resources), link = "Demo", modules = scenario.moduleAddresses) { SimulatedElm327(scenario) }
     }
 
-    private fun connect(
+    /** Internal for the tests, which connect simulated adapters that fail. */
+    internal fun connect(
         name: String,
         link: String,
         modules: List<ModuleAddress> = emptyList(),

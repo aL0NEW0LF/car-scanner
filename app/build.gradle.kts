@@ -77,6 +77,8 @@ android {
         compose = true
         buildConfig = true // the versions on the Settings screen
     }
+    // CarScannerHarness runs CarScanner on the JVM: Android calls that only have an effect do nothing there.
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {
