@@ -59,6 +59,7 @@ ObdClient(transport).use { client ->
     val live = client.readPids(listOf(0x0C, 0x0D, 0x05)) // one request on CAN (up to 6 PIDs): much faster
     val codes = client.readTroubleCodes()                 // stored, pending, permanent
     val readiness = client.readReadiness()                // emissions monitors, MIL
+    val tests = client.readMonitorTests()                 // self-test results with their limits (mode 06)
     val frame = client.readFreezeFrame()                  // engine values when the fault was set
     val volts = client.readBatteryVoltage()               // 14.1, measured by the adapter (also works before connect())
     codes.stored.forEach { println(DtcDescriptions.describe(it)) }
@@ -71,6 +72,11 @@ unless its own count (PID 01) says that there are none. An adapter error or a ti
 Once the stored codes are read, they aren't lost to a later failure other than a dropped connection: if
 the pending codes couldn't be read, for whatever reason, `codes.pendingKnown` is false; if the permanent
 ones couldn't, `codes.permanent` is null (most often because the car doesn't support them).
+
+`readMonitorTests()` returns null for a car that doesn't report its test results, and for any car
+before CAN, where the layout was up to the car maker. Each `MonitorTest` has a `status` (`Passed`,
+`Failed`, `NotRun`, `NoLimits`) that compares the car's raw numbers; its KDoc says what that can't tell.
+`tests.unread` lists the monitors that couldn't be read.
 
 ### Wi-Fi adapters
 

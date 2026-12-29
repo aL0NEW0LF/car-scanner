@@ -38,6 +38,11 @@ New in library `0.4.0` and app `0.2.0`:
   app downloads the signal definitions of the car the user picks and reads them. No OBDb data is
   bundled; the app credits it.
 
+Next release:
+
+- **Detailed self-test results** (mode 06, library and app): what the car measured in each test and its
+  limits, on the Codes tab and in the used-car check.
+
 ## Now: real-world testing and reach
 
 | Item | What it involves | Good for a first contribution? |
