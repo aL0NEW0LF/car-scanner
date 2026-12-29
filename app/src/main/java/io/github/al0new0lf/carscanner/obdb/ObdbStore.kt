@@ -115,14 +115,16 @@ class ObdbStore(
 
     /**
      * Downloads [vehicle]'s signal set, replacing the one kept, and returns it. It is checked to be
-     * one before it is kept, so a broken download never replaces a working file.
+     * one before it is kept, so a broken download never replaces a working file. [beforeKeeping] can
+     * throw, for a download nobody waits for any more: nothing is kept then.
      *
      * @throws HttpStatusException with 404 if the OBDb has no signal set for this car.
      * @throws IllegalArgumentException if the file isn't a signal set this app can read.
      */
-    fun downloadSignalSet(vehicle: ObdbVehicle): Pair<String, SignalSet> {
+    fun downloadSignalSet(vehicle: ObdbVehicle, beforeKeeping: () -> Unit = {}): Pair<String, SignalSet> {
         val json = http.get("$RAW/OBDb/${vehicle.repo}/HEAD/signalsets/v3/default.json")
         val set = SignalSet.parse(json)
+        beforeKeeping()
         writeAtomically(signalSetFile(vehicle), json)
         return json to set
     }

@@ -42,7 +42,6 @@ import io.github.al0new0lf.carscanner.obd.sessionLogText
 import io.github.al0new0lf.carscanner.obdb.CarDataMemory
 import io.github.al0new0lf.carscanner.obdb.CarDataSummary
 import io.github.al0new0lf.carscanner.obdb.CarDataValue
-import io.github.al0new0lf.carscanner.obdb.HttpStatusException
 import io.github.al0new0lf.carscanner.obdb.ObdbStore
 import io.github.al0new0lf.carscanner.obdb.ObdbVehicle
 import io.github.al0new0lf.carscanner.obdb.modelYearFromVin
@@ -340,8 +339,8 @@ class CarScanner(private val app: Application) {
     private var connectJob: Job? = null
     private var pollJob: Job? = null
     private var moduleScanJob: Job? = null
-    private var carDataJob: Job? = null
-    private var downloadJob: Job? = null
+    private val carDataRead = CarDataTask(scope, ::updateCarData)
+    private val definitionsDownload = CarDataTask(scope, ::updateCarData)
 
     /** What the car showed it doesn't have; reset for each connection, since it may be another car. */
     private var carDataMemory = CarDataMemory()
@@ -603,7 +602,7 @@ class CarScanner(private val app: Application) {
         connectJob?.cancel()
         reconnectJob?.cancel()
         moduleScanJob?.cancel()
-        carDataJob?.cancel()
+        carDataRead.cancel()
         checkJob?.cancel()
         finishRecording()
         cancelPolling()
@@ -1116,10 +1115,10 @@ class CarScanner(private val app: Application) {
     /** The user picked their car: its definitions are downloaded now, unless they already were. */
     fun chooseVehicle(vehicle: ObdbVehicle) {
         if (vehicle == _state.value.carData.vehicle) return
-        carDataJob?.cancel()
-        downloadJob?.cancel()
+        carDataRead.abandon()
+        definitionsDownload.abandon()
         carDataPrefs.vehicle = vehicle
-        updateCarData { copy(vehicle = vehicle, signalSet = null, downloadedAt = null, values = emptyList(), message = null) }
+        updateCarData { withVehicle(vehicle) }
         loadCachedSignalSet(vehicle, downloadIfMissing = true)
     }
 
@@ -1159,33 +1158,7 @@ class CarScanner(private val app: Application) {
     }
 
     private fun downloadSignalSet(vehicle: ObdbVehicle) {
-        if (downloadJob?.isActive == true) return
-        downloadJob = scope.launch {
-            updateCarData { copy(downloading = true, message = null) }
-            try {
-                val (_, set) = withContext(Dispatchers.IO) { obdb.downloadSignalSet(vehicle) }
-                val downloadedAt = withContext(Dispatchers.IO) { obdb.downloadedAt(vehicle) }
-                if (_state.value.carData.vehicle == vehicle) {
-                    updateCarData { copy(signalSet = set, downloadedAt = downloadedAt) }
-                }
-            } catch (e: IOException) {
-                updateCarData { copy(message = downloadErrorMessage(e, vehicle)) }
-            } catch (e: IllegalArgumentException) {
-                updateCarData {
-                    copy(message = uiText(R.string.msg_obdb_file_unreadable, vehicle.label(), e.message.orEmpty()))
-                }
-            } finally {
-                updateCarData { copy(downloading = false) }
-            }
-        }
-    }
-
-    /** [vehicle] is the car whose definitions failed to download; null for the list of cars. */
-    private fun downloadErrorMessage(e: IOException, vehicle: ObdbVehicle?): UiText = when {
-        e is HttpStatusException && e.rateLimited -> uiText(R.string.msg_github_rate_limited)
-        e is HttpStatusException && e.code == 404 -> uiText(R.string.msg_obdb_no_definitions)
-        vehicle == null -> uiText(R.string.msg_vehicles_download_failed)
-        else -> uiText(R.string.msg_definitions_download_failed, vehicle.label())
+        definitionsDownload.start { update -> obdb.downloadDefinitions(vehicle, update = update) }
     }
 
     fun setCategoryIncluded(category: String, included: Boolean) {
@@ -1199,12 +1172,12 @@ class CarScanner(private val app: Application) {
         val session = session ?: return
         val current = _state.value.carData
         val set = current.signalSet ?: return
-        if (carDataJob?.isActive == true) return
         val categories = readableCategories(set, current.modelYear, current.includeUnverified).keys - current.excludedCategories
         val commands = readableCommands(set, current.modelYear, current.includeUnverified, categories)
         if (commands.isEmpty()) return
         val memory = carDataMemory
-        carDataJob = scope.launch {
+        // Not the function of that name: this one stops working once another car is chosen.
+        carDataRead.start { updateCarData ->
             updateCarData { copy(reading = true, done = 0, total = commands.size, values = emptyList(), message = null) }
             try {
                 val summary = readCarData(
@@ -1236,7 +1209,7 @@ class CarScanner(private val app: Application) {
     }
 
     fun stopCarData() {
-        carDataJob?.cancel()
+        carDataRead.cancel()
     }
 
     private fun updateCarData(change: CarDataState.() -> CarDataState) {
