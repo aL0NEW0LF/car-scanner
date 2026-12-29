@@ -1,0 +1,4 @@
+{ "commands": [
+{"hdr": "6F1", "rax": "612", "eax": "12", "fcm1": true, "cmd": {"22": "4A3A"}, "freq": 1, "filter": {"from": 2019}, "dbgfilter": {"years": [2023, 2024], "from": 2026}, "signals": [{"id": "X5_NORM_KNOCK_CTRL_4", "path": "Engine", "fmt": {"len": 32, "max": 3276, "mul": 7.629e-07, "unit": "scalar"}, "name": "Normalized knock control reference level, cylinder 4"}]},
+{"hdr": "6F1", "rax": "612", "eax": "12", "fcm1": true, "cmd": {"22": "5896"}, "freq": 1, "dbgfilter": {"to": 2018, "from": 2026}, "signals": [{"id": "X5_EGT_BEHIND_CAT", "path": "Engine", "fmt": {"len": 16, "max": 1200, "min": -40, "div": 10, "add": -273.15, "sign": true, "unit": "celsius"}, "name": "Exhaust gas temperature behind main catalyst"}]}
+]}

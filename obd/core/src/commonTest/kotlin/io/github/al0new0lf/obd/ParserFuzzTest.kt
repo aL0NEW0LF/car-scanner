@@ -24,6 +24,8 @@ class ParserFuzzTest {
         fuzz({ random -> List(random.nextInt(0, 6)) { randomLine(random) } }) { lines ->
             for (bus in Bus.entries) for (headers in listOf(true, false)) {
                 assertWellFormed(FrameParser.parse(lines, bus, headers), bus, headers)
+                assertWellFormed(FrameParser.parse(lines, bus, headers, 0xF1), bus, headers)
+                FrameParser.hasFirstFrame(lines, bus, headers, 0xF1)
             }
         }
     }
@@ -40,11 +42,13 @@ class ParserFuzzTest {
         val sources: List<(Random) -> Case> = listOf(
             { random -> Case(Bus.CAN_11, true, canReply(Bus.CAN_11, random).lines) },
             { random -> Case(Bus.CAN_29, true, canReply(Bus.CAN_29, random).lines) },
+            { random -> Case(Bus.CAN_11, true, canReply(Bus.CAN_11, random, extended = 0xF1).lines) },
             { random -> Case(Bus.LEGACY, true, legacyReply(random).lines) },
             { random -> Case(Bus.CAN_11, false, headersOffReply(random).lines) },
         )
         fuzz({ random -> corrupt(sources.random(random)(random), random) }, cases = 10 * CASES) { (bus, headers, lines) ->
             assertWellFormed(FrameParser.parse(lines, bus, headers), bus, headers)
+            assertWellFormed(FrameParser.parse(lines, bus, headers, 0xF1), bus, headers)
         }
     }
 
@@ -58,6 +62,14 @@ class ParserFuzzTest {
                 assertEquals(sent, responses.associate { it.ecu to it.data })
                 assertEquals(sent.size, responses.size)
             }
+        }
+    }
+
+    @Test
+    fun repliesWithExtendedAddressesAreReassembled() {
+        fuzz({ random -> canReply(Bus.CAN_11, random, extended = 0x2A) }) { (lines, sent) ->
+            val responses = FrameParser.parse(lines, Bus.CAN_11, headers = true, extended = 0x2A)
+            assertEquals(sent, responses.associate { it.ecu to it.data })
         }
     }
 
@@ -239,7 +251,7 @@ class ParserFuzzTest {
     private data class Case(val bus: Bus, val headers: Boolean, val lines: List<String>)
 
     /** One message per ECU as ISO-TP frames, interleaved across ECUs the way the adapter prints them. */
-    private fun canReply(bus: Bus, random: Random): Reply<Map<String, List<Int>>> {
+    private fun canReply(bus: Bus, random: Random, extended: Int? = null): Reply<Map<String, List<Int>>> {
         val ecus = if (bus == Bus.CAN_11) {
             (0x7E8..0x7EF).shuffled(random).take(random.nextInt(1, 5)).map { it.toString(16).uppercase() }
         } else {
@@ -250,23 +262,25 @@ class ParserFuzzTest {
         val queues = sent.map { (ecu, payload) ->
             // Slow ECUs first say "response pending" (7F xx 78); the answer follows.
             val pending = if (random.nextInt(4) == 0) listOf(listOf(0x03, 0x7F, payload[0] - 0x40, 0x78)) else emptyList()
-            (pending + isoTpFrames(payload, random)).map { frame -> canLine(ecu, frame, spaced, random) }
+            (pending + isoTpFrames(payload, random, room = if (extended == null) 7 else 6))
+                .map { frame -> canLine(ecu, listOfNotNull(extended) + frame, spaced, random) }
         }
         return Reply(interleave(queues, random), sent)
     }
 
-    private fun isoTpFrames(payload: List<Int>, random: Random): List<List<Int>> {
-        if (payload.size <= 7) return listOf(padded(listOf(payload.size) + payload, random))
-        val first = listOf(0x10 or (payload.size shr 8), payload.size and 0xFF) + payload.take(6)
-        val consecutive = payload.drop(6).chunked(7).mapIndexed { i, chunk ->
-            padded(listOf(0x20 or ((i + 1) and 0x0F)) + chunk, random)
+    /** [room]: the bytes that fit in a single frame. */
+    private fun isoTpFrames(payload: List<Int>, random: Random, room: Int): List<List<Int>> {
+        if (payload.size <= room) return listOf(padded(listOf(payload.size) + payload, random, room + 1))
+        val first = listOf(0x10 or (payload.size shr 8), payload.size and 0xFF) + payload.take(room - 1)
+        val consecutive = payload.drop(room - 1).chunked(room).mapIndexed { i, chunk ->
+            padded(listOf(0x20 or ((i + 1) and 0x0F)) + chunk, random, room + 1)
         }
         return listOf(first) + consecutive
     }
 
     /** ECUs pad frames to 8 bytes with 00, 55 or AA; some adapters strip it. */
-    private fun padded(frame: List<Int>, random: Random): List<Int> =
-        if (random.nextBoolean()) frame else frame + List(8 - frame.size) { listOf(0x00, 0x55, 0xAA).random(random) }
+    private fun padded(frame: List<Int>, random: Random, size: Int): List<Int> =
+        if (random.nextBoolean()) frame else frame + List(size - frame.size) { listOf(0x00, 0x55, 0xAA).random(random) }
 
     private fun canLine(ecu: String, frame: List<Int>, spaced: Boolean, random: Random): String {
         val separator = if (spaced) " " else ""
