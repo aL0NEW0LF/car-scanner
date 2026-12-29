@@ -25,14 +25,15 @@ private const val CLEAR_MODULE_CODES = 0x14
 /** Sends [command], which the user confirmed if it changes the car. If the connection drops, calls [onConnectionLost]. */
 internal suspend fun ObdClient.sendTyped(command: String, onConnectionLost: () -> Unit): TypedResult {
     val sent = command.filterNot { it.isWhitespace() }.uppercase()
-    val service = clearingService(sent)
-    val unconfirmed = service?.let { TypedClear(it, confirmed = false) }
+    val clearing = clearingCommand(sent)
+    val unconfirmed = clearing?.let { TypedClear(it.service, confirmed = false) }
     fun failed(message: UiText, clear: TypedClear? = null) = TypedResult(ConsoleLine(message, ConsoleLine.Kind.Error), clear)
 
     return try {
         val reply = sendRaw(command)
         val text = if (reply.isBlank()) uiText(R.string.msg_console_empty_reply) else rawText(reply)
-        TypedResult(ConsoleLine(text, ConsoleLine.Kind.Reply), service?.let { clearFromReply(it, reply) })
+        val clear = clearing?.let { clearFromReply(it.service, reply) }
+        TypedResult(ConsoleLine(text, ConsoleLine.Kind.Reply), if (clearing?.replyConfirms == false && clear != null) unconfirmed else clear)
     } catch (_: ConnectionLostException) {
         onConnectionLost()
         // The car may have carried it out, with only its reply lost.
@@ -49,13 +50,6 @@ internal suspend fun ObdClient.sendTyped(command: String, onConnectionLost: () -
     } catch (e: IllegalArgumentException) {
         failed(commandNotSentText(e.message ?: e.toString()))
     }
-}
-
-/** The service [command] asks for, if it clears fault codes. */
-private fun clearingService(command: String): Int? = when (command.take(2)) {
-    "04" -> CLEAR_OBD_CODES
-    "14" -> CLEAR_MODULE_CODES
-    else -> null
 }
 
 /** What [reply], the adapter's lines, says about clearing codes with [service]; null if none were cleared. */
