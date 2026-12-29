@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Status of a module fault code (dtcStatusLabels) that failed since the codes were last cleared, but isn't failing, stored or pending now. -->
+    <string name="dtc_status_failed_earlier">Failed earlier</string>
+</resources>
