@@ -26,7 +26,7 @@ later.
   If the connection drops, the app reconnects by itself, retrying for up to two minutes; a trip
   being recorded continues in the same file.
 - **Live**: a dashboard of live values with round gauges and live charts. Choose and reorder the
-  tiles.
+  tiles. Up to 8 values from the Car data tab can be there too.
 - **Codes**: stored, pending and permanent fault codes, with descriptions; clearing asks for
   confirmation first.
 - **Modules**: scans for the car's modules (engine, gearbox, ABS, airbag…) at the standard OBD
@@ -36,7 +36,9 @@ later.
   recently and the other modules' codes, with a verdict and a report to share (VIN left out).
 - **Car data**: values beyond the OBD standard (oil temperature, gear, battery state…), read with the
   definitions of the [OBDb](https://github.com/OBDb). Pick your car and its definitions are
-  downloaded from GitHub; nothing is bundled with the app. Reading only.
+  downloaded from GitHub; nothing is bundled with the app. Reading only. The pin next to a value the
+  car answered puts it on the Live tab, and in the trips recorded from there, unless reading it needs a
+  diagnostic session: those aren't switched while driving.
 - **Trips**: record a trip in the background (foreground service with a Stop button in the
   notification) and share it as CSV. If the car stops answering for five minutes (parked with the
   engine off, for example), the trip is saved and the recording ends by itself, unless it only records

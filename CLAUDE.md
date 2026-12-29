@@ -151,6 +151,11 @@ separator).
   remembers, per connection, modules that don't answer (a later read tries each once) and requests refused
   for good, not those refused for the moment. The downloads are the app's only network requests besides the
   adapter's.
+- **Car data on the Live tab** (`obdb/LiveSignals.kt`, `LiveSignalReader.kt`): the user pins up to 8 values,
+  kept per car in `LivePinPrefs` with an Int key from 0x2000 up that is never given twice, so a pin is a
+  `LivePid` like the others (history, order, hidden, CSV column). Only plain reads: a command that needs a
+  diagnostic session is never polled (`canReadLive`). The reader sends one request a round at most and leaves
+  the standard values four fifths of the time; failures are asked less and less often and never end the polling.
 - **Settings** (`SettingsScreen`, opened from the top bar, not a tab) persist in `SettingsPrefs` and
   live in `UiState.settings`. The language is not stored there: it is Android's per-app language
   (`LocaleManager`), so the system setting and ours agree. Android 12 doesn't have it: the setting is
