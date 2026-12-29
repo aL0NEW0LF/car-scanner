@@ -150,6 +150,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
                     if (reconnecting != null && tab != AppTab.Connect) {
                         ReconnectingBanner(reconnecting, onStop = scanner::disconnect)
                     }
+                    state.carNotice?.takeIf { inSession }?.let { CarNoticeBanner(it, onDismiss = scanner::dismissCarNotice) }
                 }
             },
         ) { innerPadding ->
@@ -234,7 +235,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
                 AppTab.Check -> CheckScreen(
                     check = state.check,
                     connected = state.connection is ConnectionState.Connected,
-                    vin = (state.connection as? ConnectionState.Connected)?.info?.vin,
+                    vin = state.check.vin,
                     onRun = scanner::runUsedCarCheck,
                     onStop = scanner::stopUsedCarCheck,
                     report = scanner::usedCarReport,

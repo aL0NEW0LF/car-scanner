@@ -137,9 +137,16 @@ class AdapterLink(
      * attempt works or [ReconnectPolicy.giveUpAfter] has passed. Clients of earlier connections stop
      * working: they throw [ConnectionLostException]. A cancelled caller is treated as in [connect].
      *
+     * [check] can ask the car more before it is taken for connected; an attempt whose link drops during that
+     * has failed too.
+     *
      * @throws ReconnectFailedException when it gives up; its cause is the last attempt's error.
      */
-    suspend fun reconnect(policy: ReconnectPolicy, onProgress: (ReconnectProgress) -> Unit = {}): LinkSession {
+    suspend fun reconnect(
+        policy: ReconnectPolicy,
+        check: suspend (LinkSession) -> Unit = {},
+        onProgress: (ReconnectProgress) -> Unit = {},
+    ): LinkSession {
         detach()
         val lostAt = timeSource.markNow()
         var lastError: Exception? = null
@@ -153,10 +160,15 @@ class AdapterLink(
             delay(wait)
             val tried = attempt
             try {
-                return connect { step -> onProgress(ReconnectProgress.Trying(tried, step)) }
+                val session = connect { step -> onProgress(ReconnectProgress.Trying(tried, step)) }
+                check(session)
+                currentCoroutineContext().ensureActive()
+                return session
             } catch (e: CancellationException) {
+                detach()
                 throw e
             } catch (e: Exception) {
+                detach()
                 // Bluetooth still off, adapter still powering up, ignition off: worth another try.
                 lastError = e
             }

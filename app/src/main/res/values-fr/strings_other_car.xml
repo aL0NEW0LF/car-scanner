@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- After a reconnection, the adapter is in another car. -->
+    <string name="other_car_ok">OK</string>
+    <string name="other_car_title">C’est une autre voiture</string>
+    <string name="other_car_results_gone">L’adaptateur a été déplacé pendant la reconnexion. Ce qui a été lu sur la première voiture n’est plus affiché.</string>
+    <string name="other_car_trip_saved">Le trajet a été arrêté et enregistré. Il ne contient que les valeurs de la première voiture.</string>
+    <string name="other_car_car_data">L’onglet Données voiture garde la voiture que vous y avez choisie\u00A0: vérifiez que c’est bien celle-ci.</string>
+    <string name="maybe_other_car_title">C’est peut-être une autre voiture</string>
+    <string name="maybe_other_car_text">Après la reconnexion, l’application n’a pas pu vérifier que l’adaptateur est toujours dans la même voiture. Si ce n’est pas le cas, déconnectez-vous et reconnectez-vous\u00A0: d’ici là, les résultats des deux voitures peuvent être mélangés.</string>
+    <string name="msg_trip_other_car">L’adaptateur est maintenant dans une autre voiture, l’enregistrement s’est donc arrêté.</string>
+</resources>

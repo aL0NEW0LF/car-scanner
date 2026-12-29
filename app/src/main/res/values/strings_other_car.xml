@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- After a reconnection, the adapter is in another car. -->
+    <string name="other_car_ok">OK</string>
+    <string name="other_car_title">This is another car</string>
+    <string name="other_car_results_gone">The adapter was moved while it reconnected. What was read from the first car isn\'t shown any more.</string>
+    <string name="other_car_trip_saved">The trip was ended and saved. It has only the first car\'s values.</string>
+    <string name="other_car_car_data">The Car data tab still has the car you chose there: check that it is this one.</string>
+    <string name="maybe_other_car_title">This may be another car</string>
+    <string name="maybe_other_car_text">After the reconnection, the app couldn\'t tell for sure whether the adapter is still in the same car. If it isn\'t, disconnect and connect again: until then, the results of both cars can be mixed.</string>
+    <string name="msg_trip_other_car">The adapter is now in another car, so the recording ended.</string>
+</resources>

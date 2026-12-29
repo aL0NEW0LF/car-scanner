@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- After a reconnection, the adapter is in another car. -->
+    <string name="other_car_ok">حسنًا</string>
+    <string name="other_car_title">هذه سيارة أخرى</string>
+    <string name="other_car_results_gone">نُقل المحوّل أثناء إعادة الاتصال. لم يعد ما قُرئ من السيارة الأولى معروضًا.</string>
+    <string name="other_car_trip_saved">أُنهيت الرحلة وحُفظت، وهي لا تحتوي إلا على قيم السيارة الأولى.</string>
+    <string name="other_car_car_data">ما زال تبويب «بيانات السيارة» على السيارة التي اخترتها فيه: تحقق من أنها هذه السيارة.</string>
+    <string name="maybe_other_car_title">قد تكون هذه سيارة أخرى</string>
+    <string name="maybe_other_car_text">بعد إعادة الاتصال، لم يتمكن التطبيق من التأكد من أن المحوّل ما زال في السيارة نفسها. إن لم يكن كذلك، فاقطع الاتصال ثم اتصل من جديد: حتى ذلك الحين، قد تختلط نتائج السيارتين.</string>
+    <string name="msg_trip_other_car">أصبح المحوّل الآن في سيارة أخرى، لذا توقف التسجيل.</string>
+</resources>

@@ -85,7 +85,7 @@ class TripRecordingService : Service() {
                     wakeLock.acquire(WAKE_LOCK_LIMIT.inWholeMilliseconds)
                     delay(5.seconds)
                     val current = scanner.state.value.recording ?: break
-                    notifyIfAllowed(this@TripRecordingService, NOTIFICATION_ID, buildNotification(current))
+                    notifyIfAllowed(this@TripRecordingService, NOTIFICATION_ID) { buildNotification(current) }
                 }
             }
         }
@@ -176,8 +176,8 @@ class TripRecordingService : Service() {
         }
 
         /** Tells the driver a recording ended without them pressing Stop (e.g. adapter unplugged). */
-        fun notifyStopped(context: Context, text: String) {
-            val notification = NotificationCompat.Builder(context, CHANNEL_EVENTS)
+        fun notifyStopped(context: Context, text: String) = notifyIfAllowed(context, STOPPED_NOTIFICATION_ID) {
+            NotificationCompat.Builder(context, CHANNEL_EVENTS)
                 .setSmallIcon(R.drawable.ic_stat_trip)
                 .setContentTitle(context.getString(R.string.notification_recording_stopped_title))
                 .setContentText(text)
@@ -185,16 +185,15 @@ class TripRecordingService : Service() {
                 .setContentIntent(openAppIntent(context))
                 .setAutoCancel(true)
                 .build()
-            notifyIfAllowed(context, STOPPED_NOTIFICATION_ID, notification)
         }
 
-        private fun notifyIfAllowed(context: Context, id: Int, notification: Notification) {
+        private fun notifyIfAllowed(context: Context, id: Int, notification: () -> Notification) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
             ) {
                 return // denied: the foreground service still runs, the notification just isn't shown
             }
-            NotificationManagerCompat.from(context).notify(id, notification)
+            NotificationManagerCompat.from(context).notify(id, notification())
         }
 
         /** Brings the existing task to the front instead of starting a second activity. */
