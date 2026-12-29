@@ -1,4 +1,4 @@
-public final class io/github/al0new0lf/obd/AdapterErrorException : io/github/al0new0lf/obd/ObdException {
+public class io/github/al0new0lf/obd/AdapterErrorException : io/github/al0new0lf/obd/ObdException {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun getCommand ()Ljava/lang/String;
 	public final fun getReply ()Ljava/lang/String;
@@ -131,14 +131,26 @@ public final class io/github/al0new0lf/obd/FreezeFrame {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/al0new0lf/obd/LongReplyException : io/github/al0new0lf/obd/AdapterErrorException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+}
+
 public final class io/github/al0new0lf/obd/ModuleAddress {
 	public static final field Companion Lio/github/al0new0lf/obd/ModuleAddress$Companion;
 	public fun <init> (II)V
+	public fun <init> (III)V
+	public fun <init> (IILjava/lang/Integer;Ljava/lang/Integer;)V
 	public final fun component1 ()I
 	public final fun component2 ()I
-	public final fun copy (II)Lio/github/al0new0lf/obd/ModuleAddress;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final synthetic fun copy (II)Lio/github/al0new0lf/obd/ModuleAddress;
+	public final fun copy (IILjava/lang/Integer;Ljava/lang/Integer;)Lio/github/al0new0lf/obd/ModuleAddress;
 	public static synthetic fun copy$default (Lio/github/al0new0lf/obd/ModuleAddress;IIILjava/lang/Object;)Lio/github/al0new0lf/obd/ModuleAddress;
+	public static synthetic fun copy$default (Lio/github/al0new0lf/obd/ModuleAddress;IILjava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/al0new0lf/obd/ModuleAddress;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExtendedAddress ()Ljava/lang/Integer;
+	public final fun getExtendedReplyAddress ()Ljava/lang/Integer;
 	public final fun getRequest ()I
 	public final fun getResponse ()I
 	public fun hashCode ()I
@@ -148,6 +160,7 @@ public final class io/github/al0new0lf/obd/ModuleAddress {
 public final class io/github/al0new0lf/obd/ModuleAddress$Companion {
 	public final fun getENGINE ()Lio/github/al0new0lf/obd/ModuleAddress;
 	public final fun getOBD_ECUS ()Ljava/util/List;
+	public final fun normalFixed (I)Lio/github/al0new0lf/obd/ModuleAddress;
 }
 
 public final class io/github/al0new0lf/obd/ModuleIdentification {
@@ -242,11 +255,13 @@ public final class io/github/al0new0lf/obd/NoDataException : io/github/al0new0lf
 public final class io/github/al0new0lf/obd/ObdClient : java/lang/AutoCloseable {
 	public fun <init> (Lio/github/al0new0lf/obd/ObdTransport;Lio/github/al0new0lf/obd/ObdOptions;)V
 	public synthetic fun <init> (Lio/github/al0new0lf/obd/ObdTransport;Lio/github/al0new0lf/obd/ObdOptions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun canReach (Lio/github/al0new0lf/obd/ModuleAddress;)Z
 	public final fun clearTroubleCodes (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun close ()V
 	public final fun connect (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun connect$default (Lio/github/al0new0lf/obd/ObdClient;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getElm ()Lio/github/al0new0lf/obd/Elm327;
+	public final fun getObdModules ()Ljava/util/List;
 	public final fun getSupportedPids ()Ljava/util/Set;
 	public final fun isWrite (Ljava/lang/String;)Z
 	public final fun module (Lio/github/al0new0lf/obd/ModuleAddress;)Lio/github/al0new0lf/obd/DiagnosticModule;
@@ -528,6 +543,11 @@ public final class io/github/al0new0lf/obd/UnansweredModule {
 	public final fun getAttempts ()Ljava/util/List;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/al0new0lf/obd/UnsupportedAddressException : io/github/al0new0lf/obd/AdapterErrorException {
+	public fun <init> (Lio/github/al0new0lf/obd/ModuleAddress;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getAddress ()Lio/github/al0new0lf/obd/ModuleAddress;
 }
 
 public final class io/github/al0new0lf/obd/WifiConnector {

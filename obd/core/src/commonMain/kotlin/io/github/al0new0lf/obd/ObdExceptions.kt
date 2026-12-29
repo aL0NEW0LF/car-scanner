@@ -20,8 +20,21 @@ public class NoDataException(public val command: String) : ObdException("NO DATA
  * The adapter reported an error instead of data (`CAN ERROR`, `BUS INIT: ...ERROR`, `?`, `STOPPED`…),
  * or the reply could not be understood. [reply] holds the adapter's lines, separated by " / ".
  */
-public class AdapterErrorException(public val command: String, public val reply: String) :
+public open class AdapterErrorException(public val command: String, public val reply: String) :
     ObdException("$command: $reply")
+
+/**
+ * The adapter refused [command], which only some kinds of [ModuleAddress] need: `ATCEA` for extended
+ * addresses, for example. Nothing was sent to the module. Modules at other kinds of address can still answer.
+ */
+public class UnsupportedAddressException(public val address: ModuleAddress, command: String, reply: String) :
+    AdapterErrorException(command, reply)
+
+/**
+ * Only the start of a module's reply arrived. The rest needs a flow control message, which isn't sent to
+ * this module (see [DiagnosticModule]) or which the adapter can't send as it is needed here.
+ */
+public class LongReplyException(command: String, reply: String) : AdapterErrorException(command, reply)
 
 /** The ECU refused the request with a negative response (`7F <service> <code>`). */
 public class NegativeResponseException(public val service: Int, public val code: Int) :

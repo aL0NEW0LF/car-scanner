@@ -19,7 +19,8 @@ public data class ModuleScanResult(
  * An address where no module answered a [scanModulesWithReport].
  *
  * @property attempts why each probe failed, in order: [NoDataException] if the adapter reported that
- *   nothing replied, [ObdTimeoutException] if the adapter itself didn't finish its reply, or
+ *   nothing replied, [ObdTimeoutException] if the adapter itself didn't finish its reply,
+ *   [UnsupportedAddressException] if it can't send to this kind of address, or another
  *   [AdapterErrorException] for a bus error or an unusable reply. Only the first says something
  *   about the car, and even then the module may exist: at another address, or behind a gateway that
  *   doesn't forward the request.
@@ -38,11 +39,11 @@ public data class ModuleScanReport(
  * Like [scanModulesWithReport], for callers that only need the modules that answered.
  *
  * @throws AdapterErrorException if the adapter refuses the commands that point it at a module.
- * @throws IllegalStateException if the car isn't on 11-bit CAN.
+ * @throws IllegalStateException if one of [candidates] is for another kind of bus than the car's.
  * @throws ConnectionLostException if the link fails.
  */
 public suspend fun ObdClient.scanModules(
-    candidates: List<ModuleAddress> = ModuleAddress.OBD_ECUS,
+    candidates: List<ModuleAddress> = obdModules,
     onProgress: (checked: Int, total: Int) -> Unit = { _, _ -> },
 ): List<ModuleScanResult> = scanModulesWithReport(candidates, onProgress).found
 
@@ -52,9 +53,11 @@ public suspend fun ObdClient.scanModules(
  *
  * A module counts as present if it answers "tester present" (`3E 00`), even with a refusal. An
  * address that doesn't answer is asked once more, since a reply can get lost. The
- * default candidates are the 8 address pairs ISO 15765-4 reserves for emission-related ECUs (engine,
- * often gearbox, sometimes hybrid or other powertrain modules). Other modules use
- * manufacturer-specific addresses: pass them in [candidates].
+ * default candidates are the emission-related ECUs (engine, often gearbox, sometimes hybrid or other
+ * powertrain modules): on 11-bit CAN the 8 address pairs ISO 15765-4 reserves for them, on 29-bit CAN
+ * those that answered in [ObdClient.connect] ([ObdClient.obdModules]). Other modules use
+ * manufacturer-specific addresses: pass them in [candidates], leaving out what the car's bus can't
+ * carry ([ObdClient.canReach]).
  *
  * Only the addresses given are contacted: guessing IDs could send frames to IDs the car uses for
  * normal traffic. The scan reads only; nothing is cleared or changed.
@@ -62,12 +65,13 @@ public suspend fun ObdClient.scanModules(
  * [onProgress] is called after each candidate with the number checked so far and the total.
  * Cancelling the calling coroutine stops the scan after the current request.
  *
- * @throws AdapterErrorException if the adapter refuses the commands that point it at a module.
- * @throws IllegalStateException if the car isn't on 11-bit CAN.
+ * @throws AdapterErrorException if the adapter refuses the commands that point it at any module. One that only
+ *   can't send to some kinds of address doesn't stop the scan: see [UnansweredModule.attempts].
+ * @throws IllegalStateException if one of [candidates] is for another kind of bus than the car's.
  * @throws ConnectionLostException if the link fails.
  */
 public suspend fun ObdClient.scanModulesWithReport(
-    candidates: List<ModuleAddress> = ModuleAddress.OBD_ECUS,
+    candidates: List<ModuleAddress> = obdModules,
     onProgress: (checked: Int, total: Int) -> Unit = { _, _ -> },
 ): ModuleScanReport {
     val distinct = candidates.distinct()
@@ -106,6 +110,8 @@ private suspend fun DiagnosticModule.probe(): List<ObdException>? {
             return null // refused, but it's there
         } catch (e: ConnectionLostException) {
             throw e
+        } catch (e: UnsupportedAddressException) {
+            return failures + e // asking again won't change that
         } catch (e: ObdException) {
             // The adapter refusing AT SH / AT CRA would make every module look absent: report it instead.
             if (e is AdapterErrorException && e.command.startsWith("AT")) throw e
