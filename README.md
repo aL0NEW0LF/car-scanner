@@ -32,12 +32,14 @@ later.
 - **Codes**: stored, pending and permanent fault codes, with descriptions; clearing asks for
   confirmation first. On CAN cars that report them, also the detailed self-test results (what the car
   measured, with its limits), which can show a part getting weak before there is a code.
-- **Modules**: scans for the car's modules (engine, gearbox, ABS, airbag…) at the standard OBD
-  addresses and any address pairs you add, and shows what each one says about itself and its fault
-  codes. Reading only.
+- **Modules**: scans for the car's modules at the standard OBD addresses (engine, often the gearbox) and
+  any address pairs you add, and shows what each one says about itself and its fault codes. The ABS, airbag
+  and most others have addresses chosen by the car maker, so they are found only if you add theirs.
+  Reading only.
 - **Check**: a used-car check for buyers: fault codes, self-tests, signs that the codes were cleared
-  recently and the other modules' codes, with a verdict and a report to share (VIN left out). If you
-  clear the codes afterwards, the check stays, marked as made before that.
+  recently and the codes of the modules that the Modules tab would find, with a verdict and a report to
+  share (VIN left out). Both say what wasn't asked, usually the ABS and airbag. If you clear the codes
+  afterwards, the check stays, marked as made before that.
 - **Car data**: values beyond the OBD standard (oil temperature, gear, battery state…), read with the
   definitions of the [OBDb](https://github.com/OBDb). Pick your car and its definitions are
   downloaded from GitHub; nothing is bundled with the app. Reading only. The pin next to a value the

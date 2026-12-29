@@ -34,7 +34,7 @@
     <string name="modules_unanswered_reason">Reason: %1$s</string>
 
     <string name="modules_more_addresses">More addresses</string>
-    <string name="modules_more_addresses_help">Other modules use addresses chosen by the car maker. Add a pair (request / reply, e.g. 760/768) only if you know it belongs to this car, from its documentation or OBDb: the scan sends requests to it. Some cars have longer addresses, e.g. 18DA28F1/18DAF128, or one more number after a colon, e.g. 6F1:12/612.</string>
+    <string name="modules_more_addresses_help">Other modules, usually the ABS and airbag too, use addresses chosen by the car maker. Add a pair (request / reply, e.g. 760/768) only if you know it belongs to this car, from its documentation or OBDb: the scan sends requests to it. Some cars have longer addresses, e.g. 18DA28F1/18DAF128, or one more number after a colon, e.g. 6F1:12/612.</string>
     <string name="modules_remove">Remove</string>
     <string name="modules_address_pair">Address pair</string>
     <string name="modules_address_placeholder" translatable="false">760/768</string>

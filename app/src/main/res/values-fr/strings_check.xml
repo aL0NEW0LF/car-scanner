@@ -6,7 +6,7 @@
     <string name="check_verdict_closer_look">À examiner de plus près</string>
     <string name="check_verdict_incomplete">Aucun problème signalé, mais le contrôle est incomplet</string>
     <string name="check_verdict_nothing">Aucun problème signalé</string>
-    <string name="check_limits">Ce contrôle lit ce que l’électronique de la voiture signale. Il ne voit ni l’usure mécanique, ni la rouille, ni les dégâts d’accident, et il ne peut pas vérifier le kilométrage. Faites inspecter la voiture par un mécanicien avant d’acheter.</string>
+    <string name="check_limits">Ce contrôle lit ce que signalent les calculateurs qui ont répondu. Il ne voit ni les défauts des calculateurs qu’il n’a pas interrogés, ni l’usure mécanique, ni la rouille, ni les dégâts d’accident, et il ne peut pas vérifier le kilométrage. Faites inspecter la voiture par un mécanicien avant d’acheter.</string>
     <string name="check_mil_on_title">Le voyant moteur est allumé</string>
     <string name="check_mil_on_detail">Un des calculateurs de la voiture a confirmé un défaut.</string>
     <string name="check_mil_on_driven">La voiture a roulé %1$s avec le voyant allumé.</string>
@@ -70,7 +70,7 @@
     <string name="check_modules_not_checked_title">Les autres calculateurs n’ont pas été contrôlés</string>
     <string name="check_module_scan_not_run">La recherche de calculateurs n’a pas eu lieu.</string>
     <string name="check_no_other_module_title">Aucun autre calculateur n’a répondu</string>
-    <string name="check_no_other_module_detail">Les calculateurs hors des adresses OBD standard doivent avoir leur adresse ajoutée dans l’onglet Calculateurs.</string>
+    <string name="check_no_other_module_detail">La recherche n’en a trouvé aucun en dehors du moteur aux adresses interrogées.</string>
     <string name="check_modules_unchecked_title">Certaines adresses n’ont pas pu être vérifiées</string>
     <string name="check_modules_unchecked_detail">L’adaptateur a renvoyé des erreurs ou des réponses incomplètes pour %1$s. Un calculateur à cet endroit peut avoir des codes défaut que ce contrôle n’a pas vus\u00A0: relancez-le.</string>
     <string name="check_modules_unread_title">Les codes défaut de certains calculateurs n’ont pas pu être lus</string>

@@ -7,7 +7,7 @@
     <!-- Nothing wrong in what was read, but something couldn't be read (the findings say what). -->
     <string name="check_verdict_incomplete">No problems reported, but the check is incomplete</string>
     <string name="check_verdict_nothing">No problems reported</string>
-    <string name="check_limits">This check reads what the car\'s electronics report. It can\'t see mechanical wear, rust or accident damage, and it can\'t verify the mileage. Have the car inspected by a mechanic before buying.</string>
+    <string name="check_limits">This check reads what the computers that answered report. It can\'t see faults in modules it didn\'t ask, mechanical wear, rust or accident damage, and it can\'t verify the mileage. Have the car inspected by a mechanic before buying.</string>
     <string name="check_mil_on_title">Check-engine light is on</string>
     <string name="check_mil_on_detail">One of the car\'s computers has confirmed a fault.</string>
     <string name="check_mil_on_driven">The car has been driven %1$s with the light on.</string>
@@ -66,7 +66,7 @@
     <string name="check_modules_not_checked_title">Other modules weren\'t checked</string>
     <string name="check_module_scan_not_run">The module scan didn\'t run.</string>
     <string name="check_no_other_module_title">No other module answered</string>
-    <string name="check_no_other_module_detail">Modules outside the standard OBD addresses need their address added on the Modules tab.</string>
+    <string name="check_no_other_module_detail">The module scan found none besides the engine at the addresses it asked.</string>
     <string name="check_modules_unchecked_title">Some addresses couldn\'t be checked</string>
     <!-- %1$s: address pairs, such as 7E1/7E9. -->
     <string name="check_modules_unchecked_detail">The adapter gave errors or unfinished replies at %1$s. A module there may have fault codes that this check didn\'t see: run it again.</string>

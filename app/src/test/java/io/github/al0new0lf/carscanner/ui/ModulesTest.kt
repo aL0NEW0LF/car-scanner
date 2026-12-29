@@ -72,10 +72,12 @@ class ModulesTest {
         val on11Bit = moduleCandidates(ModuleAddress.OBD_ECUS, state) { it.request <= 0x7FF }
         assertEquals(ModuleAddress.OBD_ECUS + abs, on11Bit.toCheck)
         assertEquals(listOf(wideAbs), on11Bit.forAnotherBus)
+        assertEquals("7E0 is an OBD address anyway", listOf(abs), on11Bit.added)
 
         val on29Bit = moduleCandidates(listOf(engine), state.copy(demoAddresses = listOf(engine))) { it.request > 0x7FF }
         assertEquals(listOf(engine, wideAbs), on29Bit.toCheck)
         assertEquals(listOf(abs, ModuleAddress.ENGINE), on29Bit.forAnotherBus)
+        assertEquals(listOf(wideAbs), on29Bit.added)
 
         // K-line: nothing to check, and only the user's own addresses are worth a word.
         val onKLine = moduleCandidates(ModuleAddress.OBD_ECUS, state) { false }

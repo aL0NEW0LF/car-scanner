@@ -39,6 +39,8 @@ data class ModuleCandidates(
     val toCheck: List<ModuleAddress>,
     /** Added by the user for a car with another kind of CAN bus: requests to them can't be sent here. */
     val forAnotherBus: List<ModuleAddress>,
+    /** Those of [toCheck] that aren't the car's own OBD addresses. */
+    val added: List<ModuleAddress>,
 )
 
 /** The car's own OBD addresses, then the demo car's and the user's, as far as its bus carries them ([canReach]). */
@@ -46,10 +48,14 @@ fun moduleCandidates(
     obdModules: List<ModuleAddress>,
     state: ModulesState,
     canReach: (ModuleAddress) -> Boolean,
-): ModuleCandidates = ModuleCandidates(
-    toCheck = (obdModules + state.demoAddresses + state.userAddresses).distinct().filter(canReach),
-    forAnotherBus = state.userAddresses.filterNot(canReach),
-)
+): ModuleCandidates {
+    val toCheck = (obdModules + state.demoAddresses + state.userAddresses).distinct().filter(canReach)
+    return ModuleCandidates(
+        toCheck = toCheck,
+        forAnotherBus = state.userAddresses.filterNot(canReach),
+        added = toCheck - obdModules.toSet(),
+    )
+}
 
 /**
  * Where the module is whose fault codes are the OBD ones. On 29-bit CAN each maker picks the engine's address,

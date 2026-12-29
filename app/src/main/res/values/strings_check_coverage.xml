@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Used-car check: which modules it asked, and which it didn't (check/CheckCoverage.kt). -->
+<resources>
+    <!-- Right under the verdict: what it is about. -->
+    <string name="check_coverage_standard">This is about the computers that take part in OBD, usually the engine and the gearbox. The ABS and airbag probably weren\'t checked.</string>
+    <string name="check_coverage_with_added">This is only about the computers that answered. Look for the ABS and airbag among the modules named below.</string>
+    <string name="check_coverage_no_scan">This is only about the standard OBD data. The ABS, airbag and other modules weren\'t checked.</string>
+
+    <!-- The finding that explains it: a title, then some of the sentences below in a row. -->
+    <string name="check_coverage_abs_title">The ABS and airbag probably weren\'t checked</string>
+    <string name="check_coverage_others_title">Modules at other addresses weren\'t checked</string>
+    <string name="check_coverage_asked_standard">The check asked the computers that take part in OBD, usually the engine and the gearbox. The ABS, the airbag and most other modules usually have addresses chosen by the car maker: they weren\'t asked, and may have fault codes.</string>
+    <!-- %1$s: address pairs, such as 760/768. -->
+    <string name="check_coverage_asked_added">Besides the computers that take part in OBD, the check asked these addresses: %1$s.</string>
+    <string name="check_coverage_silent">Nothing answered at %1$s, so the check can\'t tell about a module there.</string>
+    <string name="check_coverage_not_found">If you don\'t see the ABS or the airbag among the modules found, assume it wasn\'t checked: it may have fault codes.</string>
+    <string name="check_coverage_add_addresses">If you know the addresses of this car\'s other modules, add them on the Modules tab and check again.</string>
+</resources>

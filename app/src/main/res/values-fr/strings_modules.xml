@@ -32,7 +32,7 @@
     <string name="modules_unanswered_reason">Raison\u00A0: %1$s</string>
 
     <string name="modules_more_addresses">Autres adresses</string>
-    <string name="modules_more_addresses_help">Les autres calculateurs utilisent des adresses choisies par le constructeur. N’ajoutez une paire (requête / réponse, p.\u00A0ex. 760/768) que si vous savez qu’elle appartient à cette voiture, d’après sa documentation ou l’OBDb\u00A0: la recherche lui envoie des requêtes. Certaines voitures ont des adresses plus longues, p.\u00A0ex. 18DA28F1/18DAF128, ou un nombre de plus après deux-points, p.\u00A0ex. 6F1:12/612.</string>
+    <string name="modules_more_addresses_help">Les autres calculateurs, en général aussi l’ABS et l’airbag, utilisent des adresses choisies par le constructeur. N’ajoutez une paire (requête / réponse, p.\u00A0ex. 760/768) que si vous savez qu’elle appartient à cette voiture, d’après sa documentation ou l’OBDb\u00A0: la recherche lui envoie des requêtes. Certaines voitures ont des adresses plus longues, p.\u00A0ex. 18DA28F1/18DAF128, ou un nombre de plus après deux-points, p.\u00A0ex. 6F1:12/612.</string>
     <string name="modules_remove">Retirer</string>
     <string name="modules_address_pair">Paire d’adresses</string>
     <string name="modules_address_invalid">Deux identifiants hexadécimaux différents, la requête en premier, p.\u00A0ex. 760/768, 18DA28F1/18DAF128 ou 6F1:12/612. Pas 7DF ni 18DB33F1\u00A0: ceux-ci atteignent tous les calculateurs</string>

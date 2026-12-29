@@ -1421,7 +1421,7 @@ class CarScanner(private val app: Application) {
     fun runUsedCarCheck() {
         val session = session ?: return
         if (checkJob?.isActive == true) return
-        val candidates = moduleCandidates(session.obdModules, _state.value.modules, session::canReach).toCheck
+        val (candidates, forAnotherBus, added) = moduleCandidates(session.obdModules, _state.value.modules, session::canReach)
         val clearBefore = lastTypedClear
         checkJob = scope.launch {
             updateCheck { CheckState(running = true, step = uiText(R.string.msg_check_step_codes)) }
@@ -1456,6 +1456,8 @@ class CarScanner(private val app: Application) {
                     supportedPids = session.supportedPids,
                     modules = moduleScan?.found?.takeIf { candidates.isNotEmpty() },
                     uncheckedModules = moduleScan?.unanswered.orEmpty().filter { it.notChecked },
+                    addedAddresses = added,
+                    otherBusAddresses = forAnotherBus,
                     moduleScanProblem = moduleScanProblem,
                     detailedTests = detailedTests,
                     engine = engineAddress(session.obdModules),

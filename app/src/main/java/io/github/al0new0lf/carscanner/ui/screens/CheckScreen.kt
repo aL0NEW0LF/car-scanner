@@ -33,6 +33,7 @@ import io.github.al0new0lf.carscanner.check.Finding
 import io.github.al0new0lf.carscanner.check.Severity
 import io.github.al0new0lf.carscanner.check.UsedCarCheck
 import io.github.al0new0lf.carscanner.check.Verdict
+import io.github.al0new0lf.carscanner.check.coverage
 import io.github.al0new0lf.carscanner.ui.CheckState
 import io.github.al0new0lf.carscanner.ui.asString
 import java.time.format.DateTimeFormatter
@@ -138,6 +139,7 @@ private fun VerdictCard(check: UsedCarCheck) {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(check.verdict.headline), style = MaterialTheme.typography.titleLarge)
+            Text(check.coverage.asString(), style = MaterialTheme.typography.bodyMedium)
             val locale = LocalConfiguration.current.locales[0]
             Text(
                 stringResource(R.string.check_screen_checked_at, check.takenAt.format(TIME.withLocale(locale))),
