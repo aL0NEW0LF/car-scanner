@@ -8,10 +8,10 @@ import io.github.al0new0lf.obd.ObdClient
  * Sends [command] to its module and decodes every signal in the reply, in the command's order.
  *
  * When the command needs a diagnostic session, the module is switched to it first, and back to
- * [SignalCommand.sessionAfter] afterwards when the file names one. The programming session is
- * refused by the client's write guard like any other state change. Only read services are sent.
+ * [SignalCommand.sessionAfter] afterwards when the file names one. Nothing but harmless reads is sent, even by
+ * a client that may write: the file, not the user, chose the command.
  *
- * @throws IllegalArgumentException if this library can't send the command ([SignalCommand.address] is null).
+ * @throws IllegalArgumentException if this library doesn't send the command ([SignalCommand.address] is null).
  * @throws io.github.al0new0lf.obd.NoDataException if the module doesn't answer.
  * @throws io.github.al0new0lf.obd.NegativeResponseException if it refuses.
  * @throws IllegalStateException if the car's bus isn't the kind that [SignalCommand.address] is for
@@ -22,7 +22,7 @@ import io.github.al0new0lf.obd.ObdClient
  */
 public suspend fun ObdClient.readSignals(command: SignalCommand): List<SignalValue> {
     val address = requireNotNull(command.address) {
-        "Can't send ${command.header} ${command.request.joinToString("") { it.toHex2() }}: unsupported addressing"
+        "Can't send ${command.header} ${command.request.joinToString("") { it.toHex2() }}: its address, service or session isn't supported"
     }
     val module = module(address)
     command.diagnosticSession?.let { module.request(0x10, it) }

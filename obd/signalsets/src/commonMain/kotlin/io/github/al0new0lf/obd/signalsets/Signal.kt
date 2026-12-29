@@ -33,8 +33,7 @@ public data class Signal(
      * identifier (for `62 22 03 00 3C 8D`, that is `00 3C 8D`).
      */
     public fun decode(data: List<Int>): SignalValue {
-        val bits = format.bitOffset + format.bitLength
-        if (format.bitOffset < 0 || format.bitLength <= 0 || bits > data.size * 8) return SignalValue(this, null, null)
+        if (format.bitOffset < 0 || format.bitLength <= 0 || format.endBit > data.size * 8) return SignalValue(this, null, null)
         return when (format) {
             is SignalFormat.Enumerated -> {
                 val raw = extractBits(data, format.bitOffset, format.bitLength, lsbFirst = false)
@@ -60,6 +59,7 @@ public data class Signal(
         var raw = extractBits(data, format.bitOffset, format.bitLength, format.lsbFirst)
         if (format.signed && raw and (1L shl (format.bitLength - 1)) != 0L) raw -= 1L shl format.bitLength
         var value = raw * format.mul / format.div + format.add
+        if (!value.isFinite()) return SignalValue(this, null, null) // e.g. a file that divides by 0
         if (format.max > format.min) value = value.coerceIn(format.min, format.max)
         // A value on a null bound means "not available", e.g. a sensor that isn't fitted.
         if (format.nullMin != null && value <= format.nullMin + EPSILON) return SignalValue(this, null, null)
@@ -119,6 +119,9 @@ public sealed interface SignalFormat {
         val values: Map<Long, String>,
     ) : SignalFormat
 }
+
+/** The bit after the last one. Long: a file can name any offset. */
+internal val SignalFormat.endBit: Long get() = bitOffset.toLong() + bitLength
 
 /** A decoded signal. */
 public data class SignalValue(
