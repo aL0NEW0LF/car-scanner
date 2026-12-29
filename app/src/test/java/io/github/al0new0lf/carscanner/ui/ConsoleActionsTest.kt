@@ -147,8 +147,13 @@ class ConsoleActionsTest {
         )
         // The Codes tab can't tell whether the engine was among the modules it went to.
         assertNoCodes(maybeCleared, codes.after(result.clear))
-        // A 04 is the Codes tab's business, as its own Clear.
-        assertSame(modules, modules.after(TypedClear(0x04, confirmed = true)))
+        // A 04 clears the engine's, which are in the scan too.
+        val afterObdClear = modules.after(TypedClear(0x04, confirmed = false))
+        assertNull(afterObdClear.results)
+        assertEquals(
+            "A command sent from the Console may have cleared fault codes, so the last scan is no longer shown. Scan again to see.",
+            afterObdClear.message!!.inEnglish(),
+        )
     }
 
     @Test

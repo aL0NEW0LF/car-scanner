@@ -95,18 +95,25 @@ class MonitorTestsReaderTest {
     fun forgettingLeavesNothingBehind() = runTest {
         val client = connected()
         val reader = reader()
+        val clear = TypedClear(0x04, confirmed = true)
+        reader.forget(clear)
+        assertEquals("nothing was read, nothing is said", MonitorTestsState(), state)
+        val cleared = "Fault codes were cleared, which resets these results too, so those from before are no longer shown."
+
         reader.read(client)
         advanceUntilIdle()
         assertNotNull(state.results)
-        reader.forget()
-        assertEquals(MonitorTestsState(), state)
+        reader.forget(clear)
+        assertEquals(cleared, state.message!!.inEnglish())
+        assertEquals(MonitorTestsState(message = state.message), state)
 
         reader.read(client)
         advanceTimeBy(200)
         assertTrue(state.reading)
-        reader.forget()
+        reader.forget(TypedClear(0x04, confirmed = false))
         advanceUntilIdle()
-        assertEquals(MonitorTestsState(), state)
+        assertEquals(cleared.replace("were cleared", "may have been cleared"), state.message!!.inEnglish())
+        assertEquals(MonitorTestsState(message = state.message), state)
 
         // And the next read works.
         reader.read(client)
