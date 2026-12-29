@@ -188,6 +188,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
                     onShowAllPids = scanner::showAllPids,
                     onSetRoundGauges = scanner::setRoundGauges,
                     onMovePid = scanner::movePid,
+                    onRemoveCarValue = { scanner.setCarValueOnLive(it, onLive = false) },
                     modifier = contentModifier,
                 )
                 AppTab.Codes -> DtcScreen(
@@ -226,6 +227,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
                     onSetCategoryIncluded = scanner::setCategoryIncluded,
                     onRead = scanner::readCarValues,
                     onStop = scanner::stopCarData,
+                    onSetOnLive = scanner::setCarValueOnLive,
                     modifier = contentModifier,
                 )
                 AppTab.Trips -> TripsScreen(

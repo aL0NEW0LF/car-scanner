@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Car data (OBDb) values on the Live tab -->
+    <!-- %1$s: how many values the Live tab takes -->
+    <string name="live_car_hint">Tap the pin next to a value to show it on the Live tab too, up to %1$s values.</string>
+    <string name="live_car_hint_session">Some values have no pin: to read them, a module has to be put in a diagnostic session, which the app doesn\'t do over and over while you drive.</string>
+    <!-- Description of the pin, which is on or off. %1$s: name of the value, in English -->
+    <string name="live_car_pin">Show %1$s on the Live tab</string>
+    <string name="live_car_remove">Remove %1$s from the Live tab</string>
+    <string name="live_car_too_many">The Live tab takes up to %1$s of these values. Remove one first.</string>
+    <!-- "Choose values" is live_choose_values -->
+    <string name="live_car_recorded">The trip being recorded has a column for this value: stop the recording to remove it. To only hide it, untick it under “Choose values” on the Live tab.</string>
+    <!-- Heading of these values under "Choose values" -->
+    <string name="live_car_header">Your car\'s own values</string>
+    <!-- %1$s becomes the link "OBDb", %2$s the link "CC BY-SA 4.0"; both stay untranslated. -->
+    <string name="live_car_credit">Read in turn, so less often than the others. Definitions from the %1$s, by OBDb contributors, licensed under %2$s.</string>
+</resources>

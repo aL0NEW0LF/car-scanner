@@ -50,5 +50,5 @@
     <string name="car_data_make_wide_supporting">Définitions communes à cette marque</string>
     <string name="car_data_reload_list">Recharger la liste</string>
 
-    <string name="car_data_credit">Définitions des signaux des véhicules issues de l’%1$s, par les contributeurs de l’OBDb, sous licence %2$s. Elles sont téléchargées depuis GitHub quand vous choisissez une voiture ou les mettez à jour\u00A0: GitHub voit votre adresse IP et la voiture choisie, rien d’autre. Les valeurs ne sont lues dans la voiture que lorsque vous appuyez sur «\u00A0Lire\u00A0».</string>
+    <string name="car_data_credit">Définitions des signaux des véhicules issues de l’%1$s, par les contributeurs de l’OBDb, sous licence %2$s. Elles sont téléchargées depuis GitHub quand vous choisissez une voiture ou les mettez à jour\u00A0: GitHub voit votre adresse IP et la voiture choisie, rien d’autre. Les valeurs ne sont lues dans la voiture que lorsque vous appuyez sur «\u00A0Lire\u00A0» et, pour celles que vous ajoutez à l’onglet En direct, tant qu’il est ouvert ou qu’un trajet est enregistré.</string>
 </resources>

@@ -22,6 +22,10 @@ data class CarDataValue(
     val unit: String,
     /** From a definition the OBDb marks as still being worked out: may be wrong. */
     val unverified: Boolean,
+    /** The signal's ID in the OBDb, unique in its car's definitions. */
+    val signalId: String = "",
+    /** Whether it can be read again and again on the Live tab (see [canReadLive]). */
+    val live: Boolean = false,
 )
 
 /** "Engine" for "Engine.DPF"; what the user picks to read. */
@@ -137,6 +141,8 @@ suspend fun readCarData(
                             text = it.text,
                             unit = it.signal.unitSymbol,
                             unverified = command.debug,
+                            signalId = it.signal.id,
+                            live = canReadLive(command),
                         )
                     },
                 )

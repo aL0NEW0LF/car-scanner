@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import io.github.al0new0lf.carscanner.ui.LandscapeLayout
+import io.github.al0new0lf.carscanner.ui.LivePinResult
 import io.github.al0new0lf.carscanner.ui.LiveReading
 import io.github.al0new0lf.carscanner.ui.LocalUnits
 import io.github.al0new0lf.carscanner.ui.OneLineText
@@ -83,6 +84,7 @@ import io.github.al0new0lf.carscanner.obd.LivePid
 import io.github.al0new0lf.carscanner.ui.gauge.GaugeSpec
 import io.github.al0new0lf.carscanner.ui.gauge.RoundGaugeCard
 import io.github.al0new0lf.carscanner.ui.RecordingState
+import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.formatDuration
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -106,6 +108,7 @@ fun DashboardScreen(
     onShowAllPids: () -> Unit,
     onSetRoundGauges: (Boolean) -> Unit,
     onMovePid: (fromPid: Int, toPid: Int) -> Unit,
+    onRemoveCarValue: (signalId: String) -> LivePinResult,
     modifier: Modifier = Modifier,
 ) {
     // Poll while this screen is visible and the app is in the foreground. A recording trip keeps
@@ -137,7 +140,7 @@ fun DashboardScreen(
         emptyList()
     }
     val tiles = visible.filter { pid -> gauges.none { it.first == pid } }
-    val selected = visible.firstOrNull { it.pid == selectedPid }
+    val selected = visible.firstOrNull { it.pid == selectedPid && it.hasChart }
 
     val window = LocalWindowInfo.current.containerDpSize
     val landscape = LandscapeLayout.isSideBySide(window.width.value, window.height.value)
@@ -206,7 +209,7 @@ fun DashboardScreen(
     }
     val gauge = @Composable { pid: LivePid, spec: GaugeSpec, gaugeModifier: Modifier ->
         RoundGaugeCard(
-            label = stringResource(pid.label),
+            label = pid.title.asString(),
             spec = spec,
             reading = state.live[pid.pid]?.let(units::show),
             selected = pid.pid == selectedPid,
@@ -235,7 +238,7 @@ fun DashboardScreen(
                     samples.map { it.copy(value = units.convert(it.value.toDouble(), selected.unit).toFloat()) }
                 }
                 LiveChartCard(
-                    label = stringResource(selected.label),
+                    label = selected.title.asString(),
                     unit = units.symbol(state.live[selected.pid]?.unit.orEmpty()),
                     samples = shownSamples,
                     window = chartWindow,
@@ -248,13 +251,14 @@ fun DashboardScreen(
         items(tiles, key = { it.pid }) { pid ->
             ReorderableItem(reorderState, key = pid.pid) { dragging ->
                 GaugeCard(
-                    label = stringResource(pid.label),
+                    label = pid.title.asString(),
                     reading = state.live[pid.pid]?.let(units::show),
                     // Not converted: the sparkline scales to its own range, so its shape is the same in any unit.
                     samples = state.history[pid.pid].orEmpty(),
                     selected = pid.pid == selectedPid,
                     dragging = dragging,
                     compact = landscape,
+                    isNumber = pid.hasChart,
                     onClick = { toggleChart(pid.pid) },
                     // Long-press then drag to move a tile; a short tap still opens its chart.
                     modifier = Modifier.longPressDraggableHandle(
@@ -332,6 +336,7 @@ fun DashboardScreen(
             onSetPidVisible = onSetPidVisible,
             onShowAll = onShowAllPids,
             onSetRoundGauges = onSetRoundGauges,
+            onRemoveCarValue = onRemoveCarValue,
             onDismiss = { choosingValues = false },
         )
     }
@@ -377,6 +382,7 @@ private fun ChooseValuesDialog(
     onSetPidVisible: (Int, Boolean) -> Unit,
     onShowAll: () -> Unit,
     onSetRoundGauges: (Boolean) -> Unit,
+    onRemoveCarValue: (signalId: String) -> LivePinResult,
     onDismiss: () -> Unit,
 ) {
     val units = LocalUnits.current
@@ -406,7 +412,9 @@ private fun ChooseValuesDialog(
                     }
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 }
-                for (pid in pids) {
+                val (carValues, standard) = pids.partition { it.signal != null }
+                for (pid in standard + carValues) {
+                    if (pid == carValues.firstOrNull()) CarValuesHeader()
                     val checked = pid.pid !in hiddenPids
                     Row(
                         Modifier
@@ -420,7 +428,7 @@ private fun ChooseValuesDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
-                        Text(stringResource(pid.label), Modifier.weight(1f))
+                        Text(pid.title.asString(), Modifier.weight(1f))
                         live[pid.pid]?.takeIf { it.available }?.let(units::show)?.let { reading ->
                             Text(
                                 "${reading.value} ${reading.unit}".trim(),
@@ -429,6 +437,7 @@ private fun ChooseValuesDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        pid.signal?.let { RemoveCarValueButton(it, onRemoveCarValue) }
                     }
                 }
             }
@@ -531,6 +540,8 @@ private fun GaugeCard(
     selected: Boolean,
     dragging: Boolean,
     compact: Boolean,
+    /** False for a state ("PARK"), which has no chart to open. */
+    isNumber: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -539,27 +550,27 @@ private fun GaugeCard(
     } else {
         MaterialTheme.colorScheme.surfaceContainerHighest
     }
-    Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        // Lift the tile while it is being dragged.
-        elevation = CardDefaults.cardElevation(defaultElevation = if (dragging) 8.dp else 0.dp),
-    ) {
+    val colors = CardDefaults.cardColors(containerColor = containerColor)
+    // Lift the tile while it is being dragged.
+    val elevation = CardDefaults.cardElevation(defaultElevation = if (dragging) 8.dp else 0.dp)
+    val content = @Composable {
         Column(if (compact) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier.padding(16.dp)) {
             OneLineText(label)
             // Value then unit, left to right in every language, like the gauges.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        reading?.value ?: "…",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = if (reading?.available == false) {
-                            MaterialTheme.colorScheme.outline
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    )
+                    val color = if (reading?.available == false) {
+                        MaterialTheme.colorScheme.outline
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    val style = MaterialTheme.typography.headlineMedium
+                    if (isNumber) {
+                        Text(reading?.value ?: "…", style = style, color = color)
+                    } else {
+                        // It can be a few words: on one line, so that the tile stays as high as the others.
+                        OneLineText(reading?.value ?: "…", Modifier.weight(1f, fill = false), style, color)
+                    }
                     if (!reading?.unit.isNullOrBlank()) {
                         Text(
                             " ${reading.unit}",
@@ -579,5 +590,11 @@ private fun GaugeCard(
                     .padding(top = 4.dp),
             )
         }
+    }
+    val cardModifier = modifier.fillMaxWidth()
+    if (isNumber) {
+        Card(onClick, cardModifier, colors = colors, elevation = elevation) { content() }
+    } else {
+        Card(cardModifier, colors = colors, elevation = elevation) { content() }
     }
 }

@@ -53,5 +53,5 @@
     <string name="car_data_reload_list">Reload the list</string>
 
     <!-- %1$s becomes the link "OBDb", %2$s the link "CC BY-SA 4.0"; both stay untranslated. "Read" is car_data_read. -->
-    <string name="car_data_credit">Vehicle signal definitions from the %1$s, by OBDb contributors, licensed under %2$s. They are downloaded from GitHub when you pick a car or update them: GitHub sees your IP address and which car, nothing else. Values are read from the car only when you tap Read.</string>
+    <string name="car_data_credit">Vehicle signal definitions from the %1$s, by OBDb contributors, licensed under %2$s. They are downloaded from GitHub when you pick a car or update them: GitHub sees your IP address and which car, nothing else. Values are read from the car only when you tap Read, and those you put on the Live tab while it is open or a trip is being recorded.</string>
 </resources>

@@ -19,7 +19,6 @@ import io.github.al0new0lf.carscanner.check.UsedCarReadings
 import io.github.al0new0lf.carscanner.check.usedCarReportText
 import io.github.al0new0lf.carscanner.obd.AdapterLink
 import io.github.al0new0lf.carscanner.obd.BATTERY_VOLTAGE
-import io.github.al0new0lf.carscanner.obd.DASHBOARD_PIDS
 import io.github.al0new0lf.carscanner.obd.LinkSession
 import io.github.al0new0lf.carscanner.obd.LivePid
 import io.github.al0new0lf.carscanner.obd.LocalNetworkBlockedException
@@ -43,12 +42,17 @@ import io.github.al0new0lf.carscanner.obdb.CarDataMemory
 import io.github.al0new0lf.carscanner.obdb.CarDataSummary
 import io.github.al0new0lf.carscanner.obdb.CarDataValue
 import io.github.al0new0lf.carscanner.obdb.HttpStatusException
+import io.github.al0new0lf.carscanner.obdb.LivePin
+import io.github.al0new0lf.carscanner.obdb.LiveSignalReader
+import io.github.al0new0lf.carscanner.obdb.LiveSignalRound
 import io.github.al0new0lf.carscanner.obdb.ObdbStore
 import io.github.al0new0lf.carscanner.obdb.ObdbVehicle
+import io.github.al0new0lf.carscanner.obdb.liveSignals
 import io.github.al0new0lf.carscanner.obdb.modelYearFromVin
 import io.github.al0new0lf.carscanner.obdb.readCarData
 import io.github.al0new0lf.carscanner.obdb.readableCategories
 import io.github.al0new0lf.carscanner.obdb.readableCommands
+import io.github.al0new0lf.carscanner.obdb.withPin
 import io.github.al0new0lf.carscanner.trip.CAR_SILENCE_LIMIT
 import io.github.al0new0lf.carscanner.trip.CarPresence
 import io.github.al0new0lf.carscanner.trip.CarSilence
@@ -79,6 +83,7 @@ import io.github.al0new0lf.obd.android.BleConnector
 import io.github.al0new0lf.obd.android.BleScanner
 import io.github.al0new0lf.obd.android.BluetoothConnector
 import io.github.al0new0lf.obd.signalsets.SignalSet
+import io.github.al0new0lf.obd.signalsets.readSignals
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.obd.simulator.SimulatedElm327
 import kotlinx.coroutines.CoroutineScope
@@ -212,8 +217,21 @@ data class CarDataState(
     val total: Int = 0,
     /** Values of the last read of this connection, in the order they came. */
     val values: List<CarDataValue> = emptyList(),
+    /** IDs of the values the user put on the Live tab for [vehicle] (persisted). */
+    val liveIds: Set<String> = emptySet(),
     val message: UiText? = null,
 )
+
+/** What became of putting a car data value on the Live tab, or taking it off. */
+enum class LivePinResult {
+    Done,
+
+    /** The Live tab has as many as it takes. */
+    TooMany,
+
+    /** The trip being recorded has a column for it. */
+    Recorded,
+}
 
 data class CheckState(
     val running: Boolean = false,
@@ -364,6 +382,7 @@ class CarScanner(private val app: Application) {
     private val wifiPrefs = WifiAdapterPrefs(app)
     private val modulePrefs = ModulePrefs(app)
     private val carDataPrefs = CarDataPrefs(app)
+    private val livePinPrefs = LivePinPrefs(app)
     private val settingsPrefs = SettingsPrefs(app)
     private val obdb = ObdbStore(File(app.filesDir, "obdb"))
 
@@ -398,6 +417,7 @@ class CarScanner(private val app: Application) {
 
     init {
         refreshTrips()
+        refreshCarTiles()
         carDataPrefs.vehicle?.let(::loadCachedSignalSet)
     }
 
@@ -567,6 +587,7 @@ class CarScanner(private val app: Application) {
                         console = emptyList(),
                     )
                 }
+                refreshCarTiles() // for the year from the VIN
             } catch (e: CancellationException) {
                 closeLink(newLink)
                 // The log may show why the user didn't want to wait. This can come seconds after the
@@ -596,7 +617,7 @@ class CarScanner(private val app: Application) {
     }
 
     private fun supportedDashboardPids(connected: LinkSession): List<LivePid> =
-        inUserOrder(availableDashboardPids(connected.info))
+        inUserOrder(availableDashboardPids(connected.info) + carTiles())
 
     /** Also cancels a connection attempt; the next one can start right away. */
     fun disconnect() {
@@ -705,7 +726,7 @@ class CarScanner(private val app: Application) {
     /** Sorts by the saved order; PIDs never arranged keep their default position, at the end. */
     private fun inUserOrder(pids: List<LivePid>): List<LivePid> {
         val order = prefs.pidOrder
-        return pids.sortedBy { pid -> order.indexOf(pid.pid).takeIf { it >= 0 } ?: (order.size + DASHBOARD_PIDS.indexOf(pid)) }
+        return pids.sortedBy { pid -> order.indexOf(pid.pid).takeIf { it >= 0 } ?: order.size }
     }
 
     /** Visible values while the Live tab is open, plus whatever the current trip records. */
@@ -723,11 +744,16 @@ class CarScanner(private val app: Application) {
         pollJob = scope.launch {
             // Not the trip's: the Live tab also polls without one, and maybe other values.
             val silence = CarSilence()
+            val carTileReader = LiveSignalReader(SystemClock::elapsedRealtime) { session.readSignals(it) }
+            // Read by an earlier run of this loop, maybe long ago.
+            _state.update { state -> state.copy(live = state.live - carTiles().map { it.pid }.toSet()) }
             try {
                 while (isActive) {
                     // Re-read every round so showing/hiding a value takes effect immediately.
                     val pids = pidsToPoll()
                     if (pids.isEmpty()) {
+                        // A trip whose values all went with another car's definitions must end too.
+                        recordRound(emptyMap(), modulesAnswered = false, row = null)
                         delay(250.milliseconds)
                         continue
                     }
@@ -735,7 +761,8 @@ class CarScanner(private val app: Application) {
                     val round = HashMap<Int, String?>(pids.size)
                     // The battery voltage is an AT command answered by the adapter: it doesn't take a
                     // place in a CAN request, so it is read on its own.
-                    val (fromAdapter, fromEcu) = pids.partition { it.fromAdapter }
+                    val (carTiles, standard) = pids.partition { it.signal != null }
+                    val (fromAdapter, fromEcu) = standard.partition { it.fromAdapter }
                     for (group in fromEcu.chunked(PIDS_PER_READ) + listOf(fromAdapter).filter { it.isNotEmpty() }) {
                         // The user may hide a value while a round is running.
                         val wanted = group.filter { shouldPoll(it.pid) }
@@ -762,10 +789,31 @@ class CarScanner(private val app: Application) {
                         // The CSV gets the plain number (seconds for the run time, not hh:mm:ss).
                         for (pid in shown) round[pid.pid] = values[pid.pid]?.text
                     }
-                    recordRound(round)
+                    val carTileRound = carTileReader.next(
+                        carTiles.mapNotNull { it.signal },
+                        withStandard = fromEcu.isNotEmpty(),
+                        carSilent = fromEcu.isNotEmpty() && fromEcu.none { round[it.pid] != null },
+                    )
+                    val row = round + showCarTiles(carTiles, carTileRound)
+                    var modulesAnswered = carTileRound.carAnswered
+                    if (modulesAnswered == false && fromEcu.isEmpty()) {
+                        // Only the car's own modules are asked: ask the engine too before taking the car for parked.
+                        modulesAnswered = carAnswersStandardPid(session)
+                    }
+                    val presence = silence.onRound(round, SystemClock.elapsedRealtime(), pids.map { it.pid }.toSet(), modulesAnswered)
+                    if (standard.isEmpty() && carTileRound.justRead.isEmpty()) {
+                        // Nothing new to show or to write down.
+                        recordRound(round, modulesAnswered, row = null)
+                        _state.update { it.copy(roundMs = null, carGone = presence == CarPresence.Gone) }
+                        delay(250.milliseconds)
+                        continue
+                    }
+                    recordRound(round, modulesAnswered, row)
                     val roundEnd = SystemClock.elapsedRealtime()
-                    val carGone = silence.onRound(round, roundEnd) == CarPresence.Gone
-                    _state.update { it.copy(roundMs = roundEnd - roundStart, carGone = carGone) }
+                    val carGone = presence == CarPresence.Gone
+                    // How often the standard values refresh; the car's own ones each have their time.
+                    val roundMs = (roundEnd - roundStart).takeIf { standard.isNotEmpty() }
+                    _state.update { it.copy(roundMs = roundMs, carGone = carGone) }
                 }
             } catch (_: ConnectionLostException) {
                 onConnectionLost(session)
@@ -783,6 +831,34 @@ class CarScanner(private val app: Application) {
             null
         }
         return volts?.let { mapOf(BATTERY_VOLTAGE to batteryVoltageValue(it)) }.orEmpty()
+    }
+
+    /**
+     * Shows what [round] has for [polled], and returns it for the trip. Not for a value taken off, or whose
+     * definition changed, while it was read.
+     */
+    private fun showCarTiles(polled: List<LivePid>, round: LiveSignalRound): Map<Int, String?> {
+        val now = SystemClock.elapsedRealtime()
+        val current = _state.value.dashboardPids.associateBy { it.pid }
+        val shown = polled.filter { shouldPoll(it.pid) && current[it.pid]?.signal == it.signal }
+        _state.update { state ->
+            var live = state.live
+            var history = state.history
+            for (tile in shown) {
+                val reading = round.readings[tile.pid] ?: continue // not asked yet
+                live = live + (tile.pid to (reading.text?.let { LiveReading(it, tile.unit) } ?: LiveReading("—", "", available = false)))
+                val number = reading.number?.takeIf { tile.pid in round.justRead } ?: continue
+                history = history.withSample(tile.pid, Sample(now, number.toFloat()))
+            }
+            state.copy(live = live, history = history)
+        }
+        return shown.associate { it.pid to round.readings[it.pid]?.text }
+    }
+
+    /** Whether the engine ECU answers a standard request; only a lost connection is thrown. */
+    private suspend fun carAnswersStandardPid(session: ObdClient): Boolean {
+        val pid = _state.value.dashboardPids.firstOrNull { it.signal == null && !it.fromAdapter } ?: return false
+        return session.readPids(listOf(pid.pid)).isNotEmpty()
     }
 
     private fun cancelPolling() {
@@ -833,11 +909,12 @@ class CarScanner(private val app: Application) {
         finishRecording()
     }
 
-    private suspend fun recordRound(values: Map<Int, String?>) {
+    /** [values] and [modulesAnswered] say whether the car answers; [row] is written if it does, unless it has nothing new. */
+    private suspend fun recordRound(values: Map<Int, String?>, modulesAnswered: Boolean?, row: Map<Int, String?>?) {
         val active = recorder ?: return
         val silence = carSilence ?: return
         val now = SystemClock.elapsedRealtime()
-        when (silence.onRound(values, now, recordedPids)) {
+        when (silence.onRound(values, now, recordedPids, modulesAnswered)) {
             CarPresence.Answering -> Unit
             CarPresence.Silent -> {
                 _state.update { state -> state.copy(recording = state.recording?.copy(waitingForCar = true)) }
@@ -850,7 +927,7 @@ class CarScanner(private val app: Application) {
         }
         val elapsed = now - recordingStartedAt
         try {
-            withContext(Dispatchers.IO) { active.writeRow(OffsetDateTime.now(), elapsed, values) }
+            if (row != null) withContext(Dispatchers.IO) { active.writeRow(OffsetDateTime.now(), elapsed, row) }
         } catch (e: IOException) {
             finishRecording(problem = uiText(R.string.msg_trip_write_failed, e.message.orEmpty()))
             return
@@ -1240,7 +1317,59 @@ class CarScanner(private val app: Application) {
     }
 
     private fun updateCarData(change: CarDataState.() -> CarDataState) {
+        val before = _state.value.carData
         _state.update { it.copy(carData = it.carData.change()) }
+        val after = _state.value.carData
+        val sameTiles = after.vehicle == before.vehicle && after.signalSet === before.signalSet &&
+            after.modelYear == before.modelYear && after.includeUnverified == before.includeUnverified
+        if (!sameTiles) refreshCarTiles()
+    }
+
+    // ---- Car data on the Live tab ----
+
+    /** The values the user put on the Live tab for the chosen car, as its definitions and model year allow. */
+    private fun carTiles(): List<LivePid> {
+        val carData = _state.value.carData
+        val pins = carData.vehicle?.let(livePinPrefs::pins).orEmpty()
+        return liveSignals(pins, carData.signalSet, carData.modelYear, carData.includeUnverified).map(::LivePid)
+    }
+
+    /** Puts [carTiles] on the dashboard in place of those there, without what was read for others. */
+    private fun refreshCarTiles() {
+        val tiles = carTiles()
+        val liveIds = _state.value.carData.vehicle?.let(livePinPrefs::pins).orEmpty().map { it.signalId }.toSet()
+        _state.update { state ->
+            val (old, standard) = state.dashboardPids.partition { it.signal != null }
+            val gone = old.filter { tile -> tiles.none { it.signal == tile.signal } }.map { it.pid }.toSet()
+            state.copy(
+                dashboardPids = inUserOrder(standard + tiles),
+                live = state.live - gone,
+                history = state.history - gone,
+                carData = state.carData.copy(liveIds = liveIds),
+            )
+        }
+        if (dashboardVisible || recorder != null) ensurePolling()
+    }
+
+    /** Puts the chosen car's value [signalId] on the Live tab, or takes it off. */
+    fun setCarValueOnLive(signalId: String, onLive: Boolean): LivePinResult {
+        val vehicle = _state.value.carData.vehicle ?: return LivePinResult.Done
+        val pins = livePinPrefs.pins(vehicle)
+        val pin = pins.firstOrNull { it.signalId == signalId }
+        if (onLive == (pin != null)) return LivePinResult.Done
+        if (pin == null) {
+            val shown = carTiles().map { it.pid }.toSet()
+            val added = withPin(pins, LivePin(livePinPrefs.newKey(), signalId), shown) ?: return LivePinResult.TooMany
+            livePinPrefs.setPins(vehicle, added)
+        } else {
+            if (pin.key in recordedPids) return LivePinResult.Recorded
+            livePinPrefs.setPins(vehicle, pins - pin)
+            prefs.pidOrder -= pin.key
+            prefs.hiddenPids -= pin.key
+            _state.update { it.copy(hiddenPids = it.hiddenPids - pin.key) }
+        }
+        refreshCarTiles()
+        return LivePinResult.Done
     }
 
     // ---- Used-car check ----
