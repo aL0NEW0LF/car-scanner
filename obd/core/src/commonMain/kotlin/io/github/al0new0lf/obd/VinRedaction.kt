@@ -4,76 +4,32 @@ package io.github.al0new0lf.obd
 internal object VinRedaction {
 
     /** Characters of the VIN that are kept: the world manufacturer identifier. */
-    private const val KEPT = 3
-    private const val MASK = 'X'
+    const val KEPT = 3
+
+    /** `X`, as a byte. */
+    const val MASK = 0x58
+
+    /** Bytes that can be a character of a VIN, or of other text. */
+    val TEXT = 0x21..0x7E
+
     private const val LINES_AHEAD = 8
-    private val VIN_REQUEST = Regex("0902[0-9A-F]?")
 
-    /** UDS read data by identifier with F190 among the identifiers, or KWP2000 read ECU identification 90. */
-    private val IDENTIFIER_REQUEST = Regex("22([0-9A-F]{4})+|1A90")
-    private const val VIN_LENGTH = 17
+    /** As much of a VIN as fits in one CAN frame, less one: a part of it this long is no coincidence. */
+    private const val MIN_PART = 6
 
-    /** Layouts to try: the transcript doesn't say which protocol or header setting was in use. */
-    private val LAYOUTS = listOf(Bus.CAN_11 to true, Bus.CAN_29 to true, Bus.LEGACY to true, Bus.CAN_11 to false)
-
-    /**
-     * Every VIN decoded from the replies to mode 09 PID 02 requests (as [ObdClient.readVin] would),
-     * to UDS requests for identifier F190 and to KWP2000 requests for identification 90.
-     */
-    fun findVins(events: List<TranscriptEvent>): Set<String> {
-        val vins = mutableSetOf<String>()
-        events.forEachIndexed { index, event ->
-            if (event.kind != TranscriptEvent.Kind.SENT) return@forEachIndexed
-            val command = event.data.filterNot { it.isWhitespace() }.uppercase()
-            val obd = VIN_REQUEST.matches(command)
-            if (!obd && !isIdentifierVinRequest(command)) return@forEachIndexed
-            val lines = Elm327.replyLines(replyAfter(events, index), command)
-            for ((bus, headers) in LAYOUTS) {
-                for (response in FrameParser.parse(lines, bus, headers)) {
-                    val vin = if (obd) {
-                        response.data.takeIf { it.size > 3 && it[0] == 0x49 && it[1] == 0x02 }?.let(::decodeVin)
-                    } else {
-                        identifierVin(response.data)
-                    }
-                    if (vin != null) vins += vin
-                }
-            }
+    /** All text received in [events], with the VINs masked. */
+    fun redact(events: List<TranscriptEvent>): String {
+        // Replies can be split across chunks anywhere, so the received bytes are read as one stream.
+        val received = events.filter { it.kind == TranscriptEvent.Kind.RECEIVED }.joinToString("") { it.data }
+        val stream = received.toCharArray()
+        val replies = VinReplies(stream).apply { mask(events) }
+        for (vin in replies.vins) {
+            // Filler characters instead of a VIN could be found anywhere.
+            if (vin.toSet().size < KEPT || !vin.all { it in '0'..'9' || it in 'A'..'Z' }) continue
+            mask(stream, vin)
+            maskParts(stream, vin)
         }
-        return vins
-    }
-
-    private fun isIdentifierVinRequest(command: String): Boolean =
-        IDENTIFIER_REQUEST.matches(command) && (command == "1A90" || command.drop(2).chunked(4).any { it == "F190" })
-
-    /**
-     * The VIN in a `62 … F1 90 <VIN> …` or `5A 90 <VIN>` reply. Other identifiers in the same UDS
-     * reply have lengths only the module knows, so the VIN is found by its identifier and alphabet.
-     */
-    private fun identifierVin(data: List<Int>): String? {
-        val start = when (data.firstOrNull()) {
-            0x62 -> (1 until data.size - 1).firstOrNull { data[it] == 0xF1 && data[it + 1] == 0x90 }?.plus(2)
-            0x5A -> 2.takeIf { data.getOrNull(1) == 0x90 }
-            else -> null
-        } ?: return null
-        val vin = data.drop(start).take(VIN_LENGTH).map { it.toChar() }.joinToString("")
-        return vin.takeIf { it.length == VIN_LENGTH && it.all { c -> c in '0'..'9' || c in 'A'..'Z' } }
-    }
-
-    /**
-     * The received text after the request at [index], up to the `>` prompt or the next request. A slow
-     * reply can go on after [Elm327.INTERRUPT], which is no request.
-     */
-    private fun replyAfter(events: List<TranscriptEvent>, index: Int): String = buildString {
-        for (event in events.subList(index + 1, events.size)) {
-            if (event.kind == TranscriptEvent.Kind.SENT && event.data == Elm327.INTERRUPT) continue
-            if (event.kind != TranscriptEvent.Kind.RECEIVED) break
-            val prompt = event.data.indexOf('>')
-            if (prompt >= 0) {
-                append(event.data, 0, prompt)
-                break
-            }
-            append(event.data)
-        }
+        return stream.concatToString()
     }
 
     /**
@@ -85,7 +41,7 @@ internal object VinRedaction {
      */
     fun mask(stream: CharArray, vin: String) {
         val target = vin.map { it.code }
-        val replacement = vin.mapIndexed { i, c -> if (i < KEPT) c else MASK }.map { it.code.toHex2() }
+        val replacement = vin.mapIndexed { i, c -> if (i < KEPT) c.code else MASK }.map { it.toHex2() }
         val slots = byteSlots(stream)
         var start = 0
         while (start < slots.size) {
@@ -99,6 +55,26 @@ internal object VinRedaction {
                 stream[slots[s].offset + 1] = replacement[i][1]
             }
             start = matched.last() + 1
+        }
+    }
+
+    /** Masks what is left of [vin] in [stream] where a frame before or after it was lost: a part within one line. */
+    private fun maskParts(stream: CharArray, vin: String) {
+        val slots = byteSlots(stream)
+        for (start in slots.indices) {
+            for (from in 0..vin.length - MIN_PART) {
+                var length = 0
+                while (
+                    from + length < vin.length && start + length < slots.size &&
+                    slots[start + length].line == slots[start].line && slots[start + length].value == vin[from + length].code
+                ) length++
+                // Not a run of zeros: any serial number may have one.
+                if (length < MIN_PART || vin.substring(from, from + length).toSet().size < KEPT) continue
+                for (i in maxOf(KEPT - from, 0) until length) {
+                    val offset = slots[start + i].offset
+                    MASK.toHex2().forEachIndexed { digit, c -> stream[offset + digit] = c }
+                }
+            }
         }
     }
 

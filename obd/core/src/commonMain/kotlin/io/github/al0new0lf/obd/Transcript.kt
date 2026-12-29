@@ -85,26 +85,24 @@ public data class Transcript(
     }
 
     /**
-     * A copy in which every VIN the car reported (mode 09 PID 02) is masked wherever it appears in
-     * the received data, keeping only the first three characters (the manufacturer code):
-     * `VSSZZZ6JZCR012345` becomes `VSSXXXXXXXXXXXXXX`. Lengths and chunking are unchanged, so the
-     * copy still replays; [ObdClient.connect] then reports the masked VIN.
+     * A copy in which every VIN the car reported (mode 09 PID 02, UDS identifier F190 or KWP2000
+     * identification 90) is masked wherever it appears in the received data, keeping only the first
+     * three characters (the manufacturer code): `VSSZZZ6JZCR012345` becomes `VSSXXXXXXXXXXXXXX`.
+     * What arrived of an incomplete reply to such a request is masked too: all of its text, if a lost
+     * part leaves it open which characters came first. Lengths and chunking are unchanged, so the copy
+     * still replays; [ObdClient.connect] then reports the masked VIN.
      */
     public fun withVinRedacted(): Transcript {
-        val vins = VinRedaction.findVins(events)
-        if (vins.isEmpty()) return this
-        val received = events.filter { it.kind == TranscriptEvent.Kind.RECEIVED }
-        // Replies can be split across chunks anywhere, so mask the received bytes as one stream.
-        val stream = received.joinToString("") { it.data }.toCharArray()
-        vins.forEach { VinRedaction.mask(stream, it) }
+        val received = VinRedaction.redact(events)
         var offset = 0
-        return copy(
-            events = events.map { event ->
-                if (event.kind != TranscriptEvent.Kind.RECEIVED) return@map event
-                val end = offset + event.data.length
-                event.copy(data = stream.concatToString(offset, end)).also { offset = end }
-            },
-        )
+        var changed = false
+        val redacted = events.map { event ->
+            if (event.kind != TranscriptEvent.Kind.RECEIVED) return@map event
+            val data = received.substring(offset, offset + event.data.length)
+            offset += data.length
+            if (data == event.data) event else event.copy(data = data).also { changed = true }
+        }
+        return if (changed) copy(events = redacted) else this
     }
 
     public companion object {
