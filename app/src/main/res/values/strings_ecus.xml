@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One of the car's computers (ECUs), as part of a sentence. %1$s: its address, e.g. 7E9. -->
+    <string name="ecus_name">computer %1$s</string>
+    <string name="ecus_one">one of the car\'s computers</string>
+    <!-- Why its answer is missing, as part of a sentence. %1$s: ecus_name or ecus_one. -->
+    <string name="ecus_silent">%1$s didn\'t answer</string>
+    <string name="ecus_damaged">the answer of %1$s was cut short or damaged</string>
+    <string name="ecus_refused">%1$s refused</string>
+    <string name="ecus_refused_why">%1$s refused: %2$s</string>
+    <string name="ecus_codes_not_listed">%1$s counts more stored codes than it listed</string>
+    <!-- Codes tab. %1$s: the reasons above, separated by code_list_separator. -->
+    <string name="ecus_stored_unknown">Stored codes: they couldn\'t all be read, so there may be some (%1$s). Leave the ignition ON and tap Read again.</string>
+    <string name="ecus_pending_unknown">Pending codes: they couldn\'t all be read, so there may be some (%1$s).</string>
+    <string name="ecus_permanent_unknown">Permanent codes: they couldn\'t all be read, so there may be some (%1$s).</string>
+    <string name="ecus_list_incomplete">There may be more codes: %1$s.</string>
+    <string name="ecus_freeze_frame_unknown">It couldn\'t be read, so there may be one: %1$s.</string>
+    <string name="ecus_freeze_frame_another">There may be another one: %1$s.</string>
+    <string name="ecus_status_missing">Not known for the whole car</string>
+    <string name="ecus_status_missing_detail">The check-engine light may be on and self-tests may be incomplete: %1$s. Leave the ignition ON and tap Read again.</string>
+    <!-- After a clear that only some of the car's computers confirmed. %1$s: the reasons above. -->
+    <string name="ecus_clear_partly">Fault codes cleared, but not all of the car\'s computers confirmed it: %1$s. Below is what the car reports now.</string>
+    <string name="ecus_clear_partly_not_read">Fault codes cleared, but not all of the car\'s computers confirmed it: %1$s. They couldn\'t be read again. Leave the ignition ON and tap Read.</string>
+    <string name="ecus_clear_partly_connection_lost">Fault codes cleared, but not all of the car\'s computers confirmed it: %1$s. The connection was lost before they could be read again. Leave the ignition ON and tap Read once the app has reconnected.</string>
+    <string name="ecus_partly_cleared_from_console">Fault codes were cleared from the Console, but not all of the car\'s computers confirmed it. Those read before are no longer shown. Leave the ignition ON and tap Read to see what is left.</string>
+    <!-- Used-car check. %1$s: the reasons above. -->
+    <string name="ecus_check_stored_title">Not all stored fault codes could be read</string>
+    <string name="ecus_check_pending_title">Not all pending fault codes could be read</string>
+    <string name="ecus_check_permanent_title">Not all permanent fault codes could be read</string>
+    <string name="ecus_check_codes_detail">There may be some that aren\'t shown here: %1$s.</string>
+    <string name="ecus_check_status_title">The light and the self-tests aren\'t known for the whole car</string>
+    <string name="ecus_check_status_detail">The check-engine light may be on and self-tests may be incomplete: %1$s.</string>
+    <!-- %1$s: fault codes -->
+    <string name="ecus_report_list_incomplete">%1$s (there may be more)</string>
+</resources>

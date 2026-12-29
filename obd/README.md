@@ -73,6 +73,13 @@ Once the stored codes are read, they aren't lost to a later failure other than a
 the pending codes couldn't be read, for whatever reason, `codes.pendingKnown` is false; if the permanent
 ones couldn't, `codes.permanent` is null (most often because the car doesn't support them).
 
+In a car with several ECUs, "no codes" from one says nothing about another whose answer got lost, was cut short or
+was a refusal. The client asks once more, and if the answer still doesn't come, says so instead of giving a clean
+result: check `codes.missing` (or `codes.storedKnown`), `readiness.missing` and `frame.missing` before telling a user
+that there is nothing. Each `MissingAnswer` has the ECU's address, the service and the reason. ECUs that don't have
+a service, or count no stored codes (PID 01), aren't missing. `clearTroubleCodes()` throws
+`IncompleteClearException` if only some of the ECUs confirmed it.
+
 `readMonitorTests()` returns null for a car that doesn't report its test results, and for any car
 before CAN, where the layout was up to the car maker. Each `MonitorTest` has a `status` (`Passed`,
 `Failed`, `NotRun`, `NoLimits`) that compares the car's raw numbers; its KDoc says what that can't tell.
@@ -263,7 +270,8 @@ run in virtual time.
 - **Several ECUs.** Headers are on (`ATH1`), so replies from the engine, gearbox, ABS… are kept apart
   per ECU address, and CAN multi-frame (ISO-TP) messages are reassembled per ECU. Padding bytes and
   "response pending" (`7F xx 78`) replies are handled. The check-engine light, the fault codes and the
-  freeze frame are found whichever ECU has them; live values are the engine's.
+  freeze frame are found whichever ECU has them, and an ECU whose answer is missing is reported; live values are
+  the engine's.
 - **Clone-friendly.** Tolerates adapters that reject AT commands, send NUL bytes, split replies
   across packets or ignore `ATH1`. Tries CAN 11-bit / 500 kbps first (most cars from about 2008),
   then the automatic search.

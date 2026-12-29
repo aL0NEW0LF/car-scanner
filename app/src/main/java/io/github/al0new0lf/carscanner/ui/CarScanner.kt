@@ -166,7 +166,7 @@ data class LiveReading(val value: String, val unit: String, val available: Boole
 data class DtcState(
     val loading: Boolean = false,
     val report: TroubleCodes? = null,
-    /** Null if the ECU doesn't support mode 02. */
+    /** Null if the car doesn't support mode 02, as far as can be told. */
     val freezeFrame: FreezeFrame? = null,
     /** Null if the ECU didn't answer PID 01. */
     val readiness: Readiness? = null,

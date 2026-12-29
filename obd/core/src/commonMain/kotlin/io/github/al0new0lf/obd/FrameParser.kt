@@ -51,6 +51,12 @@ internal enum class Bus {
  */
 internal object FrameParser {
 
+    /**
+     * The [responses] in a reply, and the ECUs that sent something else there: an answer cut short or garbled, or only
+     * the announcement of one. An empty address stands for one that can't be told, as after `BUFFER FULL`.
+     */
+    class Reply(val responses: List<EcuResponse>, val damaged: Set<String>)
+
     private class Message(val ecu: String, val data: List<Int>)
 
     private class MultiFrame(val length: Int) {
@@ -60,21 +66,46 @@ internal object FrameParser {
     private val LENGTH_LINE = Regex("[0-9A-F]{3}")
     private val INDEXED_LINE = Regex("[0-9A-F]:(.*)")
 
+    /** What adapters print, without the spaces, when they lost or gave up a reply. `NO DATA` isn't one: nothing came. */
+    private val ERROR_TEXT = Regex("""ERROR|BUFFERFULL|STOPPED|ERR\d\d|LVRESET|ALERT|UNABLETOCONNECT|\?""")
+
+    /** The reply IDs of the ECUs that answer requests for the whole car. */
+    private val OBD_ID_11_BIT = Regex("7E[89A-F]")
+    private val OBD_ID_29_BIT = Regex("18DAF1[0-9A-F]{2}")
+
     /** Up to 7 bytes fit in a single frame, so a longer length is the only valid one for a multi-frame message. */
     private const val MIN_MULTI_FRAME_LENGTH = 8
 
     /** [extended] is the address in front of each frame ([ModuleAddress.extendedReplyAddress]); others are left out. */
-    fun parse(lines: List<String>, bus: Bus, headers: Boolean, extended: Int? = null): List<EcuResponse> {
+    fun parse(lines: List<String>, bus: Bus, headers: Boolean, extended: Int? = null): List<EcuResponse> =
+        read(lines, bus, headers, extended).responses
+
+    /** The same as [parse], with what was lost. */
+    fun read(lines: List<String>, bus: Bus, headers: Boolean, extended: Int? = null): Reply {
         val compact = compact(lines)
+        var damaged = mutableSetOf<String>()
         var messages = when {
-            !headers -> parseWithoutHeaders(compact)
-            bus == Bus.LEGACY -> parseLegacy(compact)
-            else -> parseCan(compact, bus, extended)
+            !headers -> parseWithoutHeaders(compact, damaged)
+            bus == Bus.LEGACY -> parseLegacy(compact, damaged)
+            else -> parseCan(compact, bus, extended, damaged)
         }
-        // A clone that said OK to ATH1 but doesn't actually show headers.
-        if (messages.isEmpty() && headers) messages = parseWithoutHeaders(compact)
+        if (messages.isEmpty() && headers) {
+            // A clone that said OK to ATH1 but doesn't actually show headers.
+            val damagedWithoutHeaders = mutableSetOf<String>()
+            messages = parseWithoutHeaders(compact, damagedWithoutHeaders)
+            if (messages.isNotEmpty()) damaged = damagedWithoutHeaders
+        }
 
         val answered = messages.filterNot { isResponsePending(it.data) }
+        val answering = answered.map { it.ecu }.toSet()
+        // On CAN, a complete message is one, whatever else came. Before, each frame may hold other codes.
+        if (bus.isCan) damaged.removeAll(answering - "")
+        damaged.addAll(messages.map { it.ecu }.filter { it !in answering }) // announced an answer that never came
+        if (lines.isEmpty()) damaged.add("")
+        return Reply(onePerEcu(answered, headers), damaged)
+    }
+
+    private fun onePerEcu(answered: List<Message>, headers: Boolean): List<EcuResponse> {
         if (!headers || answered.all { it.ecu.isEmpty() }) return answered.map { EcuResponse(it.ecu, it.data) }
 
         // One response per ECU (its last complete one), in the order the ECUs answered.
@@ -106,49 +137,76 @@ internal object FrameParser {
         return if (bytes.isEmpty()) null else line.substring(0, headerLength) to bytes
     }
 
-    private fun parseCan(lines: List<String>, bus: Bus, extended: Int?): List<Message> {
+    /** The ECU that sent [line], which can't be read; null if the line isn't a reply, nor says that one was lost. */
+    private fun damagedCanEcu(line: String, bus: Bus): String? {
+        val id = (if (bus == Bus.CAN_11) OBD_ID_11_BIT else OBD_ID_29_BIT).matchAt(line, 0)?.value
+        return id ?: "".takeIf { line.isHex() || ERROR_TEXT.containsMatchIn(line) }
+    }
+
+    /** The same before CAN, where the third byte is the address: `87F110430133<DATAERROR`. */
+    private fun damagedLegacyEcu(line: String): String? {
+        val sent = line.takeWhile { it.isHexDigit() }
+        if (sent.length < line.length && !ERROR_TEXT.containsMatchIn(line)) return null
+        return if (sent.length >= 8) sent.substring(4, 6) else ""
+    }
+
+    private fun parseCan(lines: List<String>, bus: Bus, extended: Int?, damaged: MutableSet<String>): List<Message> {
         val messages = mutableListOf<Message>()
         val partial = HashMap<String, MultiFrame>()
         // The address takes the place of one byte of a single frame.
         val minMultiFrameLength = if (extended == null) MIN_MULTI_FRAME_LENGTH else MIN_MULTI_FRAME_LENGTH - 1
         for (line in lines) {
-            val (ecu, bytes) = canFrame(line, bus, extended) ?: continue
+            val frame = canFrame(line, bus, extended)
+            if (frame == null) {
+                damagedCanEcu(line, bus)?.let { damaged += it }
+                continue
+            }
+            val (ecu, bytes) = frame
             val pci = bytes[0]
             when (pci shr 4) {
                 0x0 -> { // single frame
                     val length = pci and 0x0F
-                    if (length in 1 until bytes.size) messages += Message(ecu, bytes.subList(1, 1 + length))
+                    if (length in 1 until bytes.size) messages += Message(ecu, bytes.subList(1, 1 + length)) else damaged += ecu
                 }
                 0x1 -> { // first frame of a multi-frame message
                     val length = if (bytes.size < 2) 0 else ((pci and 0x0F) shl 8) or bytes[1]
                     // A garbled first frame: don't let it swallow the frames that follow it.
                     if (length < minMultiFrameLength) {
                         partial.remove(ecu)
+                        damaged += ecu
                         continue
                     }
-                    val frame = MultiFrame(length)
-                    frame.data += bytes.drop(2)
-                    partial[ecu] = frame
+                    val message = MultiFrame(length)
+                    message.data += bytes.drop(2)
+                    partial[ecu] = message
                 }
                 0x2 -> { // consecutive frame
-                    val frame = partial[ecu] ?: continue
-                    frame.data += bytes.drop(1)
-                    if (frame.data.size >= frame.length) {
-                        messages += Message(ecu, frame.data.take(frame.length))
+                    val message = partial[ecu]
+                    if (message == null) {
+                        damaged += ecu // its first frame got lost
+                        continue
+                    }
+                    message.data += bytes.drop(1)
+                    if (message.data.size >= message.length) {
+                        messages += Message(ecu, message.data.take(message.length))
                         partial.remove(ecu)
                     }
                 }
                 // 0x3: flow control, sent by the adapter itself. Ignored.
             }
         }
+        damaged += partial.keys
         return messages
     }
 
-    private fun parseLegacy(lines: List<String>): List<Message> {
+    private fun parseLegacy(lines: List<String>, damaged: MutableSet<String>): List<Message> {
         val framesByEcu = LinkedHashMap<String, MutableList<List<Int>>>()
         for (line in lines) {
-            val bytes = hexBytes(line) ?: continue
-            if (bytes.size < 5) continue // 3 header bytes, at least 1 data byte, checksum
+            val bytes = hexBytes(line)
+            if (bytes == null || bytes.size < 5) { // 3 header bytes, at least 1 data byte, checksum
+                damagedLegacyEcu(line)?.let { damaged += it }
+                continue
+            }
             framesByEcu.getOrPut(bytes[2].toHex2()) { mutableListOf() } += bytes.subList(3, bytes.size - 1)
         }
         return framesByEcu.map { Message(it.key, mergeLegacyFrames(it.value)) }
@@ -164,12 +222,14 @@ internal object FrameParser {
         return first + frames.drop(1).flatMap { it.drop(repeated) }
     }
 
-    private fun parseWithoutHeaders(lines: List<String>): List<Message> {
+    private fun parseWithoutHeaders(lines: List<String>, damaged: MutableSet<String>): List<Message> {
         val messages = mutableListOf<Message>()
         var expected = -1
         val multi = mutableListOf<Int>()
         for (line in lines) {
+            if (ERROR_TEXT.containsMatchIn(line)) damaged += ""
             if (LENGTH_LINE.matches(line)) { // "014": a 20-byte multi-frame message follows
+                if (expected >= 0) damaged += ""
                 expected = line.toInt(16).takeIf { it >= MIN_MULTI_FRAME_LENGTH } ?: -1
                 multi.clear()
                 continue
@@ -184,8 +244,10 @@ internal object FrameParser {
                 }
                 continue
             }
+            if (indexed != null) damaged += "" // its length got lost
             hexBytes(line)?.takeIf { it.isNotEmpty() }?.let { messages += Message("", it) }
         }
+        if (expected >= 0) damaged += ""
         return messages
     }
 }

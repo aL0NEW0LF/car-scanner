@@ -60,6 +60,16 @@ public class NegativeResponseException(public val service: Int, public val code:
 }
 
 /**
+ * [ObdClient.clearTroubleCodes] didn't reach every ECU: those in [cleared] confirmed it, those in [missing] refused, or
+ * may not have done it. If none confirmed it, at least one refused while the answer of another got lost.
+ */
+public class IncompleteClearException(public val cleared: List<String>, public val missing: List<MissingAnswer>) :
+    ObdException(
+        "Fault codes cleared by ${cleared.joinToString().ifEmpty { "none" }}, not confirmed by " +
+            missing.joinToString { "${it.ecu.ifEmpty { "an unknown ECU" }} (${it.reason})" },
+    )
+
+/**
  * One attempt by [ObdClient.connect] to reach the car: the protocol selected and why it failed, e.g.
  * [NoDataException] (no ECU replied), [AdapterErrorException] (`BUS INIT: ...ERROR`,
  * `UNABLE TO CONNECT`…) or [ObdTimeoutException] (the adapter itself didn't finish its reply).

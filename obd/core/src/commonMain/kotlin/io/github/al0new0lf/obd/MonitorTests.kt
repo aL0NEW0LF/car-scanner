@@ -195,6 +195,13 @@ private suspend fun ObdClient.listMonitors(unread: MutableList<Int>): Map<Int, S
     val listed = HashMap<Int, MutableSet<String>>()
     var base = 0x00
     var replies = first
+    // Another ECU's list doesn't stand for the engine's.
+    val engine = mainEcu
+    if (engine != null && first.none { it.ecu == engine }) {
+        val again = askOrNull(0x06, 0x00)
+        replies = again?.positive.orEmpty().filter { it.ecu == engine } + first
+        if (replies.none { it.ecu == engine } && again?.refusal(engine) !in NOT_SUPPORTED) unread += base
+    }
     while (true) {
         for (reply in replies) {
             for (id in SupportedPids.decode(reply.data.drop(2), base)) {
@@ -202,7 +209,9 @@ private suspend fun ObdClient.listMonitors(unread: MutableList<Int>): Map<Int, S
             }
         }
         val expected = listed[base].orEmpty()
-        if (replies.any { !it.hasMask() } || !replies.map { it.ecu }.containsAll(expected)) unread += base
+        if (replies.any { !it.hasMask() } || !replies.map { it.ecu }.containsAll(expected)) {
+            if (base !in unread) unread += base
+        }
         base += RANGE
         if (base !in listed) return listed
         replies = try {

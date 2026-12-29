@@ -2,6 +2,7 @@ package io.github.al0new0lf.obd
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -75,6 +76,19 @@ public class ObdClient(
      */
     public var obdModules: List<ModuleAddress> = ModuleAddress.OBD_ECUS
         private set
+
+    /** Who should answer a request for the whole car. */
+    @Volatile
+    private var known = KnownEcus()
+
+    /**
+     * Addresses of the ECUs that keep OBD-II fault codes, as far as they have shown it since [connect]: each has to
+     * confirm a clear (mode 04). Empty if the adapter can't show addresses.
+     */
+    public val ecusWithFaultCodes: List<String> get() = known.toClear
+
+    /** The engine's address; null if it isn't known. */
+    internal val mainEcu: String? get() = known.main
 
     /** Where the adapter sends requests and which replies it shows. */
     private sealed interface Target {
@@ -165,6 +179,7 @@ public class ObdClient(
         if (firstReply == null) throw EcuNotRespondingException(attempts)
 
         val firstResponses = FrameParser.parse(firstReply, bus, headers).filter { it.isPositiveFor(0x01, 0x00) }
+        known = KnownEcus().connected(firstResponses)
         supportedPids = readSupportedPids(firstResponses)
         if (supportedPids.isEmpty()) {
             // Something answered, but not with a list of PIDs (a refusal, for example).
@@ -194,14 +209,14 @@ public class ObdClient(
 
     /**
      * Reads a mode 01 PID and decodes it (see [Pids]). With several ECUs answering, the engine
-     * ECU's reply (lowest address) is used.
+     * ECU's reply (lowest address) is used; another's doesn't stand in for it if it is lost.
      *
      * @throws IllegalArgumentException if this library has no decoder for [pid] (use [request]).
      * @throws NoDataException if the car doesn't answer this PID.
      */
     public suspend fun readPid(pid: Int): PidValue {
         val spec = Pids[pid] ?: throw IllegalArgumentException("No decoder for PID ${pid.toHex2()}; use request(0x01, pid)")
-        val data = primary(request(0x01, pid)).data
+        val data = enginesReply(pid, request(0x01, pid))?.data ?: throw NoDataException("01${pid.toHex2()}")
         return spec.decode(data.drop(2)) ?: throw AdapterErrorException("01${pid.toHex2()}", "reply too short: $data")
     }
 
@@ -238,6 +253,10 @@ public class ObdClient(
     /**
      * Stored, pending and permanent fault codes from every ECU that answered.
      *
+     * With several ECUs, one that should have answered and didn't, even when asked again, is in
+     * [TroubleCodes.missing]: the others' "no codes" doesn't stand for it. The number of codes that each ECU
+     * counts in PID 01 tells whether one that stays silent has any, and whether one listed them all.
+     *
      * No answer isn't taken for "no codes": without one to the stored codes (mode 03), they are only
      * reported as empty if the car confirms it with the number of codes in PID 01.
      *
@@ -252,33 +271,16 @@ public class ObdClient(
      * @throws ConnectionLostException if the link is gone.
      */
     public suspend fun readTroubleCodes(): TroubleCodes {
-        val stored = try {
-            requestCodes(0x03)
-        } catch (e: NoDataException) {
-            if (!reportsZeroCodes()) throw e
-            emptyList()
-        } catch (e: NegativeResponseException) {
-            if (!reportsZeroCodes()) throw e
-            emptyList()
-        }
-        val pending = try {
-            requestCodes(0x07)
-        } catch (_: NoDataException) {
-            // On K-line and J1850, a car without codes may stay silent. On CAN it has to answer.
-            if (bus.isCan) null else emptyList()
-        } catch (e: ConnectionLostException) {
-            throw e
-        } catch (_: ObdException) {
-            null
-        }
-        val permanent = try {
-            requestCodes(0x0A)
-        } catch (e: ConnectionLostException) {
-            throw e
-        } catch (_: ObdException) {
-            null // usually "service not supported" (typical on cars before ~2010)
-        }
-        return TroubleCodes(stored, pending.orEmpty(), permanent, pendingKnown = pending != null)
+        val (stored, storedMissing) = readStoredCodes()
+        val (pending, pendingMissing) = readPendingCodes()
+        val (permanent, permanentMissing) = readPermanentCodes()
+        return TroubleCodes(
+            stored,
+            pending,
+            permanent,
+            pendingKnown = pendingMissing.isEmpty(),
+            missing = storedMissing + pendingMissing + permanentMissing,
+        )
     }
 
     /**
@@ -286,13 +288,31 @@ public class ObdClient(
      * decodable PID the ECU stored. Null if the ECU doesn't support mode 02.
      *
      * With several ECUs answering, it is the engine's, or if that has none, the one of the next ECU that does.
+     * An ECU whose answer didn't come, even when asked again, may have one: see [FreezeFrame.missing].
      */
     public suspend fun readFreezeFrame(frame: Int = 0): FreezeFrame? {
-        val ecus = responsesOrEmpty(0x02, 0x02, frame).filter { it.data.size >= 5 }.sortedBy { it.ecu }
-        if (ecus.isEmpty()) return null
+        val request = listOf(0x02, 0x02, frame)
+        val answers = askOrNull(0x02, 0x02, frame)
+            ?: return FreezeFrame(dtc = null, values = emptyList(), missing = listOf(unfinished(0x02)))
+        val (ecus, short) = answers.positive.sortedBy { it.ecu }.partition { it.data.size >= 5 }
         // An ECU without a frame answers too, with 00 00 for the code.
-        val (ecu, dtc) = ecus.firstNotNullOfOrNull { reply -> decodeDtc(reply.data[3], reply.data[4])?.let { reply.ecu to it } }
-            ?: return FreezeFrame(dtc = null, values = emptyList())
+        val found = ecus.firstNotNullOfOrNull { reply -> decodeDtc(reply.data[3], reply.data[4])?.let { reply.ecu to it } }
+        val silent = known.silent(request, answers)
+        // Not every ECU has mode 02. One that counts stored codes should have saved a frame with them.
+        val mayHaveOne = found == null && ecus.isNotEmpty() && silent.any { it != known.main }
+        val counts = if (mayHaveOne) storedCodeCounts(askOrNull(0x01, 0x01)) else emptyMap()
+        val missing = (known.missing(
+            request,
+            answers,
+            mustAnswer = {
+                known.answeredBefore(it, request, answers.count) || (ecus.isNotEmpty() && it == known.main) || (counts[it] ?: 0) > 0
+            },
+            mustHave = { false },
+        ) + short.map { MissingAnswer(it.ecu, 0x02, MissingAnswer.Reason.Damaged) }).tidy()
+        if (found == null) {
+            return if (ecus.isEmpty() && missing.isEmpty()) null else FreezeFrame(dtc = null, values = emptyList(), missing)
+        }
+        val (ecu, dtc) = found
         suspend fun storedValue(pid: Int): List<Int>? =
             responsesOrEmpty(0x02, pid, frame).firstOrNull { it.ecu == ecu }?.data?.drop(3)
 
@@ -309,7 +329,8 @@ public class ObdClient(
         val values = Pids.all.filter { it.pid in candidates }.mapNotNull { spec ->
             storedValue(spec.pid)?.let { spec.decode(it) }
         }
-        return FreezeFrame(dtc, values)
+        // The frame of an ECU that comes later wouldn't be the one returned.
+        return FreezeFrame(dtc, values, missing.filter { it.ecu < ecu || it.ecu.isEmpty() })
     }
 
     /**
@@ -318,33 +339,43 @@ public class ObdClient(
      *
      * With several ECUs answering, the light is on if one of them asks for it, the stored codes are
      * added up, and a monitor is complete if it is in every ECU that has it. Warm-ups and distance are
-     * the engine's.
+     * the engine's. An ECU whose status didn't come, even when asked again, is in [Readiness.missing].
      */
     public suspend fun readReadiness(): Readiness? {
-        val ecus = try {
-            request(0x01, 0x01)
-        } catch (e: ConnectionLostException) {
-            throw e
-        } catch (_: ObdException) {
-            return null
-        }
-        val statuses = ecus.sortedBy { it.ecu }.map { it.data.drop(2) }.filter { it.size >= 4 }
-        if (statuses.isEmpty()) return null
-        val warmUps = if (0x30 in supportedPids) dataOrNull(0x01, 0x30)?.getOrNull(2) else null
+        val answers = askOrNull(0x01, 0x01) ?: return null
+        val (whole, short) = answers.positive.sortedBy { it.ecu }.partition { it.data.size >= 6 }
+        if (whole.isEmpty()) return null
+        val missing = known.missing(listOf(0x01, 0x01), answers, mustAnswer = { true }, mustHave = { known.hasFaultCodes(it) }) +
+            short.map { MissingAnswer(it.ecu, 0x01, MissingAnswer.Reason.Damaged) }
+        val warmUps = if (0x30 in supportedPids) enginesData(0x30)?.getOrNull(2) else null
         val km = if (0x31 in supportedPids) {
-            dataOrNull(0x01, 0x31)?.takeIf { it.size >= 4 }?.let { it[2] * 256 + it[3] }
+            enginesData(0x31)?.takeIf { it.size >= 4 }?.let { it[2] * 256 + it[3] }
         } else {
             null
         }
-        return Readiness.combine(statuses.map { Readiness.parse(it, warmUps, km) })
+        return Readiness.combine(whole.map { Readiness.parse(it.data.drop(2), warmUps, km) }).copy(missing = missing.tidy())
     }
 
     /**
      * Mode 04: clears fault codes, freeze frames and readiness monitors on every ECU.
      * Requires [ObdOptions.allowWrites].
+     *
+     * It is sent once: an ECU that didn't confirm it isn't asked again.
+     *
+     * @throws IncompleteClearException if only some of the ECUs that keep fault codes confirmed it, or if one refused
+     *   and another's answer got lost. The other exceptions mean that none confirmed it.
      */
     public suspend fun clearTroubleCodes() {
-        request(0x04, timeout = maxOf(options.commandTimeout, 10.seconds))
+        val answers = exchange(Target.AllEcus, intArrayOf(0x04), maxOf(options.commandTimeout, 10.seconds))
+        val missing = known.missing(listOf(0x04), answers, mustAnswer = { known.mustClear(it, answers.count) })
+        val failure = answers.failure
+        when {
+            // An error around the answers of all who had to confirm says nothing.
+            failure == null && missing.all { it.ecu.isEmpty() && it.reason == MissingAnswer.Reason.Damaged } -> return
+            failure == null || (failure is NegativeResponseException && missing.any { it.reason != MissingAnswer.Reason.Refused }) ->
+                throw IncompleteClearException(answers.positive.map { it.ecu }, missing)
+            else -> throw failure
+        }
     }
 
     /** The VIN (mode 09 PID 02), or null if the car doesn't report it. */
@@ -409,28 +440,68 @@ public class ObdClient(
         send(command, timeout, Target.AllEcus)
 
     private suspend fun requestTo(to: Target, bytes: IntArray, timeout: Duration): List<EcuResponse> {
+        val answers = exchange(to, bytes, timeout)
+        return answers.failure?.let { throw it } ?: answers.positive
+    }
+
+    /** Sends a request once. Only an adapter that doesn't finish its reply and a lost connection throw. */
+    private suspend fun exchange(to: Target, bytes: IntArray, timeout: Duration = options.commandTimeout): Answers {
         require(bytes.isNotEmpty() && bytes.all { it in 0..0xFF }) { "Request bytes must be 0..255" }
         val command = bytes.joinToString("") { it.toHex2() }
         if (!options.allowWrites && isWrite(bytes.toList())) throw WriteNotAllowedException(command)
 
         val lines = send(command, timeout, to)
         val extended = (to as? Target.Module)?.address?.extendedReplyAddress
-        val responses = FrameParser.parse(lines, bus, headers, extended)
-        if (responses.isEmpty()) {
-            val setsFlowControl = to is Target.Module && to.address.needsOwnFlowControl
-            if (setsFlowControl && FrameParser.hasFirstFrame(lines, bus, headers, extended)) {
-                throw LongReplyException(command, "only the start of a long reply: " + lines.joinToString(" / "))
-            }
-            throw errorFor(command, lines)
-        }
+        val reply = FrameParser.read(lines, bus, headers, extended)
+        val (positive, others) = reply.responses.partition { it.isPositiveFor(*bytes) }
+        val (refused, strays) = others.partition { it.data.size >= 3 && it.data[0] == 0x7F && it.data[1] == bytes[0] }
+        if (to == Target.AllEcus && positive.isNotEmpty()) known = known.seen(bytes.toList(), positive)
 
-        val positive = responses.filter { it.isPositiveFor(*bytes) }
-        if (positive.isNotEmpty()) return positive
-        val negative = responses.firstOrNull { it.data.size >= 3 && it.data[0] == 0x7F && it.data[1] == bytes[0] }
-        if (negative != null) throw NegativeResponseException(negative.data[1], negative.data[2])
-        // Probably the late reply to an earlier request: drop whatever follows it before the next command.
-        elm.markDesynchronised()
-        throw AdapterErrorException(command, "unexpected reply: " + lines.joinToString(" / "))
+        val failure = when {
+            positive.isNotEmpty() -> null
+            reply.responses.isEmpty() -> {
+                val setsFlowControl = to is Target.Module && to.address.needsOwnFlowControl
+                if (setsFlowControl && FrameParser.hasFirstFrame(lines, bus, headers, extended)) {
+                    LongReplyException(command, "only the start of a long reply: " + lines.joinToString(" / "))
+                } else {
+                    errorFor(command, lines)
+                }
+            }
+            refused.isNotEmpty() -> NegativeResponseException(refused[0].data[1], refused[0].data[2])
+            else -> {
+                // Probably the late reply to an earlier request: drop whatever follows it before the next command.
+                elm.markDesynchronised()
+                AdapterErrorException(command, "unexpected reply: " + lines.joinToString(" / "))
+            }
+        }
+        return Answers(positive, refused, reply.damaged + strays.map { it.ecu }, failure)
+    }
+
+    /**
+     * Asks every ECU, and once more if the answer of one that is known to be there didn't come or was damaged: that
+     * usually heals it. Only for reading. Nothing is asked twice before [connect], when nobody is known.
+     */
+    internal suspend fun askEveryEcu(vararg bytes: Int): Answers {
+        val request = bytes.toList()
+        val answers = exchange(Target.AllEcus, bytes)
+        if (!known.mayLack(request, answers)) return answers
+        val again = try {
+            exchange(Target.AllEcus, bytes)
+        } catch (e: ConnectionLostException) {
+            throw e
+        } catch (_: ObdException) {
+            return answers
+        }
+        return answers.healedBy(again)
+    }
+
+    /** The same; null if the adapter didn't finish its reply. */
+    internal suspend fun askOrNull(vararg bytes: Int): Answers? = try {
+        askEveryEcu(*bytes)
+    } catch (e: ConnectionLostException) {
+        throw e
+    } catch (_: ObdException) {
+        null
     }
 
     /**
@@ -536,16 +607,118 @@ public class ObdClient(
         return result
     }
 
-    private suspend fun requestCodes(service: Int): List<String> =
-        request(service).flatMap { decodeCodes(it.data) }.distinct()
+    /** Fault codes, and the answers missing from them. */
+    private suspend fun readStoredCodes(): Pair<List<String>, List<MissingAnswer>> {
+        val request = KnownEcus.STORED_CODES
+        var answers = askEveryEcu(0x03)
+        val failure = answers.failure
+        if (failure != null && failure !is NoDataException && failure !is NegativeResponseException) throw failure
 
-    /** Whether every ECU that answers PID 01 counts no stored codes there; false if none does. */
-    private suspend fun reportsZeroCodes(): Boolean = try {
-        request(0x01, 0x01).all { response -> response.data.getOrNull(2)?.let { it and 0x7F } == 0 }
-    } catch (e: ConnectionLostException) {
-        throw e
-    } catch (_: ObdException) {
-        false
+        // Before CAN, each frame holds three codes, and nothing says how many frames there should be.
+        val listedByAll = failure == null && answers.positive.all { decodeCodes(it.data).isNotEmpty() } &&
+            answers.refused.isEmpty() && answers.damaged.isEmpty() && known.silent(request, answers).isEmpty()
+        if (listedByAll && bus.isCan) return codesIn(answers) to emptyList()
+
+        val status = askOrNull(0x01, 0x01)
+        val counts = storedCodeCounts(status)
+        if (failure != null) {
+            val allCount = status != null && known.silent(listOf(0x01, 0x01), status).isEmpty() && answers.damaged.isEmpty()
+            if (!allCount || counts.isEmpty() || counts.values.any { it > 0 }) throw failure
+            return emptyList<String>() to emptyList()
+        }
+        if (counts.any { (ecu, count) -> count > listed(answers, ecu) && ecu !in answers.damaged && answers.refusal(ecu) == null }) {
+            // A frame got lost, or the answer of an ECU that wasn't known before.
+            val again = try {
+                exchange(Target.AllEcus, intArrayOf(0x03))
+            } catch (e: ConnectionLostException) {
+                throw e
+            } catch (_: ObdException) {
+                null
+            }
+            if (again != null) answers = withMoreCodes(answers, again)
+        }
+
+        val silent = known.silent(request, answers)
+        known = known.withoutLists(silent.filter { it.isNotEmpty() && counts[it] == 0 })
+        val missing = (answers.damaged + silent + answers.refused.map { it.ecu } + counts.keys).mapNotNull { ecu ->
+            val count = counts[ecu]
+            val refusal = answers.refusal(ecu)
+            val hasCodes = count != null || known.hasFaultCodes(ecu, answers.count)
+            val reason = when {
+                ecu.isNotEmpty() && ecu in answers.damaged -> MissingAnswer.Reason.Damaged
+                count != null && count <= listed(answers, ecu) -> null
+                ecu in answers.damaged -> MissingAnswer.Reason.Damaged
+                refusal != null -> MissingAnswer.Reason.Refused.takeIf { hasCodes || refusal !in NO_SUCH_SERVICE }
+                ecu in silent || answers.positive.none { it.ecu == ecu } -> MissingAnswer.Reason.NoAnswer.takeIf { hasCodes }
+                else -> MissingAnswer.Reason.CodesNotListed
+            }
+            reason?.let { MissingAnswer(ecu, 0x03, it, refusal.takeIf { _ -> reason == MissingAnswer.Reason.Refused }) }
+        }.tidy()
+        // An error in the reply doesn't matter if every ECU that is known listed all it counts.
+        val harmless = missing.all { it.ecu.isEmpty() && it.reason == MissingAnswer.Reason.Damaged } &&
+            status != null && counts.isNotEmpty() && known.silent(listOf(0x01, 0x01), status).isEmpty()
+        return codesIn(answers) to if (harmless) emptyList() else missing
+    }
+
+    private suspend fun readPendingCodes(): Pair<List<String>, List<MissingAnswer>> {
+        val request = listOf(0x07)
+        val answers = askOrNull(0x07) ?: return emptyList<String>() to listOf(unfinished(0x07))
+        val missing = known.missing(
+            request,
+            answers,
+            // On K-line and J1850, a car without codes may stay silent. On CAN it has to answer.
+            mustAnswer = {
+                bus.isCan && (it == known.main || known.answeredBefore(it, KnownEcus.STORED_CODES, answers.count) || known.answeredBefore(it, request, answers.count))
+            },
+            mustHave = { it == known.main },
+        )
+        val nobodySaidSo = answers.failure != null && (bus.isCan || answers.failure !is NoDataException)
+        if (missing.isNotEmpty() || !nobodySaidSo) return codesIn(answers) to missing
+        val refusal = answers.refused.firstOrNull()
+        val reason = if (refusal != null) MissingAnswer.Reason.Refused else MissingAnswer.Reason.NoAnswer
+        return emptyList<String>() to listOf(MissingAnswer(refusal?.ecu.orEmpty(), 0x07, reason, refusal?.data?.get(2)))
+    }
+
+    /** Null codes if they aren't known, or if the engine doesn't report any (typical on cars before ~2010). */
+    private suspend fun readPermanentCodes(): Pair<List<String>?, List<MissingAnswer>> {
+        val request = listOf(0x0A)
+        val answers = askOrNull(0x0A) ?: return null to listOf(unfinished(0x0A))
+        val missing = known.missing(request, answers, mustAnswer = { known.answeredBefore(it, request, answers.count) }, mustHave = { false })
+        val codes = codesIn(answers)
+        val main = known.main
+        val none = answers.failure == null && missing.isEmpty() && (main == null || answers.positive.any { it.ecu == main })
+        return codes.takeIf { it.isNotEmpty() || none } to missing
+    }
+
+    /** For a reply that the adapter didn't finish. */
+    private fun unfinished(service: Int) = MissingAnswer("", service, MissingAnswer.Reason.Damaged)
+
+    private fun codesIn(answers: Answers): List<String> = answers.positive.flatMap { decodeCodes(it.data) }.distinct()
+
+    /** How many codes [ecu] listed. */
+    private fun listed(answers: Answers, ecu: String): Int =
+        answers.positive.filter { it.ecu == ecu }.sumOf { decodeCodes(it.data).size }
+
+    /** Of each ECU, the answer to mode 03 with more codes. */
+    private fun withMoreCodes(first: Answers, again: Answers): Answers {
+        val ecus = (first.positive + again.positive).map { it.ecu }.distinct()
+        val positive = ecus.flatMap { ecu ->
+            val better = if (first.positive.none { it.ecu == ecu } || listed(again, ecu) > listed(first, ecu)) again else first
+            better.positive.filter { it.ecu == ecu }
+        }
+        return Answers(positive, first.refused.filter { it.ecu !in ecus }, first.damaged - again.heard, failure = null)
+    }
+
+    /**
+     * The number of stored codes that each ECU counts in [status], the answers to PID 01. Without addresses, the
+     * sum of all, or nothing if one is missing.
+     */
+    private fun storedCodeCounts(status: Answers?): Map<String, Int> {
+        if (status == null) return emptyMap()
+        val counts = status.positive.filter { it.data.size >= 3 && (it.ecu.isEmpty() || it.ecu !in status.damaged) }
+            .groupBy({ it.ecu }, { it.data[2] and 0x7F }).mapValues { it.value.sum() }
+        val isWhole = status.damaged.isEmpty() && known.silent(listOf(0x01, 0x01), status).isEmpty()
+        return if (isWhole) counts else counts - ""
     }
 
     /** CAN replies carry a count byte after the service byte; older protocols don't. */
@@ -592,7 +765,7 @@ public class ObdClient(
                 return emptyMap()
             }
             if (decoded.size >= 2) groupingWorks = true
-            for ((pid, value) in decoded) if (pid !in values) values[pid] = value
+            for ((pid, value) in decoded) if (pid !in values && isEngines(pid, response)) values[pid] = value
         }
         return values
     }
@@ -604,6 +777,16 @@ public class ObdClient(
     } catch (_: ObdException) {
         null
     }
+
+    /** Whether [reply] is from the first ECU that has [pid], usually the engine, or no other is known to have it. */
+    private fun isEngines(pid: Int, reply: EcuResponse): Boolean = known.ownerOf(pid).let { it == null || reply.ecu <= it }
+
+    /** The engine's among the [replies] to [pid]; null if only another ECU's came. */
+    private fun enginesReply(pid: Int, replies: List<EcuResponse>): EcuResponse? =
+        replies.minByOrNull { it.ecu }?.takeIf { isEngines(pid, it) }
+
+    /** The data of the engine's reply, asked for again if it got lost; null if it didn't come. */
+    private suspend fun enginesData(pid: Int): List<Int>? = askOrNull(0x01, pid)?.let { enginesReply(pid, it.positive) }?.data
 
     /** The data of the main ECU's positive reply, or null on any error except a lost connection. */
     private suspend fun dataOrNull(vararg bytes: Int): List<Int>? =

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ecus_name">وحدة التحكم %1$s</string>
+    <string name="ecus_one">إحدى وحدات التحكم في السيارة</string>
+    <string name="ecus_silent">%1$s لم تُجب</string>
+    <string name="ecus_damaged">%1$s أرسلت ردًا ناقصًا أو تالفًا</string>
+    <string name="ecus_refused">%1$s رفضت الطلب</string>
+    <string name="ecus_refused_why">%1$s رفضت الطلب: %2$s</string>
+    <string name="ecus_codes_not_listed">%1$s تُحصي رموزًا مخزَّنة أكثر مما أرسلت</string>
+    <string name="ecus_stored_unknown">الرموز المخزَّنة: تعذّرت قراءتها كلها، لذا قد يوجد بعضها (%1$s). أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» من جديد.</string>
+    <string name="ecus_pending_unknown">الرموز المعلَّقة: تعذّرت قراءتها كلها، لذا قد يوجد بعضها (%1$s).</string>
+    <string name="ecus_permanent_unknown">الرموز الدائمة: تعذّرت قراءتها كلها، لذا قد يوجد بعضها (%1$s).</string>
+    <string name="ecus_list_incomplete">قد توجد رموز أخرى: %1$s.</string>
+    <string name="ecus_freeze_frame_unknown">تعذّرت قراءتها، لذا قد تكون موجودة: %1$s.</string>
+    <string name="ecus_freeze_frame_another">قد توجد بيانات مجمَّدة أخرى: %1$s.</string>
+    <string name="ecus_status_missing">غير معروف للسيارة كلها</string>
+    <string name="ecus_status_missing_detail">قد يكون ضوء فحص المحرك مضاءً وقد تكون اختبارات ذاتية غير مكتملة: %1$s. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» من جديد.</string>
+    <string name="ecus_clear_partly">مُسحت رموز الأعطال، لكن لم تؤكد ذلك كل وحدات التحكم في السيارة: %1$s. في ما يلي ما تُبلغ عنه السيارة الآن.</string>
+    <string name="ecus_clear_partly_not_read">مُسحت رموز الأعطال، لكن لم تؤكد ذلك كل وحدات التحكم في السيارة: %1$s. تعذّرت قراءتها من جديد. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة».</string>
+    <string name="ecus_clear_partly_connection_lost">مُسحت رموز الأعطال، لكن لم تؤكد ذلك كل وحدات التحكم في السيارة: %1$s. انقطع الاتصال قبل قراءتها من جديد. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» بعد عودة الاتصال.</string>
+    <string name="ecus_partly_cleared_from_console">مُسحت رموز أعطال من الطرفية، لكن لم تؤكد ذلك كل وحدات التحكم في السيارة. لم تعد الرموز المقروءة سابقًا معروضة. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» لمعرفة ما بقي منها.</string>
+    <string name="ecus_check_stored_title">تعذّرت قراءة كل رموز الأعطال المخزَّنة</string>
+    <string name="ecus_check_pending_title">تعذّرت قراءة كل رموز الأعطال المعلَّقة</string>
+    <string name="ecus_check_permanent_title">تعذّرت قراءة كل رموز الأعطال الدائمة</string>
+    <string name="ecus_check_codes_detail">قد توجد رموز غير معروضة هنا: %1$s.</string>
+    <string name="ecus_check_status_title">حالة الضوء والاختبارات الذاتية غير معروفة للسيارة كلها</string>
+    <string name="ecus_check_status_detail">قد يكون ضوء فحص المحرك مضاءً وقد تكون اختبارات ذاتية غير مكتملة: %1$s.</string>
+    <string name="ecus_report_list_incomplete">%1$s (قد توجد رموز أخرى)</string>
+</resources>

@@ -92,12 +92,15 @@ class TroubleCodesTest {
         ),
     )
 
+    /** Nobody knows whose answer the adapter lost. */
+    private fun unfinished(service: Int) = MissingAnswer("", service, MissingAnswer.Reason.Damaged)
+
     private val adapterFailures = listOf(listOf("CAN ERROR"), listOf("STOPPED"), null)
 
     @Test
     fun aFailureOnThePendingCodesKeepsTheOthers() = runTest {
         for (reply in adapterFailures) {
-            val expected = TroubleCodes(listOf("P0301"), emptyList(), listOf("P0420"), pendingKnown = false)
+            val expected = TroubleCodes(listOf("P0301"), emptyList(), listOf("P0420"), pendingKnown = false, missing = listOf(unfinished(0x07)))
             assertEquals(expected, failing("07", reply).readTroubleCodes(), "$reply")
         }
     }
@@ -111,7 +114,7 @@ class TroubleCodesTest {
     @Test
     fun aFailureOnThePermanentCodesKeepsTheOthers() = runTest {
         for (reply in adapterFailures) {
-            val expected = TroubleCodes(listOf("P0301"), listOf("P0171"), permanent = null, pendingKnown = true)
+            val expected = TroubleCodes(listOf("P0301"), listOf("P0171"), permanent = null, pendingKnown = true, missing = listOf(unfinished(0x0A)))
             assertEquals(expected, failing("0A", reply).readTroubleCodes(), "$reply")
         }
     }

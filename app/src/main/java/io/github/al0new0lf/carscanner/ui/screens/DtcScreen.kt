@@ -35,12 +35,18 @@ import io.github.al0new0lf.obd.MonitorStatus
 import io.github.al0new0lf.obd.Readiness
 import androidx.compose.material3.CardDefaults
 import androidx.compose.ui.text.style.TextAlign
+import io.github.al0new0lf.carscanner.ui.CodeListText
 import io.github.al0new0lf.carscanner.ui.DtcState
 import io.github.al0new0lf.carscanner.ui.LocalUnits
 import io.github.al0new0lf.carscanner.ui.MonitorTestsState
+import io.github.al0new0lf.carscanner.ui.PENDING_CODES
+import io.github.al0new0lf.carscanner.ui.PERMANENT_CODES
+import io.github.al0new0lf.carscanner.ui.STORED_CODES
 import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.asString
+import io.github.al0new0lf.carscanner.ui.codeListText
 import io.github.al0new0lf.carscanner.ui.liveReading
+import io.github.al0new0lf.carscanner.ui.missingReasons
 import io.github.al0new0lf.carscanner.ui.monitorLabel
 import io.github.al0new0lf.carscanner.ui.text
 import io.github.al0new0lf.carscanner.ui.uiPlural
@@ -84,25 +90,19 @@ fun DtcScreen(
         dtc.message?.let { message -> item { Text(message.asString(), style = MaterialTheme.typography.bodyMedium) } }
 
         dtc.report?.let { report ->
-            item { CodeSection(stringResource(R.string.codes_section_stored), report.stored) }
             item {
-                if (report.pendingKnown) {
-                    CodeSection(stringResource(R.string.codes_section_pending), report.pending)
-                } else {
-                    Muted(stringResource(R.string.codes_pending_unknown))
-                }
+                val text = codeListText(report.stored, STORED_CODES, report.missing, unknown = null)
+                CodeList(stringResource(R.string.codes_section_stored), report.stored, text)
             }
             item {
-                val permanent = report.permanent
-                if (permanent != null) {
-                    CodeSection(stringResource(R.string.codes_section_permanent), permanent)
-                } else {
-                    Text(
-                        stringResource(R.string.codes_permanent_unknown),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                val unknown = if (report.pendingKnown) null else uiText(R.string.codes_pending_unknown)
+                val text = codeListText(report.pending, PENDING_CODES, report.missing, unknown)
+                CodeList(stringResource(R.string.codes_section_pending), report.pending, text)
+            }
+            item {
+                val unknown = if (report.permanent != null) null else uiText(R.string.codes_permanent_unknown)
+                val text = codeListText(report.permanent, PERMANENT_CODES, report.missing, unknown)
+                CodeList(stringResource(R.string.codes_section_permanent), report.permanent.orEmpty(), text)
             }
             item { FreezeFrameCard(dtc.freezeFrame) }
             item {
@@ -135,6 +135,14 @@ fun DtcScreen(
 }
 
 @Composable
+private fun CodeList(title: String, codes: List<String>, text: CodeListText) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (text.showList) CodeSection(title, codes)
+        text.note?.let { Muted(it.asString()) }
+    }
+}
+
+@Composable
 private fun CodeSection(title: String, codes: List<String>) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -157,6 +165,8 @@ private fun FreezeFrameCard(freezeFrame: FreezeFrame?) {
             val dtc = freezeFrame?.dtc
             when {
                 freezeFrame == null -> Muted(stringResource(R.string.codes_freeze_frame_unknown))
+                dtc == null && freezeFrame.missing.isNotEmpty() ->
+                    Muted(uiText(R.string.ecus_freeze_frame_unknown, missingReasons(freezeFrame.missing)).asString())
                 dtc == null -> Muted(stringResource(R.string.codes_freeze_frame_none))
                 else -> {
                     Text(
@@ -167,6 +177,9 @@ private fun FreezeFrameCard(freezeFrame: FreezeFrame?) {
                     Muted(stringResource(R.string.codes_freeze_frame_hint))
                     if (freezeFrame.values.isEmpty()) {
                         Muted(stringResource(R.string.codes_freeze_frame_values_unknown))
+                    }
+                    if (freezeFrame.missing.isNotEmpty()) {
+                        Muted(uiText(R.string.ecus_freeze_frame_another, missingReasons(freezeFrame.missing)).asString())
                     }
                     val units = LocalUnits.current
                     freezeFrame.values.forEach { value ->
@@ -229,6 +242,11 @@ private fun ReadinessCard(readiness: Readiness) {
                 Muted(stringResource(R.string.codes_since_clear, sinceClear.joinToString(" · ")))
             }
 
+            // Without the light, the verdict says so.
+            if (failing && readiness.missing.isNotEmpty()) {
+                Muted(uiText(R.string.ecus_status_missing_detail, missingReasons(readiness.missing)).asString())
+            }
+
             supported.forEach { monitor ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(monitorLabel(monitor.name).asString(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -268,6 +286,12 @@ internal fun readinessVerdict(readiness: Readiness): ReadinessVerdict {
             "✕",
             uiPlural(R.plurals.codes_mil_on, readiness.storedCodeCount),
             uiText(R.string.codes_mil_on_detail),
+        )
+        // Neither the light nor the self-tests are known for the car then.
+        readiness.missing.isNotEmpty() -> ReadinessVerdict(
+            "!",
+            uiText(R.string.ecus_status_missing),
+            uiText(R.string.ecus_status_missing_detail, missingReasons(readiness.missing)),
         )
         supported == 0 -> ReadinessVerdict(
             "i",
