@@ -89,6 +89,8 @@ public class SignalSet(
                 years = command.obj("filter")?.let(::parseFilter),
                 debug = command.boolean("dbg") ?: false,
                 signals = command.array("signals").orEmpty().map { parseSignal(it.jsonObject) },
+                priority = command.string("pri"),
+                testerAddress = command.string("tst"),
             )
         }
 
@@ -162,9 +164,12 @@ public data class ModuleEntry(
  */
 public data class SignalCommand(
     val header: String,
-    /** The CAN ID the reply comes from; null if the file doesn't say. */
+    /**
+     * The CAN ID the reply comes from; null if the file doesn't say. For a 29-bit header, 8 digits are the whole ID,
+     * 6 its end, after the [priority], and 2 the module's address in it.
+     */
     val receiveAddress: String?,
-    /** ISO 15765-4 extended address; null for normal addressing. */
+    /** The module's address in front of the request, in the first data byte (ISO 15765-2); null for normal addressing. */
     val extendedAddress: String?,
     /** 0x01 (OBD-II), 0x21 (KWP read by local identifier) or 0x22 (UDS read by identifier). */
     val service: Int,
@@ -183,7 +188,50 @@ public data class SignalCommand(
     /** Its values are still being verified by the OBDb contributors. */
     val debug: Boolean,
     val signals: List<Signal>,
+    /** The first two digits of a 29-bit CAN ID; null for the usual 18. */
+    val priority: String?,
+    /** The scan tool's address, at the end of a 29-bit header or in front of an extended reply; null for the usual F1. */
+    val testerAddress: String?,
 ) {
+    /** A command with the usual [priority] and [testerAddress]. */
+    public constructor(
+        header: String,
+        receiveAddress: String?,
+        extendedAddress: String?,
+        service: Int,
+        identifier: Int,
+        refreshSeconds: Double,
+        diagnosticSession: Int?,
+        sessionAfter: Int?,
+        protocol: String?,
+        years: YearFilter?,
+        debug: Boolean,
+        signals: List<Signal>,
+    ) : this(
+        header, receiveAddress, extendedAddress, service, identifier, refreshSeconds, diagnosticSession, sessionAfter,
+        protocol, years, debug, signals, priority = null, testerAddress = null,
+    )
+
+    /** For callers built before [priority] and [testerAddress] were added. */
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        header: String = this.header,
+        receiveAddress: String? = this.receiveAddress,
+        extendedAddress: String? = this.extendedAddress,
+        service: Int = this.service,
+        identifier: Int = this.identifier,
+        refreshSeconds: Double = this.refreshSeconds,
+        diagnosticSession: Int? = this.diagnosticSession,
+        sessionAfter: Int? = this.sessionAfter,
+        protocol: String? = this.protocol,
+        years: YearFilter? = this.years,
+        debug: Boolean = this.debug,
+        signals: List<Signal> = this.signals,
+    ): SignalCommand = SignalCommand(
+        header, receiveAddress, extendedAddress, service, identifier, refreshSeconds, diagnosticSession, sessionAfter,
+        protocol, years, debug, signals, priority, testerAddress,
+    )
+
     /** The request bytes, e.g. `22 20 2F`. */
     public val request: List<Int>
         get() = if (service == 0x22) {
@@ -193,23 +241,16 @@ public data class SignalCommand(
         }
 
     /**
-     * Where this library sends the command: an 11-bit CAN request / reply pair. Null if it can't:
-     * 29-bit headers, extended addressing and K-line commands aren't supported, the functional
-     * header 7DF doesn't reach one module, and the VIN (22 F190) is never read this way because it
-     * is personal data.
+     * Where this library sends the command, on 11-bit or 29-bit CAN. Null if it can't: K-line commands aren't
+     * supported, the functional headers 7DF and DB33 don't reach one module, the file may not say where the
+     * reply comes from, and the VIN (22 F190) is never read this way because it is personal data. Also null for
+     * the extended addresses 01 to 07 if the values don't fit in a reply of one frame: the rest of a
+     * longer one can't be asked for safely (see [io.github.al0new0lf.obd.DiagnosticModule]).
+     *
+     * A car's bus carries one kind of address only: see [io.github.al0new0lf.obd.ObdClient.canReach].
      */
     public val address: ModuleAddress?
-        get() {
-            if (extendedAddress != null || header.length != 3) return null
-            if (protocol != null && protocol != "15765-4-11bit") return null
-            if (service == 0x22 && identifier == VIN_IDENTIFIER) return null
-            val request = header.toIntOrNull(16) ?: return null
-            // Without a reply address, only the ISO 15765-4 pairs (7E0 -> 7E8…) are known.
-            val response = receiveAddress?.toIntOrNull(16)
-                ?: if (request in 0x7E0..0x7E7) request + 8 else return null
-            if (request == 0x7DF || request > 0x7FF || response > 0x7FF || request == response) return null
-            return ModuleAddress(request, response)
-        }
+        get() = if (service == 0x22 && identifier == VIN_IDENTIFIER) null else canAddress(this)
 
     private companion object {
         const val VIN_IDENTIFIER = 0xF190

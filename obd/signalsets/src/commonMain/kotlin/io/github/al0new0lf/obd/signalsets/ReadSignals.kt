@@ -14,7 +14,10 @@ import io.github.al0new0lf.obd.ObdClient
  * @throws IllegalArgumentException if this library can't send the command ([SignalCommand.address] is null).
  * @throws io.github.al0new0lf.obd.NoDataException if the module doesn't answer.
  * @throws io.github.al0new0lf.obd.NegativeResponseException if it refuses.
- * @throws IllegalStateException if the car isn't on 11-bit CAN.
+ * @throws IllegalStateException if the car's bus isn't the kind that [SignalCommand.address] is for
+ *   ([ObdClient.canReach]).
+ * @throws io.github.al0new0lf.obd.UnsupportedAddressException if the adapter can't send to such an address.
+ * @throws io.github.al0new0lf.obd.LongReplyException if only the start of the reply can be read.
  * @throws io.github.al0new0lf.obd.ConnectionLostException if the link fails.
  */
 public suspend fun ObdClient.readSignals(command: SignalCommand): List<SignalValue> {
