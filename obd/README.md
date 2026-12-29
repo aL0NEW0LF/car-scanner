@@ -257,7 +257,8 @@ Replay is strict: the client must send exactly the recorded requests in order, o
 `TranscriptMismatchException` (not an `ObdException`, so no fallback hides it). A replay can stop
 early: replaying only `connect()` from a longer session is fine. Each reply is readable as soon as
 the request before it is written. The space that the driver sends to interrupt a busy adapter after a
-timeout is ignored if the recording doesn't have it, as in recordings of older versions. Pass
+timeout is ignored if the recording doesn't have it, as in recordings of older versions; so are the
+extra commands that `connect()` sends when it isn't sure that the adapter was reset. Pass
 `useRecordedTiming = true` to keep the recorded delays, e.g. to reproduce a timeout; in `runTest` they
 run in virtual time.
 
@@ -267,7 +268,8 @@ run in virtual time.
   even if the caller is cancelled (e.g. a screen closes). Otherwise every later reply is shifted by
   one: the classic "my RPM shows the coolant temperature" bug. Nothing more is sent for that caller. After
   a timeout, an adapter that is still busy is interrupted first, because it would cut the next command
-  short.
+  short. `connect()` doesn't count on a quiet adapter either: it may still be at work for a connection that
+  was cancelled or lost, or be pointed at one module, so its reset is checked and repeated if needed.
 - **Several ECUs.** Headers are on (`ATH1`), so replies from the engine, gearbox, ABS… are kept apart
   per ECU address, and CAN multi-frame (ISO-TP) messages are reassembled per ECU. Padding bytes and
   "response pending" (`7F xx 78`) replies are handled. The check-engine light, the fault codes and the

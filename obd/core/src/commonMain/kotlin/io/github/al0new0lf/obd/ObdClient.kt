@@ -143,21 +143,21 @@ public class ObdClient(
         onStep("Resetting adapter…")
         groupingWorks = false
         groupingStrikes = 0
-        // ATZ restores the adapter's default header and filters.
         targetLock.withLock {
-            target = Target.AllEcus
+            target = Target.Unknown // until the adapter is known to be back at its defaults
             typedSettings.clear()
             undoTyped.clear()
             undoModule.clear()
         }
-        val version = (sendOrNull("ATZ", RESET_TIMEOUT) ?: sendOrNull("ATI"))
-            ?.firstNotNullOfOrNull { ELM_VERSION.find(it)?.value }
-            ?: "ELM327 (version unknown)"
+        val setup = AdapterSetup(elm, options.commandTimeout)
+        setup.reset()
+        val version = setup.version ?: "ELM327 (version unknown)"
 
         onStep("Configuring adapter…")
-        for (command in listOf("ATE0", "ATL0", "ATS0", "ATAT1")) sendOrNull(command)
-        // Headers show which ECU sent each reply; needed to tell apart engine, gearbox, ABS… replies.
-        headers = sendOrNull("ATH1")?.any { it == "OK" } == true
+        setup.configure()
+        headers = setup.headersOn
+        // Even in doubt: which header is the default isn't known before the protocol is.
+        targetLock.withLock { target = Target.AllEcus }
 
         val attempts = mutableListOf<ProtocolAttempt>()
         var firstReply: List<String>? = null
@@ -176,6 +176,7 @@ public class ObdClient(
                 break
             }
         }
+        if (!setup.atDefaults) distrustSettings()
         if (firstReply == null) throw EcuNotRespondingException(attempts)
 
         val firstResponses = FrameParser.parse(firstReply, bus, headers).filter { it.isPositiveFor(0x01, 0x00) }
@@ -558,6 +559,15 @@ public class ObdClient(
     }
 
     // ---- Internals ----
+
+    /**
+     * The adapter may still have the header, filter or address of a module from an earlier connection: the next
+     * request puts them back first.
+     */
+    private suspend fun distrustSettings() = targetLock.withLock {
+        target = Target.Unknown
+        for (undo in TARGET_SETTINGS.values.filterNotNull()) undoModule[undo] = ModuleSetting.MAYBE_MADE
+    }
 
     /**
      * First "PIDs supported" request; null if no ECU answered. Retried once, clones sometimes miss it.
@@ -1034,9 +1044,6 @@ public class ObdClient(
     }
 
     private companion object {
-        val ELM_VERSION = Regex("""ELM327\s*v?[\d.]+""", RegexOption.IGNORE_CASE)
-        val RESET_TIMEOUT = 5.seconds
-
         /** The priority bits of standard 29-bit requests (`18DB33F1`), the adapter's default. */
         const val RESET_PRIORITY = "ATCP18"
 
