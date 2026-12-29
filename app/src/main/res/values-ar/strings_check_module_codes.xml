@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Used-car check: fault codes that both the OBD requests and the module scan can list (check/ModuleCodes.kt). -->
+<resources>
+    <!-- Where a fault code is and its status there, after its description: "GEARBOX: Failing now, Stored". -->
+    <string name="check_code_place">%1$s: %2$s</string>
+
+    <!-- As check_module_codes, when some of the module's codes are already shown. %1$s: module name, %2$s: number of the others. -->
+    <plurals name="check_module_more_codes">
+        <item quantity="zero">%1$s: %2$s رمز عطل آخر</item>
+        <item quantity="one">%1$s: رمز عطل آخر</item>
+        <item quantity="two">%1$s: رمزا عطل آخران</item>
+        <item quantity="few">%1$s: %2$s رموز أعطال أخرى</item>
+        <item quantity="many">%1$s: %2$s رمز عطل آخر</item>
+        <item quantity="other">%1$s: %2$s رمز عطل آخر</item>
+    </plurals>
+
+    <!-- The report. %1$s: codes, e.g. "P0730, P0720". -->
+    <string name="check_report_modules">وحدات التحكم</string>
+    <string name="check_report_module_listed_codes">مذكورة أعلاه: %1$s</string>
+
+    <!-- The engine answered the module scan, but not with its fault codes. %1$s: one of the msg_reason_ texts. -->
+    <string name="check_engine_codes_unread_title">تعذّرت قراءة القائمة الكاملة لرموز أعطال المحرك</string>
+    <string name="check_engine_codes_unread_detail">قد يعثر البحث عن وحدات التحكم على رموز ليست بين رموز OBD، لكن طلبها من المحرك فشل: %1$s. أعد الفحص.</string>
+</resources>

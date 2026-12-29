@@ -52,8 +52,8 @@ fun moduleCandidates(
 )
 
 /**
- * Where the module is whose fault codes are the OBD ones. On 29-bit CAN each maker picks the engine's address,
- * most often 10; if only one module takes part in OBD, it is that one.
+ * Where the engine is, which the used-car check doesn't count among the other modules. On 29-bit CAN each maker
+ * picks the engine's address, most often 10; if only one module takes part in OBD, it is that one.
  */
 fun engineAddress(obdModules: List<ModuleAddress>): ModuleAddress =
     obdModules.singleOrNull() ?: listOf(ModuleAddress.ENGINE, ModuleAddress.normalFixed(0x10)).firstOrNull { it in obdModules }

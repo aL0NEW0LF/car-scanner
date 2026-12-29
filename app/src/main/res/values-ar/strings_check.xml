@@ -123,7 +123,6 @@
     <string name="check_report_none">لا يوجد</string>
     <string name="check_report_self_tests">الاختبارات الذاتية: اكتمل %1$s من %2$s</string>
     <string name="check_report_since_clear">منذ آخر مسح للرموز: %1$s</string>
-    <string name="check_report_other_modules">وحدات التحكم الأخرى</string>
 
     <!-- %1$s: module name, %2$s: its address pair, %3$s: its fault codes. -->
     <string name="check_report_module">%1$s (%2$s): %3$s</string>

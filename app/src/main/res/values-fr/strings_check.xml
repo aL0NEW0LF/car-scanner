@@ -102,7 +102,6 @@
     <string name="check_report_none">aucun</string>
     <string name="check_report_self_tests">Autotests : %1$s sur %2$s terminés</string>
     <string name="check_report_since_clear">Depuis le dernier effacement des codes : %1$s</string>
-    <string name="check_report_other_modules">Autres calculateurs</string>
 
     <!-- %1$s: module name, %2$s: its address pair, %3$s: its fault codes. -->
     <string name="check_report_module">%1$s (%2$s) : %3$s</string>
