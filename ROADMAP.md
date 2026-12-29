@@ -38,13 +38,12 @@ New in library `0.4.0` and app `0.2.0`:
   app downloads the signal definitions of the car the user picks and reads them, once or live on the
   dashboard. No OBDb data is bundled; the app credits it.
 
-Next release:
+New in library `0.7.0` and app `0.3.0`:
 
 - **Detailed self-test results** (mode 06, library and app): what the car measured in each test and its
   limits, on the Codes tab and in the used-car check.
-
-Done since, for the next release:
-
+- **More kinds of module addresses** (library and app): the module scan and the OBDb values also reach
+  modules on 29-bit CAN and those with extended addresses, as in BMW and Mini cars.
 - **Adapter identification** (library and app): recognises STN-based adapters such as OBDLink, finds out
   what the connected adapter accepts, and warns where a feature needs a better one.
 
