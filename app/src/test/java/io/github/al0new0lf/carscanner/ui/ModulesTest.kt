@@ -99,5 +99,9 @@ class ModulesTest {
         assertEquals(listOf(R.string.dtc_status_pending), dtcStatusLabels(DtcStatus(0x24)))
         assertEquals(listOf(R.string.dtc_status_failing_now, R.string.dtc_status_pending), dtcStatusLabels(DtcStatus(0x05)))
         assertEquals(emptyList<Int>(), dtcStatusLabels(DtcStatus(0x00)))
+        // Failed since the clear, but neither now nor stored: what else would say why it is listed?
+        assertEquals(listOf(R.string.dtc_status_failed_earlier), dtcStatusLabels(DtcStatus(0x20)))
+        assertEquals(listOf(R.string.dtc_status_failed_earlier), dtcStatusLabels(DtcStatus(0x62)))
+        assertEquals(listOf(R.string.dtc_status_failed_earlier, R.string.dtc_status_warning_light), dtcStatusLabels(DtcStatus(0xA0)))
     }
 }
