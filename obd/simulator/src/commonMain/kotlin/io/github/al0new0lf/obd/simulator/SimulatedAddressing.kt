@@ -20,7 +20,8 @@ internal class SimulatedAddressing(private val on29Bit: Boolean) {
     /** The CAN ID of requests. An 11-bit one takes the last 11 bits of the header. */
     private val requestId: Int get() = if (on29Bit) (priority shl 24) or header else header and 0x7FF
 
-    private val isFunctional: Boolean get() = requestId == if (on29Bit) 0x18DB33F1 else 0x7DF
+    /** Requests go to every OBD-II ECU, not to one module. */
+    val isFunctional: Boolean get() = requestId == if (on29Bit) 0x18DB33F1 else 0x7DF
 
     /** Carries out [cmd], an AT command without the AT. False if it is another command, or can't be done now. */
     fun set(cmd: String): Boolean {
@@ -59,8 +60,8 @@ internal class SimulatedAddressing(private val on29Bit: Boolean) {
      * The message [module] finds in the frame that carries [request]; null if none. That is another one than
      * [request] when only one of them, the adapter or the module, uses an extended address.
      */
-    fun receivedBy(module: SimulatedModule, request: List<Int>, isObdEcu: Boolean): List<Int>? {
-        if (module.requestId != requestId && !(isObdEcu && isFunctional)) return null
+    fun receivedBy(module: SimulatedModule, request: List<Int>): List<Int>? {
+        if (module.requestId != requestId && !(module.isObdEcu && isFunctional)) return null
         val frame = listOfNotNull(extendedAddress) + request.size + request
         val address = module.extendedAddress
         if (address != null && frame.first() != address) return null
