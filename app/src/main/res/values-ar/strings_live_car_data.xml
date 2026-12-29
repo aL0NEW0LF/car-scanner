@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_car_hint">انقر على الدبوس بجانب أي قيمة لعرضها أيضًا في تبويب «مباشر» (الحد الأقصى للقيم: %1$s).</string>
+    <string name="live_car_hint_session">بعض القيم بلا دبوس: تتطلب قراءتها إدخال وحدة تحكم في جلسة تشخيص، ولا يكرر التطبيق ذلك أثناء القيادة.</string>
+    <string name="live_car_pin">عرض %1$s في تبويب «مباشر»</string>
+    <string name="live_car_remove">إزالة %1$s من تبويب «مباشر»</string>
+    <string name="live_car_too_many">الحد الأقصى لهذه القيم في تبويب «مباشر» هو %1$s. أزل إحداها أولًا.</string>
+    <string name="live_car_recorded">للرحلة الجاري تسجيلها عمود لهذه القيمة: أوقف التسجيل لإزالتها. ولإخفائها فقط، ألغِ تحديدها ضمن «اختيار القيم» في تبويب «مباشر».</string>
+    <string name="live_car_header">قيم خاصة بسيارتك</string>
+    <string name="live_car_credit">تُقرأ بالتناوب، لذا تتحدّث أقل من غيرها. التعريفات من %1$s، أعدّها المساهمون في OBDb، ومرخّصة بموجب %2$s.</string>
+</resources>

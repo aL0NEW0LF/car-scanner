@@ -84,7 +84,40 @@ class CarSilenceTest {
         assertEquals(CarPresence.Silent, silence.onRound(silent, limitMs + 1_000))
     }
 
+    // ---- Manufacturer values, read in turn: most rounds ask for none ----
+
+    @Test
+    fun aModuleThatAnswersIsTheCar() {
+        assertEquals(CarPresence.Silent, silence.onRound(silent, 0))
+        assertEquals(CarPresence.Answering, silence.onRound(silent, limitMs, modulesAnswered = true))
+        assertEquals(CarPresence.Silent, silence.onRound(silent, limitMs + 1_000))
+    }
+
+    @Test
+    fun aSilentModuleDoesNotEndATripWhoseCarAnswers() {
+        val recorded = answered.keys + OIL
+        for (now in 0..3 * limitMs step 10_000) {
+            assertEquals(CarPresence.Answering, silence.onRound(answered, now, recorded, modulesAnswered = false))
+        }
+    }
+
+    @Test
+    fun roundsThatAskNothingSayNothing() {
+        val recorded = setOf(OIL, BATTERY_VOLTAGE)
+        val battery = mapOf(BATTERY_VOLTAGE to "12.4")
+        for (now in 0..2 * limitMs step 10_000) {
+            assertEquals(CarPresence.Answering, silence.onRound(battery, now, recorded, modulesAnswered = null))
+        }
+        // Once silent, the time goes on between two requests, which come less and less often.
+        val since = 3 * limitMs
+        assertEquals(CarPresence.Silent, silence.onRound(battery, since, recorded, modulesAnswered = false))
+        assertEquals(CarPresence.Silent, silence.onRound(emptyMap(), since + 1_000, recorded, modulesAnswered = null))
+        assertEquals(CarPresence.Gone, silence.onRound(battery, since + limitMs, recorded, modulesAnswered = null))
+        assertEquals(CarPresence.Answering, silence.onRound(battery, since + limitMs, recorded, modulesAnswered = true))
+    }
+
     private companion object {
+        const val OIL = 0x2000
         const val RPM = 0x0C
         const val COOLANT = 0x05
     }

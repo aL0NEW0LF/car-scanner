@@ -35,8 +35,8 @@ New in library `0.4.0` and app `0.2.0`:
 - **Used-car check** (app): fault codes, readiness monitors and signs of a recent clear, with a
   verdict and a report to share.
 - **Manufacturer values from the [OBDb](https://github.com/OBDb)** (`obd-signalsets` and app): the
-  app downloads the signal definitions of the car the user picks and reads them. No OBDb data is
-  bundled; the app credits it.
+  app downloads the signal definitions of the car the user picks and reads them, once or live on the
+  dashboard. No OBDb data is bundled; the app credits it.
 
 Next release:
 
@@ -58,7 +58,7 @@ Next release:
 | Item | What it involves |
 |---|---|
 | **Adapter identification** | Detect STN-based adapters (`STI`) and show what the connected adapter can do, so the app can warn when a feature needs a better adapter. |
-| **OBDb on real cars** | Check the OBDb definitions on real cars, send discoveries and test cases back to the OBDb, and show their values live on the dashboard. |
+| **OBDb on real cars** | Check the OBDb definitions on real cars, and send discoveries and test cases back to the OBDb. |
 
 ## Later
 

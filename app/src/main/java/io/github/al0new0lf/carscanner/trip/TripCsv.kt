@@ -1,6 +1,8 @@
 package io.github.al0new0lf.carscanner.trip
 
+import io.github.al0new0lf.carscanner.obd.DASHBOARD_PIDS
 import io.github.al0new0lf.carscanner.obd.LivePid
+import java.text.Normalizer
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -18,18 +20,44 @@ data class TripColumn(val pid: Int, val header: String)
  * One row per polling round. An empty field means the ECU didn't answer for that value. Rows are
  * missing while the adapter was reconnecting or the car didn't answer at all; a trip that records only
  * the adapter's own values has rows whether the car answers or not.
+ *
+ * Manufacturer values (from the OBDb) are read less often than once per row: a row repeats the last one while
+ * it is current, that is until it is read again (the field is empty if the car then doesn't answer) and for
+ * twice its refresh time in the OBDb, or 30 s if that is longer. Their columns have the OBDb's English name,
+ * plus its ID in brackets when the name alone would be taken for another column:
+ * `Vehicle speed [IBIZA_VSS] (km/h)`. In them, parentheses only ever hold the unit.
  */
 object TripCsv {
 
     private val TIMESTAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
 
     fun columnsFor(pids: List<LivePid>): List<TripColumn> =
-        pids.map { TripColumn(it.pid, header(it.name, it.unit)) }
+        pids.map { TripColumn(it.pid, header(columnName(it, pids), it.unit)) }
+
+    private fun columnName(pid: LivePid, all: List<LivePid>): String {
+        val signal = pid.signal ?: return pid.name
+        val name = asciiName(pid.name)
+        // Also a standard value that isn't recorded: this column must not pass for it.
+        val others = (DASHBOARD_PIDS + all).filter { it.pid != pid.pid }.map { asciiName(it.name) }
+        val taken = name.isEmpty() || others.any { it.equals(name, ignoreCase = true) }
+        return if (taken) "$name [${asciiName(signal.signal.id)}]".trim() else name
+    }
+
+    /** "Débit (moyen)" -> "Debit [moyen]": some OBDb names have accents or invisible characters. */
+    private fun asciiName(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFD)
+        .replace('(', '[').replace(')', ']')
+        .replace(Regex("\\s+"), " ")
+        .filter { it in ' '..'~' }
+        .trim()
 
     fun header(label: String, unit: String): String {
         val asciiUnit = unit.trim()
             .replace("°", "deg")
             .replace("Km/h", "km/h")
+            .replace("Ω", "Ohm")
+            .replace("µ", "u")
+            .replace("²", "2")
+            .replace("·", ".")
         return if (asciiUnit.isEmpty()) label else "$label ($asciiUnit)"
     }
 

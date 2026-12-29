@@ -135,6 +135,35 @@ class SimulatedModulesTest {
         assertEquals(listOf("OK"), elm.send("ATFCSM0"))
     }
 
+    /** As the OBDb's Seat-Ibiza definitions read them. */
+    @Test
+    fun engineAndGearboxAnswerManufacturerValues() {
+        var now = 0L
+        val elm = SimulatedElm327(DemoScenario.IBIZA_RUNNING, Random(1)) { now }
+        fun ask(command: String): String = runBlocking {
+            elm.write("$command\r".encodeToByteArray())
+            now += 5_000 // past the simulated latency
+            val buffer = ByteArray(256)
+            buffer.decodeToString(0, elm.read(buffer)).substringBefore('\r')
+        }
+        for (setting in listOf("ATE0", "ATS0", "ATSP6", "ATSH7E0")) ask(setting)
+
+        now = 0
+        val oil = ask("2220A1").removePrefix("6220A1").toInt(16) - 40
+        assertTrue(oil in 0..20, "cold start: $oil")
+        assertEquals("6210E0000242F5", ask("2210E0"))
+        now = 35_000 // cruising at 80 km/h
+        assertTrue(ask("22F40D").removePrefix("62F40D").toInt(16) in 76..84)
+        now = 35_000
+        assertEquals("62100D05", ask("22100D"))
+        assertEquals("7F2231", ask("221234"))
+
+        ask("ATSH7E1")
+        now = 35_000
+        assertEquals("62210F07", ask("22210F"))
+        assertEquals("62102B40", ask("22102B"))
+    }
+
     // ---- What ObdClient gets out of it ----
 
     private fun connected(allowWrites: Boolean = true) = runBlocking {

@@ -2,6 +2,10 @@ package io.github.al0new0lf.carscanner.obd
 
 import androidx.annotation.StringRes
 import io.github.al0new0lf.carscanner.R
+import io.github.al0new0lf.carscanner.obdb.LiveSignal
+import io.github.al0new0lf.carscanner.ui.UiText
+import io.github.al0new0lf.carscanner.ui.rawText
+import io.github.al0new0lf.carscanner.ui.uiText
 import io.github.al0new0lf.obd.AdapterInfo
 import io.github.al0new0lf.obd.PidValue
 import io.github.al0new0lf.obd.Pids
@@ -14,19 +18,29 @@ import java.util.Locale
 const val BATTERY_VOLTAGE = 0x1000
 
 /**
- * A value shown on the dashboard: a standard mode 01 PID, or [BATTERY_VOLTAGE]. [pid] is the key for
- * the live value, its history, the user's layout and the trip CSV column.
+ * A value shown on the dashboard: a standard mode 01 PID, [BATTERY_VOLTAGE], or a manufacturer value
+ * from the OBDb. [pid] is the key for the live value, its history, the user's layout and the trip CSV
+ * column; a manufacturer value has a [LiveSignal.key] instead of a PID.
  *
  * @property name English, for the trip CSV header: a file read by tools keeps the same columns in
  *   every language.
- * @property label the name shown in the app, in the user's language.
+ * @property label the name shown in the app, in the user's language; 0 for a manufacturer value, whose
+ *   name is the OBDb's, in English. [title] covers both.
+ * @property signal how to read a manufacturer value; null for the others.
  */
-class LivePid(val pid: Int, val name: String, @param:StringRes val label: Int) {
+class LivePid(val pid: Int, val name: String, @param:StringRes val label: Int, val signal: LiveSignal? = null) {
+    constructor(signal: LiveSignal) : this(signal.key, signal.signal.name, 0, signal)
+
+    val title: UiText get() = if (signal == null) uiText(label) else rawText(name)
+
     /** Read from the adapter with ATRV rather than asked from the ECU. */
     val fromAdapter: Boolean get() = pid == BATTERY_VOLTAGE
 
-    /** Unit from the OBD library's decoder table, e.g. "°C". */
-    val unit: String get() = if (fromAdapter) "V" else Pids[pid]?.unit.orEmpty()
+    /** Unit from the OBD library's decoder table or the OBDb, e.g. "°C". */
+    val unit: String get() = signal?.signal?.unitSymbol ?: if (fromAdapter) "V" else Pids[pid]?.unit.orEmpty()
+
+    /** False for a state or a text, which has no chart. */
+    val hasChart: Boolean get() = signal?.isNumber != false
 }
 
 /**

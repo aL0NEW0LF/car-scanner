@@ -1,5 +1,6 @@
 package io.github.al0new0lf.carscanner.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import io.github.al0new0lf.carscanner.obdb.pathLabel
 import io.github.al0new0lf.carscanner.obdb.readableCategories
 import io.github.al0new0lf.carscanner.obdb.readableCommands
 import io.github.al0new0lf.carscanner.ui.CarDataState
+import io.github.al0new0lf.carscanner.ui.LivePinResult
 import io.github.al0new0lf.carscanner.ui.LocalUnits
 import io.github.al0new0lf.carscanner.ui.asString
 import java.time.Instant
@@ -86,6 +88,7 @@ fun CarDataScreen(
     onSetCategoryIncluded: (String, Boolean) -> Unit,
     onRead: () -> Unit,
     onStop: () -> Unit,
+    onSetOnLive: (signalId: String, onLive: Boolean) -> LivePinResult,
     modifier: Modifier = Modifier,
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -130,11 +133,14 @@ fun CarDataScreen(
         }
         carData.message?.let { message -> item { Text(message.asString(), style = MaterialTheme.typography.bodyMedium) } }
 
+        if (carData.values.any { it.text != null }) {
+            item { LivePinHint(carData.values) }
+        }
         groups.forEach { (label, values) ->
-            item(key = label) { ValueGroupCard(label, values) }
+            item(key = label) { ValueGroupCard(label, values, carData.liveIds, onSetOnLive) }
         }
 
-        item { Credit() }
+        item { ObdbCredit(R.string.car_data_credit) }
     }
 }
 
@@ -289,12 +295,18 @@ private fun ReadCard(
 }
 
 @Composable
-private fun ValueGroupCard(label: String, values: List<CarDataValue>) {
+private fun ValueGroupCard(
+    label: String,
+    values: List<CarDataValue>,
+    liveIds: Set<String>,
+    onSetOnLive: (signalId: String, onLive: Boolean) -> LivePinResult,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(categoryName(label), style = MaterialTheme.typography.titleSmall)
+            val pins = values.any { it.hasLivePin(liveIds) }
             values.forEach { value ->
-                Row(verticalAlignment = Alignment.Top) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(value.name, style = MaterialTheme.typography.bodyMedium)
                         if (value.unverified) Muted(stringResource(R.string.car_data_unverified))
@@ -309,6 +321,11 @@ private fun ValueGroupCard(label: String, values: List<CarDataValue>) {
                             if (unit.isEmpty()) shown else "$shown $unit",
                             style = MaterialTheme.typography.bodyLarge,
                         )
+                    }
+                    if (value.hasLivePin(liveIds)) {
+                        LivePinButton(value, onLive = value.signalId in liveIds, onSetOnLive)
+                    } else if (pins) {
+                        Spacer(Modifier.width(48.dp)) // keeps the values in a column
                     }
                 }
             }
@@ -398,10 +415,10 @@ private val PLACEHOLDER = Regex("%(\\d+)\\\$s")
 
 /** The OBDb's data is CC BY-SA 4.0: shown wherever it is used, with where it comes from. */
 @Composable
-private fun Credit() {
+internal fun ObdbCredit(@StringRes id: Int) {
     val linkStyle = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
     // Unformatted: each %N$s marks where link N goes, wherever the translation puts it.
-    val template = stringResource(R.string.car_data_credit)
+    val template = stringResource(id)
     val text = buildAnnotatedString {
         var from = 0
         PLACEHOLDER.findAll(template).forEach { match ->

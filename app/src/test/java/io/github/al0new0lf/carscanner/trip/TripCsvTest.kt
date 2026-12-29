@@ -1,5 +1,9 @@
 package io.github.al0new0lf.carscanner.trip
 
+import io.github.al0new0lf.carscanner.obd.DASHBOARD_PIDS
+import io.github.al0new0lf.carscanner.obd.LivePid
+import io.github.al0new0lf.carscanner.obdb.LiveSignal
+import io.github.al0new0lf.obd.signalsets.SignalSet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -30,6 +34,65 @@ class TripCsvTest {
             TripCsv.headerLine(columns),
         )
         assertEquals("Vehicle speed (km/h)", TripCsv.header("Vehicle speed", "Km/h"))
+    }
+
+    /** Values with these names and units, as the OBDb would describe them. */
+    private fun manufacturerValues(vararg values: Triple<String, String, String>): List<LivePid> {
+        val signals = values.joinToString { (id, name, unit) ->
+            """{"id": "$id", "name": "$name", "fmt": {"len": 8, "max": 255, "unit": "$unit"}}"""
+        }
+        val command = SignalSet.parse("""{"commands": [{"hdr": "7E0", "cmd": {"22": "0001"}, "freq": 1, "signals": [$signals]}]}""").commands.single()
+        return command.signals.mapIndexed { i, signal -> LivePid(LiveSignal(0x2000 + i, command, signal)) }
+    }
+
+    @Test
+    fun manufacturerColumnsNeverPassForAnother() {
+        val values = manufacturerValues(
+            Triple("EOT", "Engine oil temperature", "celsius"),
+            Triple("VSS", "Vehicle speed", "kilometersPerHour"),
+            Triple("COOLANT", "coolant temp", "celsius"),
+            Triple("ODO", "Odometer", "kilometers"),
+            Triple("ODO_2", "Odometer", "kilometers"),
+        )
+        val speed = DASHBOARD_PIDS.first { it.pid == 0x0D }
+        val columns = TripCsv.columnsFor(listOf(speed) + values)
+        assertEquals(
+            listOf(
+                "Vehicle speed (km/h)",
+                "Engine oil temperature (degC)",
+                "Vehicle speed [VSS] (km/h)",
+                // Named apart from the standard value even when that one isn't recorded.
+                "coolant temp [COOLANT] (degC)",
+                "Odometer [ODO] (km)",
+                "Odometer [ODO_2] (km)",
+            ),
+            columns.map { it.header },
+        )
+        assertEquals(listOf(0x0D) + values.map { it.pid }, columns.map { it.pid })
+    }
+
+    @Test
+    fun manufacturerHeadersAreAscii() {
+        val headers = TripCsv.columnsFor(
+            manufacturerValues(
+                Triple("A", "Speed \u200b\u200boutput", "newtonMeters"),
+                Triple("B", "D\u00e9bit (moyen)", "scalar"),
+                Triple("C", "Isolation", "kiloohms"),
+                Triple("D", "\u6cb9\u6e29", "metersPerSecondSquared"),
+                Triple("E", "Bus", "microohms"),
+            ),
+        ).map { it.header }
+        assertEquals(
+            listOf("Speed output (N.m)", "Debit [moyen]", "Isolation (kOhm)", "[D] (m/s2)", "Bus (uOhm)"),
+            headers,
+        )
+    }
+
+    /** The standard columns are what they were before there were others. */
+    @Test
+    fun standardHeadersDoNotChange() {
+        assertEquals(DASHBOARD_PIDS.map { TripCsv.header(it.name, it.unit) }, TripCsv.columnsFor(DASHBOARD_PIDS).map { it.header })
+        assertTrue("Air flow (MAF) (g/s)" in TripCsv.columnsFor(DASHBOARD_PIDS).map { it.header })
     }
 
     @Test

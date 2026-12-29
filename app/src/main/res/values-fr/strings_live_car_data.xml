@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_car_hint">Touchez l’épingle à côté d’une valeur pour l’afficher aussi dans l’onglet En direct (%1$s valeurs au plus).</string>
+    <string name="live_car_hint_session">Certaines valeurs n’ont pas d’épingle\u00A0: pour les lire, il faut mettre un calculateur en session de diagnostic, ce que l’application ne fait pas en boucle pendant que vous roulez.</string>
+    <string name="live_car_pin">Afficher %1$s dans l’onglet En direct</string>
+    <string name="live_car_remove">Retirer %1$s de l’onglet En direct</string>
+    <string name="live_car_too_many">L’onglet En direct accepte au plus %1$s de ces valeurs. Retirez-en une d’abord.</string>
+    <string name="live_car_recorded">Le trajet en cours d’enregistrement a une colonne pour cette valeur\u00A0: arrêtez l’enregistrement pour la retirer. Pour seulement la masquer, décochez-la sous «\u00A0Choisir les valeurs\u00A0» dans l’onglet En direct.</string>
+    <string name="live_car_header">Valeurs propres à votre voiture</string>
+    <string name="live_car_credit">Lues à tour de rôle, donc moins souvent que les autres. Définitions issues de l’%1$s, par les contributeurs de l’OBDb, sous licence %2$s.</string>
+</resources>

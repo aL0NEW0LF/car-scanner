@@ -97,8 +97,9 @@ class CarDataReaderTest {
 
         assertEquals(
             listOf(
-                CarDataValue("ECU", "Part number", "SIM0ENG0001", "", unverified = false),
-                CarDataValue("Brakes.ABS", "System", "ABS ESP", "", unverified = false),
+                CarDataValue("ECU", "Part number", "SIM0ENG0001", "", unverified = false, signalId = "PART", live = true),
+                // It takes a diagnostic session: not while driving.
+                CarDataValue("Brakes.ABS", "System", "ABS ESP", "", unverified = false, signalId = "ABS", live = false),
             ),
             values,
         )

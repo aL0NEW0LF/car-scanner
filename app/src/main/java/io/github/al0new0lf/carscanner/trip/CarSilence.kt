@@ -36,13 +36,23 @@ class CarSilence(private val limit: Duration = CAR_SILENCE_LIMIT) {
      * [values]: what the round read, per PID, null when unavailable. [nowMs]: a clock that is never set back.
      * [pids]: the values that matter. With only the adapter's own ones among them, the car is never taken
      * for silent: they come with the engine off too.
+     * [modulesAnswered]: whether a module asked for a manufacturer value answered, if only to refuse; null if
+     * none was asked, as in most rounds. Those values aren't in [values]: they are kept from round to round,
+     * so they say nothing about this one.
      */
-    fun onRound(values: Map<Int, String?>, nowMs: Long, pids: Set<Int> = values.keys): CarPresence {
-        val carAnswered = values.any { (pid, value) -> pid != BATTERY_VOLTAGE && value != null }
+    fun onRound(
+        values: Map<Int, String?>,
+        nowMs: Long,
+        pids: Set<Int> = values.keys,
+        modulesAnswered: Boolean? = null,
+    ): CarPresence {
+        val carAnswered = modulesAnswered == true || values.any { (pid, value) -> pid != BATTERY_VOLTAGE && value != null }
         if (carAnswered || pids.none { it != BATTERY_VOLTAGE }) {
             silentSinceMs = null
             return CarPresence.Answering
         }
+        val carAsked = modulesAnswered != null || values.keys.any { it != BATTERY_VOLTAGE }
+        if (!carAsked && silentSinceMs == null) return CarPresence.Answering
         val since = silentSinceMs ?: nowMs.also { silentSinceMs = it }
         return if (nowMs - since >= limit.inWholeMilliseconds) CarPresence.Gone else CarPresence.Silent
     }
