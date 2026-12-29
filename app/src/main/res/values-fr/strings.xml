@@ -158,8 +158,8 @@
     <string name="msg_modules_none_answered">Aucun calculateur n’a répondu. Vérifiez que le contact est mis. Les calculateurs hors des adresses standard doivent avoir leur paire d’adresses ajoutée ci-dessous.</string>
     <string name="msg_modules_not_checked">Les adresses n’ont pas pu être vérifiées\u00A0: l’adaptateur a renvoyé des erreurs ou des réponses incomplètes. Déconnectez-vous, débranchez l’adaptateur, rebranchez-le et relancez la recherche.</string>
     <string name="msg_scan_stopped">Recherche arrêtée.</string>
-    <string name="msg_module_scan_needs_can">La recherche de calculateurs nécessite une voiture en CAN 11 bits (la plupart des voitures depuis 2008 environ). Cette voiture utilise un autre protocole.</string>
-    <string name="msg_definitions_need_can">Ces définitions nécessitent une voiture en CAN 11 bits (la plupart des voitures depuis 2008 environ). Cette voiture utilise un autre protocole.</string>
+    <string name="msg_module_scan_needs_can">La recherche de calculateurs nécessite une voiture qui utilise le CAN pour l’OBD (la plupart des voitures depuis 2008 environ). Cette voiture utilise un autre protocole.</string>
+    <string name="msg_definitions_need_can">Ces définitions sont prévues pour des voitures dont le bus de données est d’un autre type que celui-ci. Vérifiez la voiture et l’année-modèle choisies ci-dessus.</string>
     <string name="msg_adapter_refused_module_command">L’adaptateur a refusé une commande nécessaire pour s’adresser à un seul calculateur (%1$s). Certains adaptateurs clones ne savent pas le faire.</string>
     <string name="msg_github_rate_limited">GitHub limite la fréquence des téléchargements sans compte. Réessayez dans une heure.</string>
     <string name="msg_obdb_no_definitions">L’OBDb n’a pas encore de définitions pour cette voiture. Les définitions communes de sa marque (« tous modèles ») peuvent fonctionner.</string>
@@ -204,7 +204,7 @@
     <string name="msg_check_step_codes">Lecture des codes défaut…</string>
     <string name="msg_check_step_self_tests">Lecture des autotests…</string>
     <string name="msg_check_step_modules">Recherche d’autres calculateurs : %1$s sur %2$s…</string>
-    <string name="msg_check_module_scan_needs_can">La recherche de calculateurs nécessite une voiture en CAN 11 bits ; cette voiture utilise un autre protocole.</string>
+    <string name="msg_check_module_scan_needs_can">La recherche de calculateurs nécessite une voiture qui utilise le CAN pour l’OBD ; cette voiture utilise un autre protocole.</string>
     <string name="msg_check_adapter_refused_module_command">L’adaptateur a refusé une commande nécessaire pour s’adresser à un seul calculateur (%1$s).</string>
     <string name="msg_check_stopped">Contrôle arrêté.</string>
     <string name="msg_console_empty_reply">(réponse vide)</string>

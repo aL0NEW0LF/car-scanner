@@ -4,7 +4,7 @@
     <string name="modules_checking">Checking address %1$s of %2$s…</string>
     <string name="modules_stop">Stop</string>
     <string name="modules_scan">Scan for modules</string>
-    <string name="modules_intro">Looks for modules at the standard OBD addresses (7E0 to 7E7) and the ones you add below, then reads what each one says about itself and its fault codes. Reading only: nothing is changed or cleared.</string>
+    <string name="modules_intro">Looks for modules at the standard OBD addresses and the ones you add below, then reads what each one says about itself and its fault codes. Reading only: nothing is changed or cleared.</string>
     <!-- Added after modules_intro when a demo adapter is connected. %1$s: number of demo modules. -->
     <plurals name="modules_intro_demo">
         <item quantity="one">For the demo car, its %1$s module is included.</item>
@@ -34,10 +34,10 @@
     <string name="modules_unanswered_reason">Reason: %1$s</string>
 
     <string name="modules_more_addresses">More addresses</string>
-    <string name="modules_more_addresses_help">Other modules use addresses chosen by the car maker. Add a pair (request / reply, e.g. 760/768) only if you know it belongs to this car, from its documentation or OBDb: the scan sends requests to it.</string>
+    <string name="modules_more_addresses_help">Other modules use addresses chosen by the car maker. Add a pair (request / reply, e.g. 760/768) only if you know it belongs to this car, from its documentation or OBDb: the scan sends requests to it. Some cars have longer addresses, e.g. 18DA28F1/18DAF128, or one more number after a colon, e.g. 6F1:12/612.</string>
     <string name="modules_remove">Remove</string>
     <string name="modules_address_pair">Address pair</string>
     <string name="modules_address_placeholder" translatable="false">760/768</string>
-    <string name="modules_address_invalid">Two different 3-digit hex IDs up to 7FF, request first and not 7DF (that one reaches every ECU), e.g. 760/768</string>
+    <string name="modules_address_invalid">Two different hex IDs, request first, e.g. 760/768, 18DA28F1/18DAF128 or 6F1:12/612. Not 7DF or 18DB33F1: those reach every ECU</string>
     <string name="modules_add">Add</string>
 </resources>

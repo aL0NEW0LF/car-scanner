@@ -48,6 +48,7 @@ fun demoName(scenario: DemoScenario): UiText = uiText(
         DemoScenario.CODES_CLEARED -> R.string.demo_codes_cleared
         DemoScenario.FLAKY_CLONE -> R.string.demo_flaky_clone
         DemoScenario.IGNITION_OFF -> R.string.demo_ignition_off
+        DemoScenario.CAN_29_BIT -> R.string.demo_can_29_bit
     },
 )
 
@@ -58,6 +59,7 @@ fun demoDescription(scenario: DemoScenario): UiText = uiText(
         DemoScenario.CODES_CLEARED -> R.string.demo_codes_cleared_description
         DemoScenario.FLAKY_CLONE -> R.string.demo_flaky_clone_description
         DemoScenario.IGNITION_OFF -> R.string.demo_ignition_off_description
+        DemoScenario.CAN_29_BIT -> R.string.demo_can_29_bit_description
     },
 )
 

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.obd.AdapterErrorException
 import io.github.al0new0lf.obd.EcuNotRespondingException
+import io.github.al0new0lf.obd.LongReplyException
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.ModuleScanReport
 import io.github.al0new0lf.obd.NegativeResponseException
@@ -12,6 +13,7 @@ import io.github.al0new0lf.obd.ObdException
 import io.github.al0new0lf.obd.ObdProtocol
 import io.github.al0new0lf.obd.ObdTimeoutException
 import io.github.al0new0lf.obd.UnansweredModule
+import io.github.al0new0lf.obd.UnsupportedAddressException
 import java.util.Locale
 
 /*
@@ -43,6 +45,8 @@ private val EcuNotRespondingException.carIsSilent: Boolean
 fun failureReason(e: ObdException): UiText = when (e) {
     is NoDataException -> uiText(R.string.msg_reason_no_answer)
     is ObdTimeoutException -> uiText(R.string.msg_reason_adapter_unfinished)
+    is UnsupportedAddressException -> uiText(R.string.addressing_reason_unsupported, e.command)
+    is LongReplyException -> uiText(R.string.addressing_reason_long_reply)
     is AdapterErrorException -> when (e.reply) {
         // The library's words, not the adapter's.
         "(empty reply)" -> uiText(R.string.msg_reason_adapter_empty)
@@ -145,12 +149,28 @@ data class UnansweredGroup(val reason: UiText, val addresses: List<ModuleAddress
 fun groupByReason(unanswered: List<UnansweredModule>): List<UnansweredGroup> =
     unanswered.groupBy({ reasons(it.attempts) }, { it.address }).map { (reason, addresses) -> UnansweredGroup(reason, addresses) }
 
-/** What to say above the results of a module scan; null if the results speak for themselves. */
-fun moduleScanMessage(report: ModuleScanReport): UiText? = when {
-    report.found.isNotEmpty() -> null
-    report.unanswered.isNotEmpty() && report.unanswered.all { it.notChecked } -> uiText(R.string.msg_modules_not_checked)
-    else -> uiText(R.string.msg_modules_none_answered)
+/**
+ * What to say above the results of a module scan; null if the results speak for themselves. The addresses
+ * [forAnotherBus] weren't part of it.
+ */
+fun moduleScanMessage(report: ModuleScanReport, forAnotherBus: List<ModuleAddress> = emptyList()): UiText? {
+    val result = when {
+        report.found.isNotEmpty() -> null
+        report.unanswered.isNotEmpty() && report.unanswered.all { it.notChecked } -> uiText(R.string.msg_modules_not_checked)
+        else -> uiText(R.string.msg_modules_none_answered)
+    }
+    if (forAnotherBus.isEmpty()) return result
+    val addresses = UiText.Joined(forAnotherBus.map { rawText(formatModuleAddress(it)) }, uiText(R.string.list_separator))
+    return UiText.Joined(listOfNotNull(result, uiText(R.string.addressing_modules_other_bus, addresses)))
 }
+
+/** Why there is no address to scan: the car isn't on CAN, or, on 29-bit CAN, the adapter doesn't show who answers. */
+fun nothingToScanMessage(canReach: (ModuleAddress) -> Boolean): UiText =
+    if (canReach(ModuleAddress.normalFixed(0x10))) {
+        uiText(R.string.addressing_no_addresses)
+    } else {
+        uiText(R.string.msg_module_scan_needs_can)
+    }
 
 private fun reasons(errors: List<ObdException>): UiText =
     UiText.Joined(errors.map(::failureReason).distinct(), uiText(R.string.list_separator))

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modules and car data at 29-bit and extended CAN addresses. -->
+<resources>
+    <string name="demo_can_29_bit">تجريبي · سيارة بناقل CAN بعناوين 29 بت</string>
+    <string name="demo_can_29_bit_description">المحرك نفسه في سيارة عناوين وحدات التحكم فيها أطول، كما في كثير من سيارات هوندا وفيات وفولفو: تستجيب وحدات علبة التروس وABS والبطارية عبر UDS</string>
+    <!-- Why a module or a value wasn't reached, as part of a sentence. %1$s: the adapter's command, e.g. ATCEA12. -->
+    <string name="addressing_reason_unsupported">لا يعرف المحوّل الأمر %1$s اللازم لهذا النوع من العناوين</string>
+    <string name="addressing_reason_long_reply">لم تصل إلا بداية رد طويل</string>
+    <!-- After a module scan. %1$s: address pairs, separated by list_separator. -->
+    <string name="addressing_modules_other_bus">لم تُفحص هذه العناوين لأنها لسيارات يختلف نوع ناقل البيانات فيها: %1$s</string>
+    <string name="addressing_no_addresses">تستخدم هذه السيارة CAN بعناوين 29 بت، ومحوّلها لا يُظهر العناوين التي تستجيب. أضف العناوين المراد فحصها ضمن «عناوين إضافية».</string>
+    <!-- After reading car data, one sentence each. %1$s: how many requests. -->
+    <plurals name="addressing_car_data_unsupported">
+        <item quantity="zero">%1$s طلب لم يُرسَل: لا يستطيع هذا المحوّل استخدام نوع عناوين وحدات التحكم هذه.</item>
+        <item quantity="one">طلب واحد لم يُرسَل: لا يستطيع هذا المحوّل استخدام نوع عنوان وحدة التحكم هذه.</item>
+        <item quantity="two">طلبان لم يُرسَلا: لا يستطيع هذا المحوّل استخدام نوع عناوين وحدات التحكم هذه.</item>
+        <item quantity="few">%1$s طلبات لم تُرسَل: لا يستطيع هذا المحوّل استخدام نوع عناوين وحدات التحكم هذه.</item>
+        <item quantity="many">%1$s طلبًا لم يُرسَل: لا يستطيع هذا المحوّل استخدام نوع عناوين وحدات التحكم هذه.</item>
+        <item quantity="other">%1$s طلب لم يُرسَل: لا يستطيع هذا المحوّل استخدام نوع عناوين وحدات التحكم هذه.</item>
+    </plurals>
+    <plurals name="addressing_car_data_too_long">
+        <item quantity="zero">%1$s رد أطول من أن يُستقبل من وحدات التحكم هذه بهذا المحوّل.</item>
+        <item quantity="one">رد واحد أطول من أن يُستقبل من وحدة التحكم هذه بهذا المحوّل.</item>
+        <item quantity="two">ردّان أطول من أن يُستقبلا من وحدات التحكم هذه بهذا المحوّل.</item>
+        <item quantity="few">%1$s ردود أطول من أن تُستقبل من وحدات التحكم هذه بهذا المحوّل.</item>
+        <item quantity="many">%1$s ردًا أطول من أن يُستقبل من وحدات التحكم هذه بهذا المحوّل.</item>
+        <item quantity="other">%1$s رد أطول من أن يُستقبل من وحدات التحكم هذه بهذا المحوّل.</item>
+    </plurals>
+    <plurals name="addressing_car_data_other_bus">
+        <item quantity="zero">%1$s طلب استُبعد: فهي لسيارات يختلف نوع ناقل البيانات فيها.</item>
+        <item quantity="one">طلب واحد استُبعد: فهو لسيارات يختلف نوع ناقل البيانات فيها.</item>
+        <item quantity="two">طلبان استُبعدا: فهما لسيارات يختلف نوع ناقل البيانات فيها.</item>
+        <item quantity="few">%1$s طلبات استُبعدت: فهي لسيارات يختلف نوع ناقل البيانات فيها.</item>
+        <item quantity="many">%1$s طلبًا استُبعد: فهي لسيارات يختلف نوع ناقل البيانات فيها.</item>
+        <item quantity="other">%1$s طلب استُبعد: فهي لسيارات يختلف نوع ناقل البيانات فيها.</item>
+    </plurals>
+</resources>

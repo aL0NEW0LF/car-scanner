@@ -1,9 +1,11 @@
 package io.github.al0new0lf.carscanner.obdb
 
+import io.github.al0new0lf.obd.LongReplyException
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.NegativeResponseException
 import io.github.al0new0lf.obd.NoDataException
 import io.github.al0new0lf.obd.ObdClient
+import io.github.al0new0lf.obd.UnsupportedAddressException
 import io.github.al0new0lf.obd.signalsets.Signal
 import io.github.al0new0lf.obd.signalsets.SignalCommand
 import io.github.al0new0lf.obd.signalsets.SignalSet
@@ -48,7 +50,8 @@ fun readableCategories(set: SignalSet, modelYear: Int?, includeUnverified: Boole
 
 /**
  * The commands of [set] this app can send for a car of [modelYear] that have something to show in
- * [categories] (all of them when null): 11-bit CAN addressing only, unverified ones only on request.
+ * [categories] (all of them when null), unverified ones only on request. A car's bus carries only some of
+ * them: see [ObdClient.canReach].
  */
 fun readableCommands(
     set: SignalSet,
@@ -78,9 +81,19 @@ class CarDataMemory {
 
 /**
  * How a read went: requests answered, refused by a module, refused for the moment ([notNow]), left
- * without an answer, and skipped.
+ * without an answer, and skipped; not possible with this adapter ([unsupported]), answered with more than it
+ * can receive ([tooLong]), and left out before the read because they are [forAnotherBus].
  */
-data class CarDataSummary(val answered: Int, val refused: Int, val notNow: Int, val noAnswer: Int, val skipped: Int)
+data class CarDataSummary(
+    val answered: Int,
+    val refused: Int,
+    val notNow: Int,
+    val noAnswer: Int,
+    val skipped: Int,
+    val unsupported: Int = 0,
+    val tooLong: Int = 0,
+    val forAnotherBus: Int = 0,
+)
 
 private const val BUSY = 0x21
 private const val CONDITIONS_NOT_CORRECT = 0x22
@@ -102,9 +115,11 @@ private val BUSY_WAIT = 200.milliseconds
  * read. One that refuses a request is still asked the others, and isn't asked that one again during this
  * connection (see [memory]), unless it only refused for the moment.
  *
- * @throws IllegalStateException if the car isn't on 11-bit CAN.
+ * Some adapters can't send to every kind of address: the others are still read.
+ *
+ * @throws IllegalStateException if one of [commands] is for another kind of bus than the car's.
  * @throws io.github.al0new0lf.obd.ObdException for anything else that stops the read, e.g. a lost
- *   connection or an adapter that refuses the commands needed to address a module.
+ *   connection or an adapter that refuses the commands needed to address any of the modules.
  */
 suspend fun readCarData(
     client: ObdClient,
@@ -118,11 +133,17 @@ suspend fun readCarData(
     var notNow = 0
     var noAnswer = 0
     var skipped = 0
+    var unsupported = 0
+    var tooLong = 0
+    var whyUnsupported: UnsupportedAddressException? = null
     val missing = mutableSetOf<ModuleAddress>()
+    val unreachable = mutableSetOf<ModuleAddress>()
     commands.forEachIndexed { index, command ->
         val address = requireNotNull(command.address) { "Choose the commands with readableCommands" }
         if (command in memory.refused || address in missing) {
             skipped++
+        } else if (address in unreachable) {
+            unsupported++
         } else {
             try {
                 val shown = command.shownSignals().toSet()
@@ -147,6 +168,13 @@ suspend fun readCarData(
                     missing += address
                     memory.silentModules += address
                 }
+            } catch (e: UnsupportedAddressException) {
+                unsupported++
+                unreachable += address
+                whyUnsupported = e
+            } catch (_: LongReplyException) {
+                tooLong++
+                memory.answered(address)
             } catch (e: NegativeResponseException) {
                 memory.answered(address)
                 if (e.isTemporary) {
@@ -159,7 +187,9 @@ suspend fun readCarData(
         }
         onProgress(index + 1, commands.size)
     }
-    return CarDataSummary(answered, refused, notNow, noAnswer, skipped)
+    // Nothing but that: say what the adapter refused.
+    whyUnsupported?.let { if (unsupported == commands.size) throw it }
+    return CarDataSummary(answered, refused, notNow, noAnswer, skipped, unsupported, tooLong)
 }
 
 private fun CarDataMemory.answered(module: ModuleAddress) {

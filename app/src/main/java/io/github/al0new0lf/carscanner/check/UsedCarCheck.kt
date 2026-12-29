@@ -56,6 +56,8 @@ data class UsedCarReadings(
     val moduleScanProblem: UiText? = null,
     /** Addresses the adapter failed to check: there may be a module with fault codes there. */
     val uncheckedModules: List<UnansweredModule> = emptyList(),
+    /** The scanned module whose fault codes are the OBD ones in [codes]. */
+    val engine: ModuleAddress = ModuleAddress.ENGINE,
 )
 
 enum class Severity(val symbol: String) {
@@ -232,7 +234,7 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
             r.moduleScanProblem ?: uiText(R.string.check_module_scan_not_run),
         ),
     )
-    val unchecked = r.uncheckedModules.map { it.address }.filter { it != ModuleAddress.ENGINE }
+    val unchecked = r.uncheckedModules.map { it.address }.filter { it != r.engine }
     val uncheckedFinding = if (unchecked.isEmpty()) {
         null
     } else {
@@ -242,7 +244,7 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
         )
     }
     // The engine's codes are the OBD ones above.
-    val others = modules.filter { it.address != ModuleAddress.ENGINE }
+    val others = modules.filter { it.address != r.engine }
     if (others.isEmpty()) {
         return listOfNotNull(
             Finding(Severity.Info, uiText(R.string.check_no_other_module_title), uiText(R.string.check_no_other_module_detail)),
@@ -345,7 +347,7 @@ fun usedCarReportText(check: UsedCarCheck, appVersion: String, strings: StringSo
         appendLine(words(R.string.check_report_since_clear, it))
     }
 
-    r.modules?.filter { it.address != ModuleAddress.ENGINE }?.takeIf { it.isNotEmpty() }?.let { modules ->
+    r.modules?.filter { it.address != r.engine }?.takeIf { it.isNotEmpty() }?.let { modules ->
         appendLine()
         appendLine(words(R.string.check_report_other_modules))
         for (module in modules) {

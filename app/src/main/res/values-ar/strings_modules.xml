@@ -3,7 +3,7 @@
     <string name="modules_checking">جارٍ فحص العنوان %1$s من %2$s…</string>
     <string name="modules_stop">إيقاف</string>
     <string name="modules_scan">البحث عن وحدات التحكم</string>
-    <string name="modules_intro">يبحث عن وحدات التحكم في عناوين OBD القياسية (من 7E0 إلى 7E7) وفي العناوين التي تضيفها أدناه، ثم يقرأ ما تُبلغ به كل وحدة عن نفسها وعن رموز أعطالها. قراءة فقط: لا يُغيَّر أي شيء ولا يُمسح.</string>
+    <string name="modules_intro">يبحث عن وحدات التحكم في عناوين OBD القياسية وفي العناوين التي تضيفها أدناه، ثم يقرأ ما تُبلغ به كل وحدة عن نفسها وعن رموز أعطالها. قراءة فقط: لا يُغيَّر أي شيء ولا يُمسح.</string>
     <plurals name="modules_intro_demo">
         <item quantity="zero">لا تُضاف للسيارة التجريبية أي وحدات تحكم.</item>
         <item quantity="one">تُضاف أيضًا وحدة التحكم الخاصة بالسيارة التجريبية.</item>
@@ -38,9 +38,9 @@
     <string name="modules_unanswered_reason">السبب: %1$s</string>
 
     <string name="modules_more_addresses">عناوين إضافية</string>
-    <string name="modules_more_addresses_help">تستخدم وحدات التحكم الأخرى عناوين يختارها صانع السيارة. لا تُضف زوجًا (طلب / رد، مثل 760/768) إلا إذا كنت تعلم أنه يخص هذه السيارة، من وثائقها أو من OBDb: فالبحث يرسل إليه طلبات.</string>
+    <string name="modules_more_addresses_help">تستخدم وحدات التحكم الأخرى عناوين يختارها صانع السيارة. لا تُضف زوجًا (طلب / رد، مثل 760/768) إلا إذا كنت تعلم أنه يخص هذه السيارة، من وثائقها أو من OBDb: فالبحث يرسل إليه طلبات. لبعض السيارات عناوين أطول، مثل 18DA28F1/18DAF128، أو رقم إضافي بعد نقطتين، مثل 6F1:12/612.</string>
     <string name="modules_remove">إزالة</string>
     <string name="modules_address_pair">زوج العناوين</string>
-    <string name="modules_address_invalid">معرّفان سداسيّان عشريّان مختلفان من 3 خانات حتى 7FF، الطلب أولًا، وليس 7DF (فهو يصل إلى جميع وحدات التحكم)، مثل 760/768</string>
+    <string name="modules_address_invalid">معرّفان سداسيّان عشريّان مختلفان، الطلب أولًا، مثل 760/768 أو 18DA28F1/18DAF128 أو 6F1:12/612. وليس 7DF ولا 18DB33F1، فهما يصلان إلى جميع وحدات التحكم</string>
     <string name="modules_add">إضافة</string>
 </resources>
