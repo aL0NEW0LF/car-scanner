@@ -8,7 +8,7 @@
     <string name="check_verdict_nothing">لم يُبلَّغ عن أي مشكلة</string>
     <string name="check_limits">يقرأ هذا الفحص ما تُبلغ عنه إلكترونيات السيارة. لا يمكنه رؤية التآكل الميكانيكي أو الصدأ أو أضرار الحوادث، ولا يمكنه التحقق من عدد الكيلومترات. اطلب من ميكانيكي فحص السيارة قبل الشراء.</string>
     <string name="check_mil_on_title">ضوء فحص المحرك مضاء</string>
-    <string name="check_mil_on_detail">أكّد وحدة تحكم المحرك وجود عطل.</string>
+    <string name="check_mil_on_detail">أكّدت إحدى وحدات التحكم في السيارة وجود عطل.</string>
     <string name="check_mil_on_driven">قُطعت بالسيارة مسافة %1$s والضوء مضاء.</string>
     <string name="check_mil_recent_title">كان ضوء فحص المحرك مضاءً مؤخرًا</string>
     <string name="check_mil_recent_detail">قُطعت بالسيارة مسافة %1$s وهو مضاء. ينطفئ من تلقاء نفسه عندما يتوقف العطل عن الظهور لفترة. اسأل البائع عن سببه.</string>
@@ -23,7 +23,7 @@
         <item quantity="other">%1$s رمز عطل مخزَّن</item>
     </plurals>
     <string name="check_permanent_title">مُسح عطل لكنه لم يُصلَح</string>
-    <string name="check_permanent_detail">يحتفظ وحدة تحكم المحرك برمز دائم إلى أن يتحقق من زوال العطل، ولا تستطيع أداة الفحص مسحه: %1$s</string>
+    <string name="check_permanent_detail">تحتفظ السيارة بالرمز الدائم إلى أن تتحقق من زوال العطل، ولا تستطيع أداة الفحص مسحه: %1$s</string>
     <plurals name="check_pending_codes">
         <item quantity="zero">%1$s رمز عطل معلَّق</item>
         <item quantity="one">رمز عطل معلَّق واحد</item>
@@ -66,9 +66,9 @@
         <item quantity="many">اكتملت جميع الاختبارات الذاتية (%1$s)</item>
         <item quantity="other">اكتملت جميع الاختبارات الذاتية (%1$s)</item>
     </plurals>
-    <string name="check_self_tests_complete_detail">أجرى وحدة تحكم المحرك كل اختبارات الانبعاثات الذاتية (مراقبات الجاهزية) لديه منذ آخر مسح للرموز.</string>
+    <string name="check_self_tests_complete_detail">أجرت السيارة كل اختبارات الانبعاثات الذاتية (مراقبات الجاهزية) لديها منذ آخر مسح للرموز.</string>
     <string name="check_no_self_tests_title">لا تُبلغ السيارة عن أي اختبارات ذاتية</string>
-    <string name="check_no_self_tests_detail">لا تذكر وحدة تحكم المحرك أي اختبارات انبعاثات ذاتية (مراقبات الجاهزية)، لذا لا يمكن الاعتماد عليها لمعرفة هل مُسحت رموز لإخفاء عطل.</string>
+    <string name="check_no_self_tests_detail">لا تذكر السيارة أي اختبارات انبعاثات ذاتية (مراقبات الجاهزية)، لذا لا يمكن الاعتماد عليها لمعرفة هل مُسحت رموز لإخفاء عطل.</string>
     <string name="check_one_self_test_pending_title">لم يكتمل اختبار ذاتي واحد: %1$s</string>
     <string name="check_one_self_test_pending_detail">أمر شائع: لا يعمل إلا في ظروف معيّنة وقد يستغرق عدة أيام.</string>
 

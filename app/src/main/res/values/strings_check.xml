@@ -9,7 +9,7 @@
     <string name="check_verdict_nothing">No problems reported</string>
     <string name="check_limits">This check reads what the car\'s electronics report. It can\'t see mechanical wear, rust or accident damage, and it can\'t verify the mileage. Have the car inspected by a mechanic before buying.</string>
     <string name="check_mil_on_title">Check-engine light is on</string>
-    <string name="check_mil_on_detail">The engine computer has confirmed a fault.</string>
+    <string name="check_mil_on_detail">One of the car\'s computers has confirmed a fault.</string>
     <string name="check_mil_on_driven">The car has been driven %1$s with the light on.</string>
     <string name="check_mil_recent_title">The check-engine light was on recently</string>
     <string name="check_mil_recent_detail">The car was driven %1$s with it on. It goes out by itself when a fault stops showing up for a while. Ask the seller what it was.</string>
@@ -20,7 +20,7 @@
         <item quantity="other">%1$s stored fault codes</item>
     </plurals>
     <string name="check_permanent_title">A fault was cleared but isn\'t fixed</string>
-    <string name="check_permanent_detail">The engine computer keeps a permanent code until it has checked that the fault is gone, and a scan tool can\'t erase it: %1$s</string>
+    <string name="check_permanent_detail">The car keeps a permanent code until it has checked that the fault is gone, and a scan tool can\'t erase it: %1$s</string>
     <plurals name="check_pending_codes">
         <item quantity="one">%1$s pending fault code</item>
         <item quantity="other">%1$s pending fault codes</item>
@@ -51,9 +51,9 @@
         <item quantity="one">Its only self-test has completed</item>
         <item quantity="other">All %1$s self-tests have completed</item>
     </plurals>
-    <string name="check_self_tests_complete_detail">The engine computer has run every emissions self-test (readiness monitor) it has since the codes were last cleared.</string>
+    <string name="check_self_tests_complete_detail">The car has run every emissions self-test (readiness monitor) it has since the codes were last cleared.</string>
     <string name="check_no_self_tests_title">The car reports no self-tests</string>
-    <string name="check_no_self_tests_detail">Its engine computer lists no emissions self-tests (readiness monitors), so they can\'t show whether codes were cleared to hide a fault.</string>
+    <string name="check_no_self_tests_detail">It lists no emissions self-tests (readiness monitors), so they can\'t show whether codes were cleared to hide a fault.</string>
     <string name="check_one_self_test_pending_title">One self-test hasn\'t finished: %1$s</string>
     <string name="check_one_self_test_pending_detail">Common: it only runs under specific conditions and can take several days.</string>
 

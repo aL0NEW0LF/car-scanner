@@ -8,7 +8,7 @@
     <string name="check_verdict_nothing">Aucun problème signalé</string>
     <string name="check_limits">Ce contrôle lit ce que l’électronique de la voiture signale. Il ne voit ni l’usure mécanique, ni la rouille, ni les dégâts d’accident, et il ne peut pas vérifier le kilométrage. Faites inspecter la voiture par un mécanicien avant d’acheter.</string>
     <string name="check_mil_on_title">Le voyant moteur est allumé</string>
-    <string name="check_mil_on_detail">Le calculateur moteur a confirmé un défaut.</string>
+    <string name="check_mil_on_detail">Un des calculateurs de la voiture a confirmé un défaut.</string>
     <string name="check_mil_on_driven">La voiture a roulé %1$s avec le voyant allumé.</string>
     <string name="check_mil_recent_title">Le voyant moteur était allumé récemment</string>
     <string name="check_mil_recent_detail">La voiture a roulé %1$s avec le voyant allumé. Il s’éteint de lui-même quand un défaut ne se manifeste plus pendant un moment. Demandez au vendeur ce que c’était.</string>
@@ -20,7 +20,7 @@
         <item quantity="other">%1$s codes défaut mémorisés</item>
     </plurals>
     <string name="check_permanent_title">Un défaut a été effacé mais n’est pas réparé</string>
-    <string name="check_permanent_detail">Le calculateur moteur garde un code permanent jusqu’à avoir vérifié que le défaut a disparu, et un outil de diagnostic ne peut pas l’effacer : %1$s</string>
+    <string name="check_permanent_detail">La voiture garde un code permanent jusqu’à avoir vérifié que le défaut a disparu, et un outil de diagnostic ne peut pas l’effacer : %1$s</string>
     <plurals name="check_pending_codes">
         <item quantity="one">%1$s code défaut en attente</item>
         <item quantity="many">%1$s codes défaut en attente</item>
@@ -54,9 +54,9 @@
         <item quantity="many">Les %1$s autotests sont terminés</item>
         <item quantity="other">Les %1$s autotests sont terminés</item>
     </plurals>
-    <string name="check_self_tests_complete_detail">Le calculateur moteur a exécuté tous ses autotests antipollution (moniteurs de préparation) depuis le dernier effacement des codes.</string>
+    <string name="check_self_tests_complete_detail">La voiture a exécuté tous ses autotests antipollution (moniteurs de préparation) depuis le dernier effacement des codes.</string>
     <string name="check_no_self_tests_title">La voiture n’indique aucun autotest</string>
-    <string name="check_no_self_tests_detail">Son calculateur moteur ne signale aucun autotest antipollution (moniteur de préparation)\u00A0: impossible donc de savoir par ce biais si des codes ont été effacés pour cacher un défaut.</string>
+    <string name="check_no_self_tests_detail">Elle ne signale aucun autotest antipollution (moniteur de préparation)\u00A0: impossible donc de savoir par ce biais si des codes ont été effacés pour cacher un défaut.</string>
     <string name="check_one_self_test_pending_title">Un autotest n’est pas terminé : %1$s</string>
     <string name="check_one_self_test_pending_detail">Courant : il ne s’exécute que dans des conditions précises et peut prendre plusieurs jours.</string>
 

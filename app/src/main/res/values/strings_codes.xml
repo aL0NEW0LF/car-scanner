@@ -29,7 +29,7 @@
     <string name="codes_freeze_frame_values_unknown">Its values couldn\'t be read.</string>
 
     <string name="codes_readiness_title">Readiness monitors</string>
-    <string name="codes_readiness_intro">The engine ECU\'s emissions self-tests. Inspection stations read them over OBD.</string>
+    <string name="codes_readiness_intro">The car\'s emissions self-tests. Inspection stations read them over OBD.</string>
     <!-- %1$s: number of stored codes. -->
     <plurals name="codes_mil_on">
         <item quantity="one">Check-engine light ON (%1$s stored code)</item>

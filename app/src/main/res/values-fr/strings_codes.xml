@@ -26,7 +26,7 @@
     <string name="codes_freeze_frame_values_unknown">Les valeurs n’ont pas pu être lues.</string>
 
     <string name="codes_readiness_title">Moniteurs de préparation</string>
-    <string name="codes_readiness_intro">Les autotests antipollution du calculateur moteur. Les centres de contrôle technique les lisent via l’OBD.</string>
+    <string name="codes_readiness_intro">Les autotests antipollution de la voiture. Les centres de contrôle technique les lisent via l’OBD.</string>
     <plurals name="codes_mil_on">
         <item quantity="one">Voyant moteur allumé (%1$s code mémorisé)</item>
         <item quantity="many">Voyant moteur allumé (%1$s codes mémorisés)</item>
