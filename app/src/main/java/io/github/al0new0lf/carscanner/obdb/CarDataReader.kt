@@ -112,8 +112,8 @@ private val BUSY_WAIT = 200.milliseconds
 
 /**
  * Sends each of [commands] and reports the values of every command that answered through [onValues],
- * as they come. Reading only: [readSignals] sends nothing but read requests and session changes, and
- * the client's write guard still applies.
+ * as they come. Reading only: [readSignals] sends nothing but read requests and changes to sessions for
+ * reading, whatever the definitions say.
  *
  * A module that stays silent twice, and never answered before, is taken as missing for the rest of this
  * read. One that refuses a request is still asked the others, and isn't asked that one again during this
