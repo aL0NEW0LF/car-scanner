@@ -18,7 +18,7 @@ class DiagnosticModuleTest {
     private val replies = mapOf(
         "3E00" to listOf("7E 00"),
         "010D" to listOf("41 0D 00"),
-        "1902FF" to listOf("00B", "0: 59 02 FF 40 35 00", "1: 28 C1 23 45 09 00 00"),
+        "1902AF" to listOf("00B", "0: 59 02 FF 40 35 00", "1: 28 C1 23 45 09 00 00"),
         "22F187" to listOf("00E", "0: 62 F1 87 53 49 4D", "1: 30 41 42 53 30 30 30", "2: 31 00 00 00 00 00 00"),
         "22F197" to listOf("7F 22 31"),
         "22F189" to listOf("62 F1 89 01 02 0A"),
@@ -140,6 +140,56 @@ class DiagnosticModuleTest {
         assertTrue(codes[1].status.testFailed && codes[1].status.confirmed)
     }
 
+    private val untested = listOf("00B", "0: 59 02 FF 40 35 00", "1: 50 C1 23 45 40 00 00")
+
+    private suspend fun codes(replies: Map<String, List<String>>, statusMask: Int? = null): List<String> {
+        val module = ObdClient(ScriptedAdapter(replies)).module(abs)
+        return (if (statusMask == null) module.readFaultCodes() else module.readFaultCodes(statusMask)).map { it.code }
+    }
+
+    /** After a clear, a module has 50 (not tested yet) for every code it knows. */
+    @Test
+    fun codesWhoseTestHasNotRunAreNotFaults() = runTest {
+        // A module that doesn't look at the mask, and one that only takes FF.
+        assertEquals(emptyList(), codes(mapOf("1902AF" to untested)))
+        assertEquals(emptyList(), codes(mapOf("1902AF" to listOf("7F 19 31"), "1902FF" to untested)))
+        val oneFailed = listOf("00B", "0: 59 02 FF 40 35 00", "1: 50 C1 23 45 58 00 00")
+        assertEquals(listOf("U0123"), codes(mapOf("1902AF" to oneFailed)))
+        assertEquals(listOf("U0123"), codes(mapOf("1902AF" to listOf("7F 19 31"), "1902FF" to oneFailed)))
+    }
+
+    @Test
+    fun aCallerCanStillAskForEveryCode() = runTest {
+        assertEquals(listOf("C0035", "U0123"), codes(mapOf("1902FF" to untested), statusMask = 0xFF))
+        assertEquals(listOf("C0035", "U0123"), codes(mapOf("190240" to untested), statusMask = 0x40))
+        assertEquals(listOf("C0035"), codes(mapOf("190210" to untested), statusMask = 0x10))
+    }
+
+    @Test
+    fun onlyARefusedMaskIsAskedAgain() = runTest {
+        for (refusal in listOf("7F 19 11", "7F 19 12", "7F 19 22")) {
+            val adapter = ScriptedAdapter(mapOf("1902AF" to listOf(refusal), "1902FF" to untested))
+            assertFailsWith<NegativeResponseException> { ObdClient(adapter).module(abs).readFaultCodes() }
+            assertTrue("1902FF" !in adapter.sent, refusal)
+        }
+        val adapter = ScriptedAdapter(mapOf("1902FF" to listOf("7F 19 31")))
+        assertFailsWith<NegativeResponseException> { ObdClient(adapter).module(abs).readFaultCodes(0xFF) }
+        assertEquals(1, adapter.sent.count { it == "1902FF" })
+    }
+
+    @Test
+    fun whichStatusesAreFaults() {
+        fun isFault(status: Int, availability: Int = 0xFF) =
+            parseUdsFaultCodes(listOf(0x59, 0x02, availability, 0x40, 0x35, 0x00, status), statusMask = 0xAF).isNotEmpty()
+
+        // Never failed: passed, or not tested since the clear, in this cycle, or both.
+        for (status in listOf(0x00, 0x10, 0x40, 0x50)) assertFalse(isFault(status), "$status")
+        // Any sign of a failure counts, also when the test hasn't run again since.
+        for (bit in listOf(0x01, 0x02, 0x04, 0x08, 0x20, 0x80)) assertTrue(isFault(bit) && isFault(bit or 0x50), "$bit")
+        // A module that uses no status bits can't say which failed: none is hidden.
+        assertTrue(isFault(0x00, availability = 0x00))
+    }
+
     @Test
     fun readsIdentificationOneIdentifierAtATime() = runTest {
         val id = ObdClient(ScriptedAdapter(replies)).module(abs).readIdentification()
@@ -158,7 +208,7 @@ class DiagnosticModuleTest {
 
     @Test
     fun replyToAnotherSubFunctionIsNotTakenAsTheAnswer() = runTest {
-        val adapter = ScriptedAdapter(mapOf("1902FF" to listOf("59 01 FF 00 00 02")))
+        val adapter = ScriptedAdapter(mapOf("1902AF" to listOf("59 01 FF 00 00 02")))
         assertFailsWith<AdapterErrorException> { ObdClient(adapter).module(abs).readFaultCodes() }
     }
 

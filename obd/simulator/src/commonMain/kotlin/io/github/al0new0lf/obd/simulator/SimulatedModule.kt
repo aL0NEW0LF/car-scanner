@@ -38,11 +38,12 @@ internal class SimulatedModule(
         fun clear(nowMs: Long)
     }
 
-    /** Fault codes of a module that isn't simulated beyond them. */
-    class FixedFaultMemory(codes: List<Dtc>) : FaultMemory {
-        private val codes = codes.toMutableList()
-        override fun codes(nowMs: Long): List<Dtc> = codes.toList()
-        override fun clear(nowMs: Long) = codes.clear()
+    /** Fault codes of a module that isn't simulated beyond them: once cleared, their tests don't run again. */
+    class FixedFaultMemory(private var codes: List<Dtc>) : FaultMemory {
+        override fun codes(nowMs: Long): List<Dtc> = codes
+        override fun clear(nowMs: Long) {
+            codes = codes.map { it.copy(status = NOT_TESTED) }
+        }
     }
 
     /**
@@ -139,9 +140,16 @@ internal class SimulatedModule(
         const val TEST_FAILED_SINCE_LAST_CLEAR: Int = 0x20
         const val WARNING_INDICATOR: Int = 0x80
 
-        /** The codes of modes 03 ([stored]) and 07 ([pending]) as UDS reports them. The stored ones light the lamp. */
-        fun obdCodes(stored: List<String>, pending: List<String>): List<Dtc> {
+        /** Not tested since the last clear, nor in this cycle: what a clear leaves of every code. */
+        const val NOT_TESTED: Int = 0x50
+
+        /**
+         * The codes of modes 03 ([stored]) and 07 ([pending]) as UDS reports them. The stored ones light the lamp.
+         * UDS also has those that were cleared and whose tests haven't run again ([untested]).
+         */
+        fun obdCodes(stored: List<String>, pending: List<String>, untested: List<String>): List<Dtc> {
             val status = linkedMapOf<String, Int>()
+            for (code in untested - (stored + pending).toSet()) status[code] = NOT_TESTED
             for (code in stored) status[code] = CONFIRMED or WARNING_INDICATOR or TEST_FAILED_SINCE_LAST_CLEAR
             for (code in pending) status[code] = (status[code] ?: TEST_FAILED_SINCE_LAST_CLEAR) or PENDING
             return status.map { (code, bits) -> Dtc(code, failureType = 0x00, status = bits) }

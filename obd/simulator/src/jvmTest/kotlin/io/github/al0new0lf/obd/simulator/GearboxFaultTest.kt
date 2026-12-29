@@ -138,12 +138,14 @@ class GearboxFaultTest {
         assertEquals(readiness.supported, readiness.incomplete)
         assertNull(assertNotNull(client.readFreezeFrame()).dtc)
         assertEquals(emptyList(), client.module(gearbox).readFaultCodes())
+        assertEquals(setOf(0x50), client.module(gearbox).readFaultCodes(0xFF).map { it.status.bits }.toSet())
 
         // The engine has tested its components again, the gearbox hasn't.
         laterMs += 35_000
         assertTrue("Components" in client.readReadiness()!!.incomplete.map { it.name })
         laterMs += 600_000
         assertTrue(client.readReadiness()!!.allComplete)
+        assertEquals(emptyList(), client.module(gearbox).readFaultCodes(0xFF)) // tested, and passed
         // Nothing was wrong with this engine: its misfire doesn't come back.
         assertEquals(emptyList(), client.readTroubleCodes().pending)
     }

@@ -211,6 +211,20 @@ class SimulatedModulesTest {
         assertTrue(client.readTroubleCodes().stored.isEmpty())
     }
 
+    /** As real modules do: the codes they know stay in the list, not tested yet, and aren't faults. */
+    @Test
+    fun clearedCodesAreListedAsNotTested() = runBlocking {
+        val client = connected()
+        client.module(body).clearFaultCodes()
+        client.clearTroubleCodes()
+
+        for ((module, codes) in mapOf(body to listOf("U0100"), engine to listOf("P0301", "P0171", "P0420"))) {
+            val all = client.module(module).readFaultCodes(0xFF)
+            assertEquals(codes.associateWith { 0x50 }, all.associate { it.code to it.status.bits })
+            assertEquals(emptyList(), client.module(module).readFaultCodes())
+        }
+    }
+
     @Test
     fun clearingModuleCodesNeedsWritesAllowed() = runBlocking {
         val client = connected(allowWrites = false)

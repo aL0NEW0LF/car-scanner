@@ -147,6 +147,7 @@ with UDS (ISO 14229-1) on CAN, if you know their addresses:
 val abs = client.module(ModuleAddress(0x760, 0x768))   // request ID / reply ID
 val id = abs.readIdentification()      // system name, part number, software and hardware numbers, serial
 val codes = abs.readFaultCodes()       // UdsTroubleCode("C0035", failureType = 0, status = DtcStatus(0x28))
+                                       // readFaultCodes(0xFF) adds those whose test hasn't run yet
 abs.startSession(UdsSession.EXTENDED)  // keep it there with abs.testerPresent()
 val raw = abs.readIdentifier(0xF187)   // any data identifier; abs.request(...) for anything else
 abs.clearFaultCodes()                  // needs ObdOptions(allowWrites = true)

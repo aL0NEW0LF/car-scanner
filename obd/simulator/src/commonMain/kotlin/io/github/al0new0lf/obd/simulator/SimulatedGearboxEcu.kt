@@ -36,7 +36,11 @@ internal class SimulatedGearboxEcu(private val engine: SimulatedEcu) {
     /** The same codes through UDS, so that both ways to read and clear them agree. */
     val faultMemory: SimulatedModule.FaultMemory = object : SimulatedModule.FaultMemory {
         override fun codes(nowMs: Long): List<SimulatedModule.Dtc> =
-            SimulatedModule.obdCodes(listOfNotNull(storedCode), listOfNotNull(pendingCode))
+            SimulatedModule.obdCodes(
+                listOfNotNull(storedCode),
+                listOfNotNull(pendingCode),
+                untested = if (hasRun(nowMs)) emptyList() else listOf(GEAR_RATIO, OUTPUT_SPEED_SENSOR),
+            )
 
         override fun clear(nowMs: Long) = this@SimulatedGearboxEcu.clear(nowMs)
     }
@@ -61,10 +65,11 @@ internal class SimulatedGearboxEcu(private val engine: SimulatedEcu) {
         else -> null
     }
 
+    private fun hasRun(nowMs: Long): Boolean = clearedAtMs.let { it == null || nowMs - it >= COMPONENTS_COMPLETE_AFTER_MS }
+
     private fun monitorStatus(nowMs: Long): List<Int> {
         val lightAndCount = if (storedCode != null) 0x81 else 0x00
-        val hasRun = clearedAtMs.let { it == null || nowMs - it >= COMPONENTS_COMPLETE_AFTER_MS }
-        return listOf(lightAndCount, if (hasRun) COMPONENTS else COMPONENTS or COMPONENTS_INCOMPLETE, 0x00, 0x00)
+        return listOf(lightAndCount, if (hasRun(nowMs)) COMPONENTS else COMPONENTS or COMPONENTS_INCOMPLETE, 0x00, 0x00)
     }
 
     /** Frame #0, saved with [GEAR_RATIO]: 3150 rpm at 57 km/h, too high for the gear it was in. */

@@ -67,5 +67,7 @@ fun dtcStatusLabels(status: DtcStatus): List<Int> = buildList {
     }
     if (status.confirmed) add(R.string.dtc_status_stored)
     if (status.pending) add(R.string.dtc_status_pending)
+    // Nothing above says why it is listed: it failed before, and passed or hasn't been tested since.
+    if (isEmpty() && (status.testFailedThisCycle || status.testFailedSinceClear)) add(R.string.dtc_status_failed_earlier)
     if (status.warningIndicator) add(R.string.dtc_status_warning_light)
 }
