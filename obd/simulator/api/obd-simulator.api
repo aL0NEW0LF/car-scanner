@@ -11,6 +11,16 @@ public final class io/github/al0new0lf/obd/simulator/DemoScenario : java/lang/En
 	public static fun values ()[Lio/github/al0new0lf/obd/simulator/DemoScenario;
 }
 
+public final class io/github/al0new0lf/obd/simulator/SimulatedAdapter : java/lang/Enum {
+	public static final field ELM327 Lio/github/al0new0lf/obd/simulator/SimulatedAdapter;
+	public static final field LIMITED_CLONE Lio/github/al0new0lf/obd/simulator/SimulatedAdapter;
+	public static final field SILENT_CLONE Lio/github/al0new0lf/obd/simulator/SimulatedAdapter;
+	public static final field STN2120 Lio/github/al0new0lf/obd/simulator/SimulatedAdapter;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/al0new0lf/obd/simulator/SimulatedAdapter;
+	public static fun values ()[Lio/github/al0new0lf/obd/simulator/SimulatedAdapter;
+}
+
 public final class io/github/al0new0lf/obd/simulator/SimulatedEcu {
 	public static final field Companion Lio/github/al0new0lf/obd/simulator/SimulatedEcu$Companion;
 	public static final field VIN Ljava/lang/String;
@@ -58,6 +68,8 @@ public final class io/github/al0new0lf/obd/simulator/SimulatedEcu$Reply$Positive
 }
 
 public final class io/github/al0new0lf/obd/simulator/SimulatedElm327 : io/github/al0new0lf/obd/ObdTransport {
+	public fun <init> (Lio/github/al0new0lf/obd/simulator/DemoScenario;Lio/github/al0new0lf/obd/simulator/SimulatedAdapter;Lkotlin/random/Random;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lio/github/al0new0lf/obd/simulator/DemoScenario;Lio/github/al0new0lf/obd/simulator/SimulatedAdapter;Lkotlin/random/Random;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lio/github/al0new0lf/obd/simulator/DemoScenario;Lkotlin/random/Random;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lio/github/al0new0lf/obd/simulator/DemoScenario;Lkotlin/random/Random;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun close ()V
