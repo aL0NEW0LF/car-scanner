@@ -2,7 +2,7 @@
 <resources>
     <string name="codes_read">Read</string>
     <string name="codes_clear">Clear codes</string>
-    <string name="codes_intro">Reads fault codes, the freeze frame and the readiness monitors of the engine ECU (standard OBD-II). For other modules (gearbox, ABS, airbag…), see the Modules tab.</string>
+    <string name="codes_intro">Reads the standard OBD-II fault codes and readiness monitors of the car\'s emissions-related computers (the engine and, on some cars, the gearbox), and the freeze frame. For other modules (ABS, airbag…), see the Modules tab.</string>
 
     <string name="codes_section_stored">Stored (confirmed)</string>
     <string name="codes_section_pending">Pending</string>

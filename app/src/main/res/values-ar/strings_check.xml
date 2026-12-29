@@ -35,7 +35,7 @@
     <string name="check_pending_detail">ظهر مرة واحدة ولم يتأكد بعد. وغالبًا ما يكون أول علامة على عودة عطل بعد مسح الرموز: %1$s</string>
     <string name="check_pending_unknown_title">تعذّرت قراءة رموز الأعطال المعلَّقة</string>
     <string name="check_pending_unknown_detail">قد يوجد بعضها. وقد يغيب هنا عطل ظهر مرة واحدة فقط.</string>
-    <string name="check_readiness_missing_title">تعذّرت قراءة الاختبارات الذاتية للمحرك</string>
+    <string name="check_readiness_missing_title">تعذّرت قراءة الاختبارات الذاتية للسيارة</string>
     <string name="check_readiness_missing_detail">لم تُعطِ مراقبات الجاهزية (PID 01) ردًا صالحًا.</string>
     <string name="check_clear_unknown_title">لا تُبيّن السيارة متى مُسحت الرموز آخر مرة</string>
     <string name="check_clear_unknown_detail">فهي لا تُبلغ عن المسافة ولا عن دورات التسخين منذ ذلك الحين.</string>
@@ -115,7 +115,7 @@
     <!-- The report shared with a mechanic (usedCarReportText). -->
     <string name="check_report_title">فحص السيارة المستعملة، %1$s</string>
     <string name="check_report_result">النتيجة: %1$s</string>
-    <string name="check_report_engine_codes">رموز أعطال المحرك</string>
+    <string name="check_report_engine_codes">رموز أعطال OBD</string>
     <string name="check_report_stored">المخزَّنة: %1$s</string>
     <string name="check_report_pending">المعلَّقة: %1$s</string>
     <string name="check_report_permanent">الدائمة: %1$s</string>

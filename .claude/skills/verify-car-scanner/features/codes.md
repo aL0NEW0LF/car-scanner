@@ -1,6 +1,6 @@
 # Fault codes
 
-The Codes tab reads the engine's fault codes, the conditions saved with the first one, and the emissions self-tests. It clears them only after the user confirmed.
+The Codes tab reads the OBD fault codes and emissions self-tests of every ECU that answers, and the conditions saved with the first code. It clears them only after the user confirmed.
 
 ## Sub-features
 

@@ -29,7 +29,7 @@
     <string name="check_pending_detail">Vu une fois, pas encore confirmé. Souvent le premier signe d’un défaut qui revient après l’effacement des codes : %1$s</string>
     <string name="check_pending_unknown_title">Les codes défaut en attente n’ont pas pu être lus</string>
     <string name="check_pending_unknown_detail">Il peut y en avoir. Un défaut vu une seule fois peut manquer ici.</string>
-    <string name="check_readiness_missing_title">Les autotests du moteur n’ont pas pu être lus</string>
+    <string name="check_readiness_missing_title">Les autotests de la voiture n’ont pas pu être lus</string>
     <string name="check_readiness_missing_detail">Les moniteurs de préparation (PID 01) n’ont pas donné de réponse exploitable.</string>
     <string name="check_clear_unknown_title">La voiture n’indique pas quand les codes ont été effacés pour la dernière fois</string>
     <string name="check_clear_unknown_detail">Elle n’indique ni la distance ni les cycles de chauffe depuis.</string>
@@ -94,7 +94,7 @@
     <!-- The report shared with a mechanic (usedCarReportText). -->
     <string name="check_report_title">Contrôle véhicule d’occasion, %1$s</string>
     <string name="check_report_result">Résultat : %1$s</string>
-    <string name="check_report_engine_codes">Codes défaut moteur</string>
+    <string name="check_report_engine_codes">Codes défaut OBD</string>
     <string name="check_report_stored">Mémorisés : %1$s</string>
     <string name="check_report_pending">En attente : %1$s</string>
     <string name="check_report_permanent">Permanents : %1$s</string>
