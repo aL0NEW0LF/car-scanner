@@ -19,13 +19,40 @@ public data class Readiness(
     val compressionIgnition: Boolean,
     val monitors: List<Monitor>,
     /** PID 30, null if not supported. */
-    val warmUpsSinceClear: Int? = null,
+    val warmUpsSinceClear: Int?,
     /** PID 31, null if not supported. */
-    val kmSinceClear: Int? = null,
+    val kmSinceClear: Int?,
+    /**
+     * ECUs that have a status but didn't give it to [ObdClient.readReadiness]: they may ask for the light, count
+     * codes or have tests that aren't complete.
+     */
+    val missing: List<MissingAnswer>,
 ) {
+    public constructor(
+        milOn: Boolean,
+        storedCodeCount: Int,
+        compressionIgnition: Boolean,
+        monitors: List<Monitor>,
+        warmUpsSinceClear: Int? = null,
+        kmSinceClear: Int? = null,
+    ) : this(milOn, storedCodeCount, compressionIgnition, monitors, warmUpsSinceClear, kmSinceClear, missing = emptyList())
+
+    /** For callers built before [missing] was added. */
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        milOn: Boolean = this.milOn,
+        storedCodeCount: Int = this.storedCodeCount,
+        compressionIgnition: Boolean = this.compressionIgnition,
+        monitors: List<Monitor> = this.monitors,
+        warmUpsSinceClear: Int? = this.warmUpsSinceClear,
+        kmSinceClear: Int? = this.kmSinceClear,
+    ): Readiness = Readiness(milOn, storedCodeCount, compressionIgnition, monitors, warmUpsSinceClear, kmSinceClear, missing)
+
     public val supported: List<Monitor> get() = monitors.filter { it.status != MonitorStatus.NotSupported }
     public val incomplete: List<Monitor> get() = monitors.filter { it.status == MonitorStatus.Incomplete }
-    public val allComplete: Boolean get() = incomplete.isEmpty()
+
+    /** False, too, if an ECU's answer is [missing]. */
+    public val allComplete: Boolean get() = incomplete.isEmpty() && missing.isEmpty()
 
     public companion object {
         private val CONTINUOUS = listOf("Misfire", "Fuel system", "Components")
@@ -99,27 +126,55 @@ public data class Readiness(
 
 /**
  * Mode 02 freeze frame: engine values the ECU saved when [dtc] was set.
- * [dtc] is null when the ECU answered but has no freeze frame stored.
+ * [dtc] is null when the ECU answered but has no freeze frame stored, or if [missing] isn't empty, when none was found.
  */
-public data class FreezeFrame(val dtc: String?, val values: List<PidValue>)
+public data class FreezeFrame(
+    val dtc: String?,
+    val values: List<PidValue>,
+    /** ECUs whose answer didn't come, so that they may have a frame that should be here instead. */
+    val missing: List<MissingAnswer>,
+) {
+    public constructor(dtc: String?, values: List<PidValue>) : this(dtc, values, missing = emptyList())
 
-/** Fault codes read from every ECU that answered. */
+    /** For callers built before [missing] was added. */
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun copy(dtc: String? = this.dtc, values: List<PidValue> = this.values): FreezeFrame = FreezeFrame(dtc, values, missing)
+}
+
+/** Fault codes read from every ECU that answered; [missing] says which didn't. */
 public data class TroubleCodes(
-    /** Mode 03: confirmed codes, the ones that light the check-engine lamp. */
+    /** Mode 03: confirmed codes, the ones that light the check-engine lamp. There may be more: see [storedKnown]. */
     val stored: List<String>,
     /** Mode 07: detected once, not confirmed yet. Empty, too, when they couldn't be read: see [pendingKnown]. */
     val pending: List<String>,
     /**
      * Mode 0A: can't be cleared with a scan tool. Null when they couldn't be read: usually because the
-     * ECU doesn't support mode 0A, but also after an adapter error or a timeout.
+     * ECU doesn't support mode 0A, but also after an adapter error or a timeout, which [missing] tells apart.
      */
     val permanent: List<String>?,
     /**
-     * False if the car didn't answer mode 07 or refused it, or if the adapter reported an error or didn't
-     * finish its reply in time: there may be [pending] codes that aren't in the list.
+     * False if the car, or one of its ECUs, didn't answer mode 07 or refused it, or if the adapter reported an error
+     * or didn't finish its reply in time: there may be [pending] codes that aren't in the list.
      */
-    val pendingKnown: Boolean = true,
-)
+    val pendingKnown: Boolean,
+    /** The answers that are missing from the three lists: [MissingAnswer.service] is 0x03, 0x07 or 0x0A. */
+    val missing: List<MissingAnswer>,
+) {
+    public constructor(stored: List<String>, pending: List<String>, permanent: List<String>?, pendingKnown: Boolean = true) :
+        this(stored, pending, permanent, pendingKnown, missing = emptyList())
+
+    /** False if an ECU's answer to mode 03 is [missing]: there may be [stored] codes that aren't in the list. */
+    public val storedKnown: Boolean get() = missing.none { it.service == 0x03 }
+
+    /** For callers built before [missing] was added. */
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        stored: List<String> = this.stored,
+        pending: List<String> = this.pending,
+        permanent: List<String>? = this.permanent,
+        pendingKnown: Boolean = this.pendingKnown,
+    ): TroubleCodes = TroubleCodes(stored, pending, permanent, pendingKnown, missing)
+}
 
 /** Two DTC bytes -> "P0301"; null for 00 00 (no code). */
 public fun decodeDtc(high: Int, low: Int): String? {
