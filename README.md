@@ -26,7 +26,7 @@ later.
   Once connected, it says what kind of adapter it is (an STN chip as in OBDLink, an ELM327, or what looks
   like a clone); the Modules and Car data tabs warn when that adapter lacks something they need.
   If the connection drops, the app reconnects by itself, retrying for up to two minutes; a trip
-  being recorded continues in the same file.
+  being recorded continues in the same file, unless the adapter was moved to another car meanwhile.
 - **Live**: a dashboard of live values with round gauges and live charts. Choose and reorder the
   tiles. Up to 8 values from the Car data tab can be there too.
 - **Codes**: stored, pending and permanent fault codes, with descriptions; clearing asks for

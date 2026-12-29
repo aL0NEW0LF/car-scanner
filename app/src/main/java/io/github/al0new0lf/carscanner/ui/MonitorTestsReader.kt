@@ -73,9 +73,14 @@ internal class MonitorTestsReader(
 
     /** Stops, and drops the results: [clear] reset them in the car, or may have. */
     fun forget(clear: TypedClear) {
+        abandon()
+        update { after(clear) }
+    }
+
+    /** Stops without another word from the read: the state is about something else from now on. */
+    fun abandon() {
         val running = job
         job = null
         running?.cancel()
-        update { after(clear) }
     }
 }

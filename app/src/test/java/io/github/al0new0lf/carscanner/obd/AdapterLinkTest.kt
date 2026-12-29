@@ -61,6 +61,27 @@ class AdapterLinkTest {
     }
 
     @Test
+    fun aDropDuringTheCheckIsAnotherAttempt() = runTest {
+        lateinit var opener: Opener
+        opener = Opener(this) { opener.simulator() }
+        val link = link(opener)
+        link.connect()
+        opener.opened.single().close()
+
+        val checked = mutableListOf<ObdClient>()
+        val session = link.reconnect(policy, check = {
+            checked += it.client
+            if (checked.size == 1) opener.opened.last().close()
+            it.client.readPid(0x0C)
+        })
+
+        assertEquals(3, opener.calls)
+        assertTrue(session.client === checked.last())
+        assertNotNull(session.client.readPid(0x0C).value)
+        assertConnectionLost { checked.first().readPid(0x0C) }
+    }
+
+    @Test
     fun reconnectsAfterTheAdapterDrops() = runTest {
         lateinit var opener: Opener
         opener = Opener(this) { opener.simulator() }

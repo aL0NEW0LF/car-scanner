@@ -20,6 +20,7 @@ import io.github.al0new0lf.carscanner.check.readDetailedTests
 import io.github.al0new0lf.carscanner.check.usedCarReportText
 import io.github.al0new0lf.carscanner.obd.AdapterLink
 import io.github.al0new0lf.carscanner.obd.BATTERY_VOLTAGE
+import io.github.al0new0lf.carscanner.obd.KnownCar
 import io.github.al0new0lf.carscanner.obd.LinkSession
 import io.github.al0new0lf.carscanner.obd.LivePid
 import io.github.al0new0lf.carscanner.obd.LocalNetworkBlockedException
@@ -29,14 +30,17 @@ import io.github.al0new0lf.carscanner.obd.NoWifiNetworkException
 import io.github.al0new0lf.carscanner.obd.ReconnectFailedException
 import io.github.al0new0lf.carscanner.obd.ReconnectPolicy
 import io.github.al0new0lf.carscanner.obd.ReconnectProgress
+import io.github.al0new0lf.carscanner.obd.RecognisedCar
 import io.github.al0new0lf.carscanner.obd.DiagnosticsReport
 import io.github.al0new0lf.carscanner.obd.SESSION_LOG_MAX_EVENTS
+import io.github.al0new0lf.carscanner.obd.SameCar
 import io.github.al0new0lf.carscanner.obd.SessionLogInfo
 import io.github.al0new0lf.carscanner.obd.SessionOutcome
 import io.github.al0new0lf.carscanner.obd.WifiAdapterUnreachableException
 import io.github.al0new0lf.carscanner.obd.connectWifiAdapter
 import io.github.al0new0lf.carscanner.obd.errorDetail
 import io.github.al0new0lf.carscanner.obd.isLocalNetworkAllowed
+import io.github.al0new0lf.carscanner.obd.readVins
 import io.github.al0new0lf.carscanner.obd.sessionLogFileName
 import io.github.al0new0lf.carscanner.obd.sessionLogText
 import io.github.al0new0lf.carscanner.obdb.CarDataMemory
@@ -94,6 +98,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -238,6 +243,8 @@ data class CheckState(
     val step: UiText? = null,
     /** The last check of this connection; null before one completes. */
     val result: UsedCarCheck? = null,
+    /** Of the car it is about, as known when it started; a reconnection may bring one that is not certain to be the same. */
+    val vin: String? = null,
     val message: UiText? = null,
 )
 
@@ -274,6 +281,8 @@ data class UiState(
     /** Android lets the app reach a Wi-Fi adapter; from Android 17 on, only once the user allowed it. */
     val localNetworkAllowed: Boolean = false,
     val connection: ConnectionState = ConnectionState.Disconnected,
+    /** After a reconnection: the adapter is in another car now, or may be. */
+    val carNotice: CarNotice? = null,
     /** What the adapter in use, or last used, is and can do; null until it was asked, just after connecting. */
     val adapter: AdapterIdentity? = null,
     /** Supported dashboard PIDs in the user's order. */
@@ -346,6 +355,9 @@ class CarScanner(private val app: Application) {
     /** Set from the start of a connection until it is closed, also while reconnecting. */
     private var link: AdapterLink? = null
     private var session: ObdClient? = null
+
+    /** The car of this connection; another object once it is another car, see [whileSameCar]. */
+    private var car: KnownCar? = null
     private var deviceName = ""
     private var reconnectJob: Job? = null
 
@@ -367,9 +379,6 @@ class CarScanner(private val app: Application) {
     /** What the car showed it doesn't have; reset for each connection, since it may be another car. */
     private var carDataMemory = CarDataMemory()
     private var checkJob: Job? = null
-
-    /** Set by [connectDemo]: the simulated car's module addresses, for the module scan. */
-    private var demoModules: List<ModuleAddress> = emptyList()
 
     /** Polling runs while the Live tab is visible OR a trip is being recorded. */
     private var dashboardVisible = false
@@ -554,7 +563,6 @@ class CarScanner(private val app: Application) {
         open: suspend () -> ObdTransport,
     ) {
         if (connectJob?.isActive == true || this.link != null) return
-        demoModules = modules
 
         val attempt = ConnectionAttempt(adapter = name, link = link, date = LocalDate.now())
         this.attempt = attempt
@@ -567,34 +575,10 @@ class CarScanner(private val app: Application) {
             try {
                 val connected = newLink.connect { step -> setConnection(ConnectionState.Connecting(name, connectStepText(step))) }
                 keepSessionLog(attempt, newLink)
-                session = connected.client
-                carDataMemory = CarDataMemory()
                 attempt.outcome = SessionOutcome.Connected(connected.info.adapterVersion, connected.info.protocol)
                 publishAttempt()
-                _state.update {
-                    it.copy(
-                        connection = ConnectionState.Connected(name, connected.info),
-                        adapter = null,
-                        dashboardPids = supportedDashboardPids(connected),
-                        live = emptyMap(),
-                        history = emptyMap(),
-                        roundMs = null,
-                        dtc = DtcState(),
-                        monitorTests = MonitorTestsState(),
-                        modules = it.modules.copy(
-                            checked = 0,
-                            total = 0,
-                            results = null,
-                            unanswered = emptyList(),
-                            message = null,
-                            demoAddresses = demoModules,
-                        ),
-                        carData = it.carData.withYearFromVin(connected.info.vin).copy(values = emptyList(), message = null),
-                        check = CheckState(),
-                        console = emptyList(),
-                    )
-                }
-                refreshCarTiles() // for the year from the VIN
+                _state.update { it.copy(adapter = null) }
+                startNewCar(connected, modules)
                 identifyAdapter(connected.client)
             } catch (e: CancellationException) {
                 closeLink(newLink)
@@ -614,6 +598,42 @@ class CarScanner(private val app: Application) {
                 setConnection(ConnectionState.Failed(message))
             }
         }
+    }
+
+    /**
+     * [connected] is to a car that isn't the one before, or may not be: nothing of that one stays, and what still
+     * runs for it has no say any more. The user connected, or a reconnection found another car ([notice]).
+     * [demoAddresses]: a simulated car's modules, for the module scan.
+     */
+    private fun startNewCar(connected: LinkSession, demoAddresses: List<ModuleAddress>, notice: CarNotice? = null) {
+        car = KnownCar(connected.info)
+        carDataMemory = CarDataMemory()
+        lastTypedClear = null
+        moduleScanJob?.cancel()
+        checkJob?.cancel()
+        monitorTests.abandon()
+        carDataRead.abandon()
+        session = connected.client
+        _state.update {
+            it.forNewCar(connected.info, demoAddresses, notice).copy(
+                connection = ConnectionState.Connected(deviceName, connected.info),
+                dashboardPids = supportedDashboardPids(connected),
+            )
+        }
+        refreshCarTiles() // for the year from the VIN
+    }
+
+    /**
+     * [update] for work on the car connected now. A request already sent can't be interrupted, so the work can
+     * end after another car was connected: it changes nothing then.
+     */
+    private fun <T> whileSameCar(update: (T) -> Unit): (T) -> Unit {
+        val started = car
+        return { if (car === started) update(it) }
+    }
+
+    fun dismissCarNotice() {
+        _state.update { it.copy(carNotice = null) }
     }
 
     /**
@@ -803,6 +823,7 @@ class CarScanner(private val app: Application) {
                         } else {
                             session.readPids(wanted.map { it.pid })
                         }
+                        ensureActive() // or this is from before a reconnection, maybe from another car
                         val now = SystemClock.elapsedRealtime()
                         // …or during the read itself (both run on the main thread, so this check is reliable).
                         val shown = wanted.filter { shouldPoll(it.pid) }
@@ -824,6 +845,7 @@ class CarScanner(private val app: Application) {
                         withStandard = fromEcu.isNotEmpty(),
                         carSilent = fromEcu.isNotEmpty() && fromEcu.none { round[it.pid] != null },
                     )
+                    ensureActive()
                     val row = round + showCarTiles(carTiles, carTileRound)
                     var modulesAnswered = carTileRound.carAnswered
                     if (modulesAnswered == false && fromEcu.isEmpty()) {
@@ -1112,13 +1134,14 @@ class CarScanner(private val app: Application) {
 
     /** Returns false if nothing was started, e.g. because the connection has just dropped. */
     fun clearTroubleCodes(): Boolean = launchDtcAction { session ->
-        session.clearDiagnostics(onClear = ::onCleared, onConnectionLost = { onConnectionLost(session) })
+        session.clearDiagnostics(onClear = whileSameCar(::onCleared), onConnectionLost = { onConnectionLost(session) })
     }
 
     private fun launchDtcAction(action: suspend (ObdClient) -> DtcState): Boolean {
         val session = session ?: return false
         if (_state.value.dtc.loading) return false
         val clearBefore = lastTypedClear
+        val showDtc = whileSameCar<DtcState> { dtc -> _state.update { it.copy(dtc = dtc) } }
         scope.launch {
             _state.update { it.copy(dtc = it.dtc.copy(loading = true, message = null)) }
             val result = try {
@@ -1135,7 +1158,7 @@ class CarScanner(private val app: Application) {
                 _state.value.dtc.copy(loading = false, message = requestFailedMessage(e, R.string.msg_car_refused_the_request))
             }
             // Codes cleared from the Console during the read may be in it. The Codes tab's own clear comes before its read.
-            _state.update { it.copy(dtc = result.after(lastTypedClear?.takeIf { clear -> clear !== clearBefore && clear.typed })) }
+            showDtc(result.after(lastTypedClear?.takeIf { clear -> clear !== clearBefore && clear.typed }))
         }
         return true
     }
@@ -1170,6 +1193,7 @@ class CarScanner(private val app: Application) {
             return
         }
         val clearBefore = lastTypedClear
+        val updateModules = whileSameCar<ModulesState.() -> ModulesState>(this::updateModules)
         moduleScanJob = scope.launch {
             updateModules {
                 copy(
@@ -1423,8 +1447,10 @@ class CarScanner(private val app: Application) {
         if (checkJob?.isActive == true) return
         val (candidates, forAnotherBus, added) = moduleCandidates(session.obdModules, _state.value.modules, session::canReach)
         val clearBefore = lastTypedClear
+        val updateCheck = whileSameCar<CheckState.() -> CheckState>(this::updateCheck)
+        val vin = (_state.value.connection as? ConnectionState.Connected)?.info?.vin
         checkJob = scope.launch {
-            updateCheck { CheckState(running = true, step = uiText(R.string.msg_check_step_codes)) }
+            updateCheck { CheckState(running = true, step = uiText(R.string.msg_check_step_codes), vin = vin) }
             try {
                 val codes = session.readTroubleCodes()
                 updateCheck { copy(step = uiText(R.string.msg_check_step_self_tests)) }
@@ -1517,9 +1543,11 @@ class CarScanner(private val app: Application) {
         if (command.isEmpty() || _state.value.consoleBusy) return SendResult.NotSent
         if (!confirmed && session.isWrite(command)) return SendResult.NeedsConfirmation
 
+        val asked = car
         scope.launch {
             appendConsole(ConsoleLine(rawText("> $command"), ConsoleLine.Kind.Sent), busy = true)
             val result = session.sendTyped(command, onConnectionLost = { onConnectionLost(session) })
+            if (car !== asked) return@launch // see whileSameCar
             result.clear?.let(::onCleared)
             appendConsole(result.line, busy = false)
         }
@@ -1534,12 +1562,14 @@ class CarScanner(private val app: Application) {
 
     /**
      * [lost] failed with [ConnectionLostException]: tries to get the connection back. Polling resumes
-     * afterwards and a trip being recorded continues in the same file; rows are missing for the gap.
+     * afterwards and a trip being recorded continues in the same file; rows are missing for the gap. Unless the
+     * adapter is in another car by then: the trip ends, and it is as if the user had connected to that car.
      */
     private fun onConnectionLost(lost: ObdClient) {
         // Several requests may fail at once, and one from before a reconnection may fail late.
         if (lost !== session) return
         val link = link ?: return
+        val car = car ?: return
         val name = deviceName
         attempt?.let { a ->
             (a.outcome as? SessionOutcome.Connected)?.let { a.outcome = it.copy(lost = true) }
@@ -1557,11 +1587,19 @@ class CarScanner(private val app: Application) {
         }
         reconnectJob = scope.launch {
             try {
-                val restored = link.reconnect(RECONNECT_POLICY) { progress ->
-                    setConnection(ConnectionState.Reconnecting(name, reconnectStep(progress)))
+                lateinit var found: RecognisedCar
+                // Before anything else is asked: no value of another car may get into the trip.
+                val reconnected = link.reconnect(
+                    RECONNECT_POLICY,
+                    check = { found = car.recognise(it.info) { it.client.readVins() } },
+                ) { progress -> setConnection(ConnectionState.Reconnecting(name, reconnectStep(progress))) }
+                val restored = LinkSession(reconnected.client, found.info)
+                val otherCar = found.same == SameCar.No
+                val tripEnded = otherCar && recorder != null
+                if (tripEnded) {
+                    finishRecording(problem = uiText(R.string.msg_trip_other_car))
+                    ensureActive() // it disconnects if only the trip kept the connection
                 }
-                session = restored.client
-                carSilence?.onReconnected()
                 // A report describes the connection in use; the drop stays visible in the session log.
                 attempt?.outcome = SessionOutcome.Connected(
                     restored.info.adapterVersion,
@@ -1569,11 +1607,18 @@ class CarScanner(private val app: Application) {
                     identity = _state.value.adapter,
                 )
                 publishAttempt()
-                _state.update {
-                    it.copy(
-                        connection = ConnectionState.Connected(name, restored.info),
-                        dashboardPids = supportedDashboardPids(restored),
-                    )
+                if (otherCar) {
+                    startNewCar(restored, demoAddresses = emptyList(), otherCarNotice(tripEnded, _state.value.carData.vehicle != null))
+                } else {
+                    session = restored.client
+                    carSilence?.onReconnected()
+                    _state.update {
+                        it.copy(
+                            connection = ConnectionState.Connected(name, restored.info),
+                            carNotice = if (found.same == SameCar.Unsure) maybeOtherCarNotice() else it.carNotice,
+                            dashboardPids = supportedDashboardPids(restored),
+                        )
+                    }
                 }
                 if (dashboardVisible || recorder != null) ensurePolling()
             } catch (e: ReconnectFailedException) {
