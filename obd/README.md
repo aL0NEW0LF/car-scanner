@@ -171,6 +171,10 @@ val found = client.scanModules(ModuleAddress.OBD_ECUS + ModuleAddress(0x760, 0x7
 found.forEach { println("${it.address} ${it.identification?.systemName}: ${it.faultCodes?.map { c -> c.code }}") }
 ```
 
+Where `faultCodes` is null, `faultCodesError` says why, and `faultCodesReadFailed` whether a read failed that should
+have worked (a timeout, a reply cut short, "busy"), so there may be codes. If it is false, the module doesn't report
+them this way, as many engines don't.
+
 An address that doesn't answer is asked twice. To know why it was left out, use
 `scanModulesWithReport`: its `unanswered` list has the error of each attempt, so `NO DATA` (nothing
 replied) can be told from a timeout (the adapter didn't finish its reply) or a bus error. `NO DATA`
