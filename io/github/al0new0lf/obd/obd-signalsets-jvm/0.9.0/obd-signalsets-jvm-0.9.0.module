@@ -1,0 +1,123 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../obd-signalsets/0.9.0/obd-signalsets-0.9.0.module",
+    "group": "io.github.al0new0lf.obd",
+    "module": "obd-signalsets",
+    "version": "0.9.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.al0new0lf.obd",
+          "module": "obd-core",
+          "version": {
+            "requires": "0.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "obd-signalsets-jvm-0.9.0.jar",
+          "url": "obd-signalsets-jvm-0.9.0.jar",
+          "size": 58405,
+          "sha512": "b646b019a54f18663707e6e5a87032281c71e61b668ca41b121c224085bb0191779cbb10e84d538c86309474583f591474233fb4db428b5f0c5794de88e510c3",
+          "sha256": "5db80d85c66d652d487f8a2b28d42b0c03c6c53031998b18a1bd955191af14af",
+          "sha1": "9e81f4dab4c63affd0f2bc169f25ee13c931f97a",
+          "md5": "fca18b6da6c2d8dad74277484d4a322a"
+        }
+      ]
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.al0new0lf.obd",
+          "module": "obd-core",
+          "version": {
+            "requires": "0.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "obd-signalsets-jvm-0.9.0.jar",
+          "url": "obd-signalsets-jvm-0.9.0.jar",
+          "size": 58405,
+          "sha512": "b646b019a54f18663707e6e5a87032281c71e61b668ca41b121c224085bb0191779cbb10e84d538c86309474583f591474233fb4db428b5f0c5794de88e510c3",
+          "sha256": "5db80d85c66d652d487f8a2b28d42b0c03c6c53031998b18a1bd955191af14af",
+          "sha1": "9e81f4dab4c63affd0f2bc169f25ee13c931f97a",
+          "md5": "fca18b6da6c2d8dad74277484d4a322a"
+        }
+      ]
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "files": [
+        {
+          "name": "obd-signalsets-jvm-0.9.0-sources.jar",
+          "url": "obd-signalsets-jvm-0.9.0-sources.jar",
+          "size": 14169,
+          "sha512": "daac622b66d9005d17ead2dec885b42e136270a4f17187d02f30a3f2d524f914a40136ace157ac62f8a1eef97c207bfbeefd9bbc2bd3e86403258b5c9ff165f5",
+          "sha256": "50226a55f9d51a6c794b4dea065e88677ea7c366290faeef48fdaaa23de8be4c",
+          "sha1": "13b06c93334439b2e3cb140d43f6b997917a54b2",
+          "md5": "25f16b0ed4cf4781756c012a045a6b78"
+        }
+      ]
+    }
+  ]
+}
