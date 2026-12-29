@@ -3,6 +3,7 @@ package io.github.al0new0lf.obd
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
@@ -27,9 +28,10 @@ public class TranscriptMismatchException(message: String) : IllegalStateExceptio
  * ```
  *
  * The client must send exactly the recorded bytes, in order; anything else throws
- * [TranscriptMismatchException]. The one exception is the single space that [Elm327] sends to interrupt
- * the adapter after a timeout: it is ignored where the recording has none, because older versions
- * didn't send it. Each recorded reply becomes readable once the client has sent
+ * [TranscriptMismatchException], except what older versions didn't send. The single space that [Elm327]
+ * sends to interrupt a busy adapter is ignored where the recording has none. The commands that
+ * [ObdClient.connect] adds or repeats if it isn't sure that the adapter was reset get an answer from the
+ * replay itself. Each recorded reply becomes readable once the client has sent
  * everything that came before it in the recording. A recorded `LOST` makes reads and writes throw
  * [ConnectionLostException] from that point. After the last recorded reply, reads wait until
  * cancelled, like a silent adapter.
@@ -63,6 +65,9 @@ public class ReplayTransport(
     private var rxCursor = 0
     private var rxOffset = 0
 
+    /** Answers to commands that aren't in the recording, delivered once the recorded replies before them are. */
+    private val ownReplies = MutableStateFlow("")
+
     /** When each request was fully written, to pace the replies after it. */
     private val sentAt = arrayOfNulls<TimeMark>(events.size)
     private val start = timeSource.markNow()
@@ -77,6 +82,11 @@ public class ReplayTransport(
     override suspend fun write(bytes: ByteArray) {
         checkOpen()
         if (isUnrecordedInterrupt(bytes)) return
+        unrecordedSetUpReply(bytes)?.let { reply ->
+            ownReplies.update { it + reply }
+            changes.update { it + 1 }
+            return
+        }
         for ((i, byte) in bytes.withIndex()) {
             val cursor = txCursor
             val event = events.getOrNull(cursor)
@@ -102,6 +112,17 @@ public class ReplayTransport(
         return event.kind == TranscriptEvent.Kind.SENT && !event.data.startsWith(Elm327.INTERRUPT)
     }
 
+    /** The reply to a set-up command that the recorded client, an older one, didn't send at this point; or null. */
+    private fun unrecordedSetUpReply(bytes: ByteArray): String? {
+        val command = bytes.decodeToString()
+        val reply = AdapterSetup.REPLAY_REPLIES[command.removeSuffix("\r")] ?: return null
+        val next = events.getOrNull(txCursor) ?: return null
+        if (txOffset != 0 || next.kind != TranscriptEvent.Kind.SENT || next.data.startsWith(command)) return null
+        val previous = events.subList(0, txCursor)
+            .lastOrNull { it.kind == TranscriptEvent.Kind.SENT && it.data.isNotBlank() }?.data?.trim()
+        return reply.takeIf { previous == "ATI" || previous in AdapterSetup.REPLAY_REPLIES }
+    }
+
     override suspend fun read(buffer: ByteArray): Int {
         while (true) {
             checkOpen()
@@ -125,6 +146,12 @@ public class ReplayTransport(
                         rxCursor++
                         rxOffset = 0
                     }
+                    return count
+                }
+                ownReplies.value.isNotEmpty() -> {
+                    val count = minOf(buffer.size, ownReplies.value.length)
+                    val reply = ownReplies.getAndUpdate { it.drop(count) }
+                    for (i in 0 until count) buffer[i] = reply[i].code.toByte()
                     return count
                 }
                 // The adapter's next output comes after a request the client hasn't sent (yet).

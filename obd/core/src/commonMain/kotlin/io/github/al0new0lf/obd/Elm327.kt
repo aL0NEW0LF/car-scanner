@@ -75,6 +75,36 @@ public class Elm327 internal constructor(
         desynchronised = true
     }
 
+    /**
+     * Stops what the adapter may still be doing for an earlier connection, whose replies this driver doesn't
+     * know of, and drops what it has to say about that. An idle adapter costs [QUIET] and does nothing.
+     */
+    internal suspend fun settle(): Unit = mutex.withLock {
+        currentCoroutineContext().ensureActive()
+        withContext(NonCancellable) {
+            transport.write(INTERRUPT.encodeToByteArray())
+            withTimeoutOrNull(SETTLE_LIMIT) {
+                do {
+                    val count = withTimeoutOrNull(QUIET) { readSome() }
+                } while (count != null)
+            }
+        }
+    }
+
+    /**
+     * The next reply without sending anything, for when the last one was the reply to something earlier. Null if
+     * none is complete within [timeout].
+     */
+    internal suspend fun nextReply(timeout: Duration): List<String>? = mutex.withLock {
+        currentCoroutineContext().ensureActive()
+        withContext(NonCancellable) {
+            val received = StringBuilder()
+            val reply = withTimeoutOrNull(timeout) { readUntilPrompt(received) }
+            if (reply == null && received.isNotEmpty()) desynchronised = true // the rest may still come
+            reply?.let { replyLines(it, "") }
+        }
+    }
+
     /** Closes the transport. */
     override fun close() {
         transport.close()
@@ -99,15 +129,9 @@ public class Elm327 internal constructor(
         return replyLines(reply, command)
     }
 
-    private suspend fun readUntilPrompt(): String {
-        val reply = StringBuilder()
+    private suspend fun readUntilPrompt(reply: StringBuilder = StringBuilder()): String {
         while (true) {
-            val count = transport.read(buffer)
-            if (count < 0) throw ConnectionLostException()
-            if (count == 0) {
-                delay(1.milliseconds) // misbehaving transport: stay cancellable
-                continue
-            }
+            val count = readSome()
             for (i in 0 until count) {
                 val c = (buffer[i].toInt() and 0xFF).toChar()
                 if (c == '>') return reply.toString()
@@ -116,11 +140,28 @@ public class Elm327 internal constructor(
         }
     }
 
+    /** Reads at least one byte into [buffer] and returns how many. */
+    private suspend fun readSome(): Int {
+        while (true) {
+            val count = transport.read(buffer)
+            if (count < 0) throw ConnectionLostException()
+            if (count > 0) return count
+            delay(1.milliseconds) // misbehaving transport: stay cancellable
+        }
+    }
+
     public companion object {
         /** Default time to wait for the `>` prompt. */
         public val DEFAULT_TIMEOUT: Duration = 5.seconds
         private val RESYNC_WAIT = 1.seconds
         private val INTERRUPT_WAIT = 500.milliseconds
+
+        /**
+         * How long [settle] waits for a sign of life. Most busy adapters stop within this. It is short because every
+         * connection pays for it: what comes later is recognised by [AdapterSetup].
+         */
+        private val QUIET = 150.milliseconds
+        private val SETTLE_LIMIT = 2.seconds
 
         /**
          * Any character stops a busy adapter, which discards it; an idle one ignores spaces. Not a CR:
