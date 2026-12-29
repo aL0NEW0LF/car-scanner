@@ -40,6 +40,7 @@ import io.github.al0new0lf.carscanner.ui.RecordingState
 import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.formatDuration
 import io.github.al0new0lf.carscanner.ui.resolve
+import java.io.File
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -51,7 +52,7 @@ fun TripsScreen(
     message: UiText?,
     onRefresh: () -> Unit,
     onDelete: (TripSummary) -> Unit,
-    onExport: (TripSummary, Uri) -> Unit,
+    onExport: (File, Uri) -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -68,9 +69,10 @@ fun TripsScreen(
     // "Save as…": remember which trip by path so it survives process death while the picker is open.
     var pendingSavePath by rememberSaveable { mutableStateOf<String?>(null) }
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        val trip = trips.firstOrNull { it.file.path == pendingSavePath }
+        val path = pendingSavePath
         pendingSavePath = null
-        if (uri != null && trip != null) onExport(trip, uri)
+        // Not looked up in the trips, which may not be listed again yet after such a death.
+        if (uri != null && path != null) onExport(File(path), uri)
     }
     var tripToDelete by remember { mutableStateOf<TripSummary?>(null) }
 

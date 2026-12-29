@@ -1,6 +1,8 @@
 package io.github.al0new0lf.carscanner.trip
 
 import java.io.File
+import java.io.IOException
+import java.io.Reader
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -15,7 +17,7 @@ data class TripSummary(
 )
 
 /** Trip files in the app's private storage (`files/trips/trip_2026-12-17_14-03-22.csv`). No permission needed. */
-class TripStore(private val directory: File) {
+class TripStore(private val directory: File, private val open: (File) -> Reader = File::bufferedReader) {
 
     fun newTripFile(now: LocalDateTime = LocalDateTime.now()): File {
         directory.mkdirs()
@@ -26,19 +28,27 @@ class TripStore(private val directory: File) {
         return file
     }
 
+    /** Trips may be deleted while this reads them: those are left out. */
     fun list(): List<TripSummary> =
         directory.listFiles { f -> f.isFile && f.extension == "csv" }.orEmpty()
-            .map(::summarize)
+            .mapNotNull(::summarizeOrNull)
             .sortedByDescending { it.file.name }
 
     /** Only deletes files inside the trips directory. */
     fun delete(file: File): Boolean =
         file.canonicalFile.parentFile == directory.canonicalFile && file.delete()
 
+    private fun summarizeOrNull(file: File): TripSummary? = try {
+        summarize(file)
+    } catch (_: IOException) {
+        // Still there but unreadable: listed without its contents, so that it can be deleted.
+        if (file.isFile) TripSummary(file, parseStart(file.name), durationSec = null, rows = 0, file.length()) else null
+    }
+
     private fun summarize(file: File): TripSummary {
         var lines = 0
         var lastLine: String? = null
-        file.bufferedReader().useLines { sequence ->
+        open(file).useLines { sequence ->
             sequence.forEach {
                 lines++
                 lastLine = it

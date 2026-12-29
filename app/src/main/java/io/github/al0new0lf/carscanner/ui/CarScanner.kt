@@ -53,6 +53,7 @@ import io.github.al0new0lf.carscanner.trip.CAR_SILENCE_LIMIT
 import io.github.al0new0lf.carscanner.trip.CarPresence
 import io.github.al0new0lf.carscanner.trip.CarSilence
 import io.github.al0new0lf.carscanner.trip.TripCsv
+import io.github.al0new0lf.carscanner.trip.TripLister
 import io.github.al0new0lf.carscanner.trip.TripRecorder
 import io.github.al0new0lf.carscanner.trip.TripRecordingService
 import io.github.al0new0lf.carscanner.trip.TripStore
@@ -355,6 +356,7 @@ class CarScanner(private val app: Application) {
     /** Number of attached UIs (activities); when 0 and not recording, the adapter is released. */
     private var attachedUis = 0
     private val tripStore = TripStore(File(app.filesDir, "trips"))
+    private val tripLister = TripLister(scope, tripStore) { trips -> _state.update { it.copy(trips = trips) } }
     private var recorder: TripRecorder? = null
     /** PIDs written to the trip being recorded; polled even when hidden or off-screen. */
     private var recordedPids: Set<Int> = emptySet()
@@ -881,10 +883,7 @@ class CarScanner(private val app: Application) {
     // ---- Saved trips ----
 
     fun refreshTrips() {
-        scope.launch {
-            val trips = withContext(Dispatchers.IO) { tripStore.list() }
-            _state.update { it.copy(trips = trips) }
-        }
+        tripLister.refresh()
     }
 
     fun deleteTrip(trip: TripSummary) {
@@ -894,18 +893,21 @@ class CarScanner(private val app: Application) {
         }
     }
 
-    /** Copies a trip to a document the user picked with the system "Save as" dialog. */
-    fun exportTrip(trip: TripSummary, destination: Uri) {
+    /**
+     * Copies a trip to a document the user picked with the system "Save as" dialog. Takes its file, not its
+     * [TripSummary]: Android may have ended the app behind the dialog, and the trips aren't listed yet then.
+     */
+    fun exportTrip(trip: File, destination: Uri) {
         scope.launch {
             val message = try {
                 withContext(Dispatchers.IO) {
-                    app.contentResolver.openOutputStream(destination)?.use { out ->
-                        trip.file.inputStream().use { it.copyTo(out) }
-                    } ?: throw IOException("Destination not writable")
+                    writeDocument({ app.contentResolver.openOutputStream(destination) }) { out ->
+                        trip.inputStream().use { it.copyTo(out) }
+                    }
                 }
                 uiText(R.string.msg_trip_saved)
             } catch (e: IOException) {
-                uiText(R.string.msg_trip_save_failed, e.message.orEmpty())
+                uiText(R.string.msg_trip_save_failed, saveFailureReason(e))
             }
             _state.update { it.copy(tripMessage = message) }
         }
@@ -919,18 +921,22 @@ class CarScanner(private val app: Application) {
 
     /** Saves the current or last connection's adapter traffic, VIN masked, to a document the user picked. */
     fun exportSessionLog(destination: Uri) {
-        val attempt = attempt ?: return
-        val recorder = attempt.recorder ?: return
+        val attempt = attempt
+        val recorder = attempt?.recorder
+        if (recorder == null) {
+            // Only kept in memory: gone if Android ended the app behind the "Save as" dialog.
+            _state.update { it.copy(sessionLogMessage = uiText(R.string.msg_session_log_gone)) }
+            return
+        }
         scope.launch {
             val message = try {
                 val text = maskedSessionLog(attempt, recorder)
                 withContext(Dispatchers.IO) {
-                    app.contentResolver.openOutputStream(destination)?.use { it.write(text.toByteArray()) }
-                        ?: throw IOException("Destination not writable")
+                    writeDocument({ app.contentResolver.openOutputStream(destination) }) { it.write(text.toByteArray()) }
                 }
                 uiText(R.string.msg_session_log_saved)
             } catch (e: IOException) {
-                uiText(R.string.msg_session_log_save_failed, e.message.orEmpty())
+                uiText(R.string.msg_session_log_save_failed, saveFailureReason(e))
             }
             _state.update { it.copy(sessionLogMessage = message) }
         }

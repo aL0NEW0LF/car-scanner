@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="msg_save_access_lost">لم يعد بإمكان التطبيق الوصول إلى هذا الملف</string>
+    <string name="msg_session_log_gone">تعذّر حفظ سجل الجلسة: لم يعد موجودًا في التطبيق، لذلك الملف فارغ.</string>
+</resources>
