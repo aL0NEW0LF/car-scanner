@@ -10,7 +10,7 @@ USB), built for coroutines and for the quirks of cheap clone adapters.
 |---|---|
 | `obd-core` | ELM327 driver, `ObdClient`, reply parser, PID / fault code / readiness / freeze frame decoding, session recording and replay, `WifiConnector` (Wi-Fi adapters, JVM). Kotlin Multiplatform (JVM target today; no `java.*` in common code). |
 | `obd-android` | Android transports: `BluetoothConnector` (Bluetooth Classic, SPP) and `BleConnector` + `BleScanner` (Bluetooth LE). |
-| `obd-simulator` | `SimulatedElm327`: an in-process ELM327 + petrol engine ECU, to develop and test without a car. Gearbox, ABS, airbag, body and instrument cluster modules answer UDS read requests (session, tester present, identification, fault codes; the engine and gearbox also a few values from the OBDb's Seat-Ibiza definitions) and clearing, once addressed with `AT SH` (and `AT CRA` outside 7E8-7EF); `DemoScenario.moduleAddresses` lists them. `SimulatedAdapter` picks the adapter: ELM327, STN chip, or a clone that refuses some commands or goes silent on them. |
+| `obd-simulator` | `SimulatedElm327`: an in-process ELM327 + petrol engine ECU, to develop and test without a car. Gearbox, ABS, airbag, body and instrument cluster modules answer UDS read requests (session, tester present, identification, fault codes; the engine and gearbox also a few values from the OBDb's Seat-Ibiza definitions) and clearing, once addressed with `AT SH` (and `AT CRA` outside 7E8-7EF); `DemoScenario.moduleAddresses` lists them. With `DemoScenario.GEARBOX_FAULT`, the gearbox answers OBD-II requests too, and it is the one that turned on the check-engine light. `SimulatedAdapter` picks the adapter: ELM327, STN chip, or a clone that refuses some commands or goes silent on them. |
 | `obd-signalsets` | Reads manufacturer-specific values (odometer, oil temperature, gearbox data…) described by [OBDb](https://github.com/OBDb) signal sets: parses the files, picks the commands for a model year, sends them to the right module and decodes the replies. Contains no OBDb data. |
 
 ## Installation
@@ -262,7 +262,8 @@ run in virtual time.
   short.
 - **Several ECUs.** Headers are on (`ATH1`), so replies from the engine, gearbox, ABS… are kept apart
   per ECU address, and CAN multi-frame (ISO-TP) messages are reassembled per ECU. Padding bytes and
-  "response pending" (`7F xx 78`) replies are handled.
+  "response pending" (`7F xx 78`) replies are handled. The check-engine light, the fault codes and the
+  freeze frame are found whichever ECU has them; live values are the engine's.
 - **Clone-friendly.** Tolerates adapters that reject AT commands, send NUL bytes, split replies
   across packets or ignore `ATH1`. Tries CAN 11-bit / 500 kbps first (most cars from about 2008),
   then the automatic search.
