@@ -246,14 +246,20 @@ public final class io/github/al0new0lf/obd/ModuleScanReport {
 
 public final class io/github/al0new0lf/obd/ModuleScanResult {
 	public fun <init> (Lio/github/al0new0lf/obd/ModuleAddress;Lio/github/al0new0lf/obd/ModuleIdentification;Ljava/util/List;)V
+	public fun <init> (Lio/github/al0new0lf/obd/ModuleAddress;Lio/github/al0new0lf/obd/ModuleIdentification;Ljava/util/List;Lio/github/al0new0lf/obd/ObdException;)V
 	public final fun component1 ()Lio/github/al0new0lf/obd/ModuleAddress;
 	public final fun component2 ()Lio/github/al0new0lf/obd/ModuleIdentification;
 	public final fun component3 ()Ljava/util/List;
-	public final fun copy (Lio/github/al0new0lf/obd/ModuleAddress;Lio/github/al0new0lf/obd/ModuleIdentification;Ljava/util/List;)Lio/github/al0new0lf/obd/ModuleScanResult;
+	public final fun component4 ()Lio/github/al0new0lf/obd/ObdException;
+	public final synthetic fun copy (Lio/github/al0new0lf/obd/ModuleAddress;Lio/github/al0new0lf/obd/ModuleIdentification;Ljava/util/List;)Lio/github/al0new0lf/obd/ModuleScanResult;
+	public final fun copy (Lio/github/al0new0lf/obd/ModuleAddress;Lio/github/al0new0lf/obd/ModuleIdentification;Ljava/util/List;Lio/github/al0new0lf/obd/ObdException;)Lio/github/al0new0lf/obd/ModuleScanResult;
 	public static synthetic fun copy$default (Lio/github/al0new0lf/obd/ModuleScanResult;Lio/github/al0new0lf/obd/ModuleAddress;Lio/github/al0new0lf/obd/ModuleIdentification;Ljava/util/List;ILjava/lang/Object;)Lio/github/al0new0lf/obd/ModuleScanResult;
+	public static synthetic fun copy$default (Lio/github/al0new0lf/obd/ModuleScanResult;Lio/github/al0new0lf/obd/ModuleAddress;Lio/github/al0new0lf/obd/ModuleIdentification;Ljava/util/List;Lio/github/al0new0lf/obd/ObdException;ILjava/lang/Object;)Lio/github/al0new0lf/obd/ModuleScanResult;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAddress ()Lio/github/al0new0lf/obd/ModuleAddress;
 	public final fun getFaultCodes ()Ljava/util/List;
+	public final fun getFaultCodesError ()Lio/github/al0new0lf/obd/ObdException;
+	public final fun getFaultCodesReadFailed ()Z
 	public final fun getIdentification ()Lio/github/al0new0lf/obd/ModuleIdentification;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
