@@ -1,5 +1,8 @@
 package io.github.al0new0lf.carscanner.obd
 
+import io.github.al0new0lf.obd.AdapterCapability
+import io.github.al0new0lf.obd.AdapterFamily
+import io.github.al0new0lf.obd.AdapterIdentity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -84,6 +87,23 @@ class DiagnosticsReportTest {
 
         assertEquals("Connected, then lost the connection", lost.result)
         assertTrue(lost.text().contains("attached session log"))
+    }
+
+    @Test
+    fun adapterTypeAndCapabilitiesAreReported() {
+        val capabilities = mapOf(AdapterCapability.EXTENDED_ADDRESSING to true, AdapterCapability.CUSTOM_FLOW_CONTROL to false)
+        val stn = AdapterIdentity(AdapterFamily.STN, "STN2232 v5.10.3", "OBDLink MX+ r3.2.1", capabilities)
+        val connected = SessionOutcome.Connected("ELM327 v1.4b", "ISO 15765-4 (CAN 11/500)", identity = stn)
+
+        val notes = queryOf(DiagnosticsReport(info, connected, hasLog = true).issueUrl()).getValue("notes")
+
+        assertTrue(notes, notes.contains("Adapter type: STN chip (STN2232 v5.10.3)\nAdapter calls itself: OBDLink MX+ r3.2.1\n"))
+        assertTrue(
+            notes,
+            notes.contains("Adapter supports: extended addressing yes, custom flow control no, battery voltage unknown, headers unknown"),
+        )
+        val clone = connected.copy(identity = AdapterIdentity(AdapterFamily.CLONE, null, null, emptyMap()))
+        assertTrue(DiagnosticsReport(info, clone, hasLog = true).text().contains("Adapter type: looks like an ELM327 clone"))
     }
 
     @Test
