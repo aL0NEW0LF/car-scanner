@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="msg_console_write_unconfirmed">لم تؤكد السيارة الأمر: %1$s. لا يُعرف هل نفّذته أم لا.</string>
+    <string name="msg_codes_cleared_from_console">مُسحت رموز الأعطال من الطرفية، لذلك لم تعد الرموز المقروءة سابقًا معروضة. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» لمعرفة ما تُبلغ عنه السيارة الآن.</string>
+    <string name="msg_codes_maybe_cleared_from_console">ربما مسح أمر أُرسل من الطرفية رموز الأعطال، لذلك لم تعد الرموز المقروءة سابقًا معروضة. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» للتحقق.</string>
+    <string name="msg_modules_cleared_from_console">مُسحت رموز أعطال من الطرفية، لذلك لم تعد نتائج البحث الأخير معروضة. أعد البحث لمعرفة ما تُبلغ عنه وحدات التحكم الآن.</string>
+    <string name="msg_modules_maybe_cleared_from_console">ربما مسح أمر أُرسل من الطرفية رموز أعطال، لذلك لم تعد نتائج البحث الأخير معروضة. أعد البحث للتحقق.</string>
+</resources>

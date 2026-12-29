@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A command that changes the car, without an answer. %1$s: one of the msg_reason_ texts. -->
+    <string name="msg_console_write_unconfirmed">The car didn\'t confirm the command: %1$s. It isn\'t known whether the car carried it out.</string>
+    <!-- Shown on the Codes and Modules tabs in place of what was read before. -->
+    <string name="msg_codes_cleared_from_console">The fault codes were cleared from the Console, so those read before are no longer shown. Leave the ignition ON and tap Read to see what the car reports now.</string>
+    <string name="msg_codes_maybe_cleared_from_console">A command sent from the Console may have cleared the fault codes, so those read before are no longer shown. Leave the ignition ON and tap Read to see.</string>
+    <string name="msg_modules_cleared_from_console">Fault codes were cleared from the Console, so the last scan is no longer shown. Scan again to see what the modules report now.</string>
+    <string name="msg_modules_maybe_cleared_from_console">A command sent from the Console may have cleared fault codes, so the last scan is no longer shown. Scan again to see.</string>
+</resources>

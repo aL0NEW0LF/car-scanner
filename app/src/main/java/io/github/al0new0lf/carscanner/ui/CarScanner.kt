@@ -1118,6 +1118,7 @@ class CarScanner(private val app: Application) {
     private fun launchDtcAction(action: suspend (ObdClient) -> DtcState): Boolean {
         val session = session ?: return false
         if (_state.value.dtc.loading) return false
+        val clearBefore = lastTypedClear
         scope.launch {
             _state.update { it.copy(dtc = it.dtc.copy(loading = true, message = null)) }
             val result = try {
@@ -1133,7 +1134,8 @@ class CarScanner(private val app: Application) {
             } catch (e: ObdException) {
                 _state.value.dtc.copy(loading = false, message = requestFailedMessage(e, R.string.msg_car_refused_the_request))
             }
-            _state.update { it.copy(dtc = result) }
+            // Codes cleared from the Console during the read may be in it.
+            _state.update { it.copy(dtc = result.after(lastTypedClear.takeIf { clear -> clear !== clearBefore })) }
         }
         return true
     }
@@ -1167,6 +1169,7 @@ class CarScanner(private val app: Application) {
             updateModules { copy(results = null, unanswered = emptyList(), message = nothingToScanMessage(session::canReach)) }
             return
         }
+        val clearBefore = lastTypedClear
         moduleScanJob = scope.launch {
             updateModules {
                 copy(
@@ -1184,6 +1187,7 @@ class CarScanner(private val app: Application) {
                 }
                 updateModules {
                     copy(results = report.found, unanswered = report.unanswered, message = moduleScanMessage(report, forAnotherBus))
+                        .after(lastTypedClear.takeIf { it !== clearBefore })
                 }
             } catch (e: CancellationException) {
                 updateModules { copy(message = uiText(R.string.msg_scan_stopped)) }
@@ -1487,6 +1491,9 @@ class CarScanner(private val app: Application) {
 
     // ---- Console ----
 
+    /** The latest command typed that may have cleared fault codes, for the reads running meanwhile. */
+    private var lastTypedClear: TypedClear? = null
+
     /**
      * Sends a command typed on the Console tab. One that changes the car (`04` clears the fault codes)
      * is only sent once the user [confirmed] it.
@@ -1499,20 +1506,13 @@ class CarScanner(private val app: Application) {
 
         scope.launch {
             appendConsole(ConsoleLine(rawText("> $command"), ConsoleLine.Kind.Sent), busy = true)
-            val line = try {
-                val reply = session.sendRaw(command)
-                ConsoleLine(if (reply.isBlank()) uiText(R.string.msg_console_empty_reply) else rawText(reply), ConsoleLine.Kind.Reply)
-            } catch (e: ConnectionLostException) {
-                onConnectionLost(session)
-                // The car may have carried it out, with only its reply lost.
-                val message = if (session.isWrite(command)) R.string.msg_console_write_connection_lost else R.string.msg_connection_lost
-                ConsoleLine(uiText(message), ConsoleLine.Kind.Error)
-            } catch (e: ObdException) {
-                ConsoleLine(consoleFailedMessage(e), ConsoleLine.Kind.Error)
-            } catch (e: IllegalArgumentException) {
-                ConsoleLine(commandNotSentText(e.message ?: e.toString()), ConsoleLine.Kind.Error)
+            val result = session.sendTyped(command, onConnectionLost = { onConnectionLost(session) })
+            result.clear?.let { clear ->
+                lastTypedClear = clear
+                _state.update { it.copy(dtc = it.dtc.after(clear), modules = it.modules.after(clear)) }
+                monitorTests.forget() // As after a clear from the Codes tab.
             }
-            appendConsole(line, busy = false)
+            appendConsole(result.line, busy = false)
         }
         return SendResult.Sent
     }
