@@ -11,6 +11,8 @@ anything that could change a car's state without the user meaning to.
   the client's adapter driver (`client.elm`). An `Elm327` created without a client has no guard, so that
   isn't a bypass.
 - The app sending a state-changing request without asking the user first.
+- An OBDb file (`obd-signalsets`) that makes the library send anything but a harmless read, even with
+  `allowWrites = true`: a write, or a switch to a programming session.
 - A way for another app on the phone to reach the adapter connection, the trip files or other
   data through this app's components.
 - The app or library sending data off the phone, or leaking the VIN or trip data where other apps
