@@ -3,6 +3,8 @@ package io.github.al0new0lf.obd.signalsets
 import io.github.al0new0lf.obd.ModuleAddress
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -46,9 +48,10 @@ public class SignalSet(
     public companion object {
         /**
          * Reads a signal set from its JSON text. Commands for services this library doesn't know are
-         * left out, so a file written for a newer schema still loads.
+         * left out, so a file written for a newer schema still loads. So are those that aren't written as
+         * the schema says: nothing is guessed about a request.
          *
-         * @throws IllegalArgumentException if [json] isn't a signal set.
+         * @throws IllegalArgumentException if [json] isn't a signal set, or no command in it is well formed.
          */
         public fun parse(json: String): SignalSet {
             val root = try {
@@ -56,24 +59,31 @@ public class SignalSet(
             } catch (e: IllegalArgumentException) {
                 throw IllegalArgumentException("Not a signal set: ${e.message}", e)
             }
-            val commands = root.array("commands")?.mapNotNull { parseCommand(it.jsonObject) }
-                ?: throw IllegalArgumentException("Not a signal set: no \"commands\"")
-            val modules = root.array("ecu").orEmpty().map { element ->
-                val entry = element.jsonObject
-                ModuleEntry(
-                    header = entry.requireString("hdr"),
-                    extendedAddress = entry.string("eax"),
-                    receiveAddress = entry.string("rax"),
-                    years = entry.obj("filter")?.let(::parseFilter),
-                    type = entry.requireString("type"),
-                )
+            var malformed: IllegalArgumentException? = null
+            fun <T : Any> wellFormed(element: JsonElement, parse: (JsonObject) -> T?): T? = try {
+                parse(element.jsonObject)
+            } catch (e: IllegalArgumentException) {
+                malformed = e
+                null
             }
+            val commands = (root["commands"] as? JsonArray)?.mapNotNull { wellFormed(it, ::parseCommand) }
+                ?: throw IllegalArgumentException("Not a signal set: no \"commands\"")
+            if (commands.isEmpty()) malformed?.let { throw IllegalArgumentException("Not a signal set: ${it.message}", it) }
+            val modules = (root["ecu"] as? JsonArray).orEmpty().mapNotNull { wellFormed(it, ::parseModule) }
             return SignalSet(commands, modules)
         }
 
+        private fun parseModule(entry: JsonObject) = ModuleEntry(
+            header = entry.requireString("hdr"),
+            extendedAddress = entry.string("eax"),
+            receiveAddress = entry.string("rax"),
+            years = entry.obj("filter")?.let(::parseFilter),
+            type = entry.requireString("type"),
+        )
+
         private fun parseCommand(command: JsonObject): SignalCommand? {
             val cmd = command.obj("cmd") ?: throw IllegalArgumentException("A command has no \"cmd\"")
-            val (serviceKey, identifier) = cmd.entries.singleOrNull()
+            val serviceKey = cmd.keys.singleOrNull()
                 ?: throw IllegalArgumentException("A command's \"cmd\" must name one service")
             val service = SERVICES[serviceKey] ?: return null
             return SignalCommand(
@@ -81,10 +91,10 @@ public class SignalSet(
                 receiveAddress = command.string("rax"),
                 extendedAddress = command.string("eax"),
                 service = service,
-                identifier = identifier.jsonPrimitive.content.toInt(16),
+                identifier = cmd.requireString(serviceKey).toHexNumber(digits = if (service == 0x22) 4 else 2),
                 refreshSeconds = command.number("freq") ?: throw IllegalArgumentException("A command has no \"freq\""),
-                diagnosticSession = command.string("din")?.toInt(16),
-                sessionAfter = command.string("dout")?.toInt(16),
+                diagnosticSession = command.string("din")?.toHexNumber(digits = 2),
+                sessionAfter = command.string("dout")?.toHexNumber(digits = 2),
                 protocol = command.string("proto"),
                 years = command.obj("filter")?.let(::parseFilter),
                 debug = command.boolean("dbg") ?: false,
@@ -247,10 +257,15 @@ public data class SignalCommand(
      * the extended addresses 01 to 07 if the values don't fit in a reply of one frame: the rest of a
      * longer one can't be asked for safely (see [io.github.al0new0lf.obd.DiagnosticModule]).
      *
+     * Null, too, for anything but a harmless read, even if the client may write
+     * ([io.github.al0new0lf.obd.ObdOptions.allowWrites]): another [service], a [diagnosticSession] or
+     * [sessionAfter] that isn't known to be for reading (such as 02, for programming), or an 11-bit [header]
+     * below 200, among the car's own urgent messages. Whoever wrote the file can't answer for the user.
+     *
      * A car's bus carries one kind of address only: see [io.github.al0new0lf.obd.ObdClient.canReach].
      */
     public val address: ModuleAddress?
-        get() = if (service == 0x22 && identifier == VIN_IDENTIFIER) null else canAddress(this)
+        get() = if (!onlyReads || (service == 0x22 && identifier == VIN_IDENTIFIER)) null else canAddress(this)
 
     private companion object {
         const val VIN_IDENTIFIER = 0xF190
@@ -276,12 +291,24 @@ public data class YearFilter(val from: Int?, val to: Int?, val years: Set<Int> =
     }
 }
 
-private fun JsonObject.obj(key: String): JsonObject? = (this[key] as? JsonObject)
-private fun JsonObject.array(key: String): JsonArray? = (this[key] as? JsonArray)
-private fun JsonObject.primitive(key: String): JsonPrimitive? = this[key] as? JsonPrimitive
-private fun JsonObject.string(key: String): String? = primitive(key)?.takeIf { it.isString }?.content
-private fun JsonObject.number(key: String): Double? = primitive(key)?.doubleOrNull
-private fun JsonObject.int(key: String): Int? = primitive(key)?.intOrNull
-private fun JsonObject.boolean(key: String): Boolean? = primitive(key)?.booleanOrNull
+/**
+ * What [read] makes of the value of [key]; null if there is none. One of another type is an error, not a missing
+ * one: without its session or its reply address, a command would be sent in another way than the file says.
+ */
+private fun <T : Any> JsonObject.typed(key: String, read: (JsonElement) -> T?): T? {
+    val value = this[key]?.takeIf { it != JsonNull } ?: return null
+    return read(value) ?: throw IllegalArgumentException("\"$key\" can't be $value")
+}
+
+private fun JsonObject.obj(key: String): JsonObject? = typed(key) { it as? JsonObject }
+private fun JsonObject.array(key: String): JsonArray? = typed(key) { it as? JsonArray }
+private fun JsonObject.string(key: String): String? = typed(key) { value -> (value as? JsonPrimitive)?.takeIf { it.isString }?.content }
+private fun JsonObject.number(key: String): Double? = typed(key) { (it as? JsonPrimitive)?.doubleOrNull }
+private fun JsonObject.int(key: String): Int? = typed(key) { (it as? JsonPrimitive)?.intOrNull }
+private fun JsonObject.boolean(key: String): Boolean? = typed(key) { (it as? JsonPrimitive)?.booleanOrNull }
+
+private fun String.toHexNumber(digits: Int): Int =
+    takeIf { it.length == digits }?.let(::hex) ?: throw IllegalArgumentException("Not $digits hex digits: \"$this\"")
+
 private fun JsonObject.requireString(key: String): String =
     string(key) ?: throw IllegalArgumentException("Missing \"$key\" in $this")

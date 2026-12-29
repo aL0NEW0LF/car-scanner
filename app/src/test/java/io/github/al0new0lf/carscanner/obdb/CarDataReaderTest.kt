@@ -238,6 +238,28 @@ class CarDataReaderTest {
         assertEquals(CarDataSummary(answered = 1, refused = 0, notNow = 0, noAnswer = 0, skipped = 0, tooLong = 1), summary)
     }
 
+    /** The app's client may write, for clearing codes. The definitions are downloaded: they may not. */
+    @Test
+    fun definitionsNeverStartAProgrammingSession() = runBlocking {
+        val client = ObdClient(adapter, ObdOptions(allowWrites = true)).also { it.connect() }
+        fun abs(id: String, fields: String) = """{ "hdr": "760", "rax": "768", "cmd": {"22": "F197"}, "freq": 60, $fields
+            "signals": [{"id": "$id", "path": "Brakes", "name": "$id", "fmt": {"len": 56, "max": 0, "unit": "ascii"}}]}"""
+        val downloaded = SignalSet.parse(
+            """{ "commands": [${abs("A", """"din": "02",""")}, ${abs("B", """"dout": "82",""")}, ${abs("C", """"din": "85",""")},
+                ${abs("D", """"din": "4F",""")}, ${abs("E", """"din": 2,""")}, ${abs("F", "")}, ${abs("G", """"din": "03",""")}] }""",
+        )
+        val commands = readableCommands(downloaded, 2012, includeUnverified = true, categories = null)
+        assertEquals(listOf("F", "G"), commands.map { it.signals.single().id })
+        assertEquals(mapOf("Brakes" to 2), readableCategories(downloaded, 2012, includeUnverified = true))
+        assertEquals(listOf("F"), downloaded.commands.filter(::canReadLive).map { it.signals.single().id })
+        val pins = "ABCDEFG".mapIndexed { index, id -> LivePin(FIRST_LIVE_SIGNAL_KEY + index, id.toString()) }
+        assertEquals(listOf("F"), liveSignals(pins, downloaded, 2012, includeUnverified = true).map { it.signal.id })
+
+        adapter.sent.clear()
+        assertEquals(CarDataSummary(answered = 2, refused = 0, notNow = 0, noAnswer = 0, skipped = 0), readCarData(client, commands, CarDataMemory()) {})
+        assertEquals(listOf("22F197", "1003", "22F197"), adapter.sent.filterNot { it.startsWith("AT") })
+    }
+
     @Test
     fun saysWhatWasLeftOutBecauseOfTheAddresses() {
         assertEquals(

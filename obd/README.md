@@ -214,9 +214,11 @@ for (command in signalSet.commandsFor(modelYear = 2012)) {
 
 Decoding follows the OBDb's rules (bit offset and length, byte order, sign, scaling, limits, values
 marked unavailable, named states) and is checked against replies recorded by OBDb contributors. Only
-read services are sent (01, 21 and 22); a command that needs a diagnostic session gets it first, and
-the client's write guard still refuses the programming session. The VIN identifier (22 F190) is never
-read this way. `SignalCommand.refreshSeconds` says how often a value is worth reading again, and
+read services are sent (01, 21 and 22); a command that needs a diagnostic session gets it first. A file
+can't do more than read, even with `allowWrites = true`: the only sessions are those known to be for
+reading (01, 03, 81, 92, C0, and 00 to end one), and a command that names another, such as the
+programming one, has no `address`. The VIN identifier (22 F190) is never read this way.
+`SignalCommand.refreshSeconds` says how often a value is worth reading again, and
 `SignalCommand.debug` marks values the OBDb contributors are still verifying.
 
 OBDb data is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) by the OBDb
