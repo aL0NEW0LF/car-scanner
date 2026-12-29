@@ -51,6 +51,9 @@ public class ObdClient(
 
     private var bus = Bus.CAN_11
 
+    /** Whether the car is on CAN; known after [connect]. */
+    internal val isCan: Boolean get() = bus.isCan
+
     /** The adapter's number for the protocol in use, if it could tell. */
     private var protocolNumber: Char? = null
     private var headers = false
@@ -768,13 +771,13 @@ public class ObdClient(
         }
 
         /**
-         * A positive reply to [request]: service + 0x40, and for modes 01, 02 and 09 the same PID.
+         * A positive reply to [request]: service + 0x40, and for modes 01, 02, 06 and 09 the same PID.
          * Checking the PID also catches a reply that belongs to a different request.
          */
         fun EcuResponse.isPositiveFor(vararg request: Int): Boolean {
             if (data.firstOrNull() != request[0] + 0x40) return false
             return when (request[0]) {
-                0x01, 0x02, 0x09 -> request.size < 2 || data.getOrNull(1) == request[1]
+                0x01, 0x02, 0x06, 0x09 -> request.size < 2 || data.getOrNull(1) == request[1]
                 0x22 -> request.size < 3 || (data.getOrNull(1) == request[1] && data.getOrNull(2) == request[2])
                 // UDS sub-functions are echoed (the suppress-reply bit 80 is not).
                 0x10, 0x19, 0x3E -> request.size < 2 || data.getOrNull(1) == (request[1] and 0x7F)

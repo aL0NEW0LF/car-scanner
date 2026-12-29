@@ -30,7 +30,7 @@ class WriteGuardTest {
     )
 
     private val reads = listOf(
-        "0100", "010C", "02 0C 00", "03", "07", "09 02", "0A", "10 01", "10 03", "10 81", "10 83", "10 89", "18 00 FF 00", "19 02 FF",
+        "0100", "010C", "02 0C 00", "03", "06 00", "06 21", "07", "09 02", "0A", "10 01", "10 03", "10 81", "10 83", "10 89", "18 00 FF 00", "19 02 FF",
         "1A 90", "21 01", "22 F1 90", "33 01", "3A 01", "3E 00", "A9 81 12", "AA 01 01", "ATRV", "AT SH 7E0",
         "AT FC SD 30 00 00", "AT FC SD 12 30 08 00", "AT FC SD 00 30 00 00", // the last two with an address
         "AT CEA", "AT CEA 12", "AT CEA F1", "STDI", "STPRS", "STP 53", "STCAF 0", "STCAF 1, 12", "STCAF 2, F1",

@@ -40,8 +40,9 @@ public class SimulatedEcu(
             0x03 -> dtcReply(0x43, storedCodes)
             0x07 -> dtcReply(0x47, pendingCodes(nowMs))
             0x04 -> clearCodes(nowMs)
+            0x06 -> SimulatedMonitorTests.reply(request.drop(1), monitorStatus(nowMs), (storedCodes + pendingCodes(nowMs)).toSet())
             0x09 -> request.getOrNull(1)?.let { mode09(it) } ?: Reply.NoData
-            // 06, 0A (permanent codes)… not simulated: "service not supported".
+            // 05, 08, 0A (permanent codes) not simulated: "service not supported".
             else -> Reply.Negative(service, NRC_SERVICE_NOT_SUPPORTED)
         }
     }

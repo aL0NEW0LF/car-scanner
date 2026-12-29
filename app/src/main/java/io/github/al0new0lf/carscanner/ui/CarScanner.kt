@@ -16,6 +16,7 @@ import io.github.al0new0lf.carscanner.check.KM_WITH_MIL_ON_PID
 import io.github.al0new0lf.carscanner.check.MINUTES_SINCE_CLEAR_PID
 import io.github.al0new0lf.carscanner.check.UsedCarCheck
 import io.github.al0new0lf.carscanner.check.UsedCarReadings
+import io.github.al0new0lf.carscanner.check.readDetailedTests
 import io.github.al0new0lf.carscanner.check.usedCarReportText
 import io.github.al0new0lf.carscanner.obd.AdapterLink
 import io.github.al0new0lf.carscanner.obd.BATTERY_VOLTAGE
@@ -263,6 +264,7 @@ data class UiState(
     /** Last [HISTORY_WINDOW_MS] of numeric readings per PID, oldest first. */
     val history: Map<Int, List<Sample>> = emptyMap(),
     val dtc: DtcState = DtcState(),
+    val monitorTests: MonitorTestsState = MonitorTestsState(),
     val modules: ModulesState = ModulesState(),
     val carData: CarDataState = CarDataState(),
     val check: CheckState = CheckState(),
@@ -554,6 +556,7 @@ class CarScanner(private val app: Application) {
                         history = emptyMap(),
                         roundMs = null,
                         dtc = DtcState(),
+                        monitorTests = MonitorTestsState(),
                         modules = it.modules.copy(
                             checked = 0,
                             total = 0,
@@ -603,6 +606,7 @@ class CarScanner(private val app: Application) {
         connectJob?.cancel()
         reconnectJob?.cancel()
         moduleScanJob?.cancel()
+        monitorTests.stop()
         carDataJob?.cancel()
         checkJob?.cancel()
         finishRecording()
@@ -1001,6 +1005,7 @@ class CarScanner(private val app: Application) {
 
     /** Returns false if nothing was started, e.g. because the connection has just dropped. */
     fun clearTroubleCodes(): Boolean = launchDtcAction { session ->
+        monitorTests.forget() // The car resets them too.
         session.clearDiagnostics(onConnectionLost = { onConnectionLost(session) })
     }
 
@@ -1025,6 +1030,24 @@ class CarScanner(private val app: Application) {
             _state.update { it.copy(dtc = result) }
         }
         return true
+    }
+
+    // ---- Detailed self-test results (mode 06) ----
+
+    private val monitorTests = MonitorTestsReader(
+        scope,
+        onConnectionLost = ::onConnectionLost,
+        update = { change -> _state.update { it.copy(monitorTests = it.monitorTests.change()) } },
+    )
+
+    fun readMonitorTests() {
+        // Not while the codes are being cleared: the results would be from before.
+        if (_state.value.dtc.loading) return
+        monitorTests.read(session ?: return)
+    }
+
+    fun stopMonitorTests() {
+        monitorTests.stop()
     }
 
     // ---- Modules ----
@@ -1260,6 +1283,9 @@ class CarScanner(private val app: Application) {
                 updateCheck { copy(step = uiText(R.string.msg_check_step_self_tests)) }
                 val readiness = session.readReadiness()
                 val counters = session.readPids(CLEAR_COUNTER_PIDS.filter { it in session.supportedPids })
+                val detailedTests = session.readDetailedTests { done, total ->
+                    updateCheck { copy(step = uiText(R.string.detailed_tests_check_step, done, total)) }
+                }
                 var moduleScanProblem: UiText? = null
                 val moduleScan = try {
                     session.scanModulesWithReport(candidates) { checked, total ->
@@ -1284,6 +1310,7 @@ class CarScanner(private val app: Application) {
                     modules = moduleScan?.found,
                     uncheckedModules = moduleScan?.unanswered.orEmpty().filter { it.notChecked },
                     moduleScanProblem = moduleScanProblem,
+                    detailedTests = detailedTests,
                 )
                 val distanceUnit = _state.value.settings.units.distance
                 updateCheck { copy(result = UsedCarCheck(readings, LocalDateTime.now(), distanceUnit)) }
@@ -1309,7 +1336,7 @@ class CarScanner(private val app: Application) {
 
     /** The finished check as text for the share sheet, in the app's language; null if there is none. */
     fun usedCarReport(): String? =
-        _state.value.check.result?.let { usedCarReportText(it, appVersion(), ResourceStrings(app.resources)) }
+        _state.value.check.result?.let { usedCarReportText(it, appVersion(), ResourceStrings(app.resources), _state.value.settings.units) }
 
     private fun updateCheck(change: CheckState.() -> CheckState) {
         _state.update { it.copy(check = it.check.change()) }

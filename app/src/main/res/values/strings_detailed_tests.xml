@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Detailed self-test results (OBD mode 06): a card on the Codes tab (ui/screens/MonitorTestsCard.kt). -->
+    <string name="detailed_tests_title">Detailed test results</string>
+    <string name="detailed_tests_intro">What the car last measured in its self-tests, with the limits it uses. A weak part can show here before there is a fault code. For a while after the codes are cleared, some cars give 0 for tests that haven\'t run again.</string>
+    <string name="detailed_tests_read">Read test results</string>
+    <string name="detailed_tests_stop">Stop</string>
+    <string name="detailed_tests_listing">Asking the car which tests it has…</string>
+    <!-- %1$s: systems read so far, %2$s: systems in all. -->
+    <string name="detailed_tests_reading">Reading the results: %1$s of %2$s…</string>
+    <string name="detailed_tests_none">The car doesn\'t report detailed test results in the standard way. That is normal for cars that don\'t use CAN (many until about 2008).</string>
+    <!-- %1$s: number of results. -->
+    <string name="detailed_tests_failed_title">Outside the limits (%1$s)</string>
+    <string name="detailed_tests_failed_hint">Not a fault code by itself: the car usually wants to see a problem more than once before it sets one.</string>
+    <string name="detailed_tests_close_title">Close to a limit (%1$s)</string>
+    <string name="detailed_tests_close_hint">Within the limits, so not a fault. It can be normal for this car. Read again in a few weeks to see whether it changes.</string>
+    <string name="detailed_tests_none_outside">No result is outside its limits or close to one.</string>
+    <string name="detailed_tests_no_result">There is no result to compare with limits yet.</string>
+    <!-- %1$s: list of systems. -->
+    <string name="detailed_tests_unread">Couldn\'t be read: %1$s</string>
+    <plurals name="detailed_tests_show_others">
+        <item quantity="one">Show %1$s other result</item>
+        <item quantity="other">Show %1$s other results</item>
+    </plurals>
+    <string name="detailed_tests_hide_others">Hide the other results</string>
+    <string name="detailed_tests_not_run">Not run yet</string>
+    <string name="detailed_tests_raw">Raw number, unit unknown</string>
+
+    <!-- What the car allows. %1$s: a value with its unit, or a range such as "2 – 30 Ω". -->
+    <string name="detailed_tests_between">Allowed: %1$s</string>
+    <string name="detailed_tests_at_least">At least %1$s</string>
+    <string name="detailed_tests_at_most">At most %1$s</string>
+    <string name="detailed_tests_no_limits">No usable limits</string>
+
+    <!-- The systems tested. The English texts are the library\'s (MonitorTestNames). -->
+    <string name="detailed_tests_o2_sensor">Oxygen sensor, bank %1$s, sensor %2$s</string>
+    <string name="detailed_tests_o2_heater">Oxygen sensor heater, bank %1$s, sensor %2$s</string>
+    <string name="detailed_tests_catalyst">Catalyst, bank %1$s</string>
+    <string name="detailed_tests_heated_catalyst">Heated catalyst, bank %1$s</string>
+    <string name="detailed_tests_egr">EGR, bank %1$s</string>
+    <string name="detailed_tests_vvt">Valve timing (VVT), bank %1$s</string>
+    <string name="detailed_tests_evap_cap">Fuel vapour leak (EVAP), cap off or 3.8 mm</string>
+    <!-- %1$s: the smallest hole the test looks for, in mm. -->
+    <string name="detailed_tests_evap_leak">Fuel vapour leak (EVAP), %1$s mm</string>
+    <string name="detailed_tests_purge_flow">Fuel vapour purge flow</string>
+    <string name="detailed_tests_secondary_air">Secondary air %1$s</string>
+    <string name="detailed_tests_fuel_system">Fuel system, bank %1$s</string>
+    <string name="detailed_tests_boost">Boost pressure, bank %1$s</string>
+    <string name="detailed_tests_nox_trap">NOx trap, bank %1$s</string>
+    <string name="detailed_tests_nox_catalyst">NOx catalyst, bank %1$s</string>
+    <string name="detailed_tests_misfires_all">Misfires, all cylinders</string>
+    <string name="detailed_tests_misfires_cylinder">Misfires, cylinder %1$s</string>
+    <string name="detailed_tests_particulate_filter">Particulate filter, bank %1$s</string>
+    <!-- Defined by the car maker. %1$s: its number, such as E1. -->
+    <string name="detailed_tests_monitor_number">System %1$s (defined by the car maker)</string>
+    <!-- %1$s and %2$s: the first and last number, such as 21 and 40. -->
+    <string name="detailed_tests_range">systems %1$s to %2$s</string>
+    <!-- %1$s: a system, %2$s: the address of the engine computer (or another) it belongs to, such as 7E8. -->
+    <string name="detailed_tests_name_with_ecu" translatable="false">%1$s (%2$s)</string>
+
+    <!-- What a test measures. The English texts are the library\'s, too. -->
+    <string name="detailed_tests_test_rich_lean_voltage">Voltage taken as the change from rich to lean</string>
+    <string name="detailed_tests_test_lean_rich_voltage">Voltage taken as the change from lean to rich</string>
+    <string name="detailed_tests_test_low_switch_voltage">Low voltage the switching time is measured from</string>
+    <string name="detailed_tests_test_high_switch_voltage">High voltage the switching time is measured from</string>
+    <string name="detailed_tests_test_rich_lean_time">Switching time, rich to lean</string>
+    <string name="detailed_tests_test_lean_rich_time">Switching time, lean to rich</string>
+    <string name="detailed_tests_test_lowest_voltage">Lowest voltage</string>
+    <string name="detailed_tests_test_highest_voltage">Highest voltage</string>
+    <string name="detailed_tests_test_between_switches">Time between two switches</string>
+    <string name="detailed_tests_test_period">Length of a full cycle</string>
+    <string name="detailed_tests_test_misfire_average">Average over the last 10 trips</string>
+    <string name="detailed_tests_test_misfire_trip">This trip or the last one</string>
+    <!-- Defined by the car maker. %1$s: its number, such as 81. -->
+    <string name="detailed_tests_test_number">Test %1$s</string>
+
+    <!-- Used-car check (check/DetailedTests.kt). -->
+    <!-- %1$s: systems read so far, %2$s: systems in all. -->
+    <string name="detailed_tests_check_step">Reading the detailed test results: %1$s of %2$s…</string>
+    <plurals name="detailed_tests_check_failed">
+        <item quantity="one">%1$s detailed test result is outside its limits</item>
+        <item quantity="other">%1$s detailed test results are outside their limits</item>
+    </plurals>
+    <!-- %1$s: list of systems. -->
+    <string name="detailed_tests_check_failed_detail">%1$s. This can mean a fault that doesn\'t have a code yet, or no longer has one. If the codes were just cleared, it can also be a test that hasn\'t run again. Have it looked into.</string>
+    <plurals name="detailed_tests_check_close">
+        <item quantity="one">%1$s detailed test result is close to a limit</item>
+        <item quantity="other">%1$s detailed test results are close to a limit</item>
+    </plurals>
+    <string name="detailed_tests_check_close_detail">%1$s. Within the limits, so not a fault, and it can be normal for this car.</string>
+    <plurals name="detailed_tests_check_within">
+        <item quantity="one">%1$s detailed test result is within its limits</item>
+        <item quantity="other">%1$s detailed test results are within their limits</item>
+    </plurals>
+    <string name="detailed_tests_check_within_detail">None is outside. These are the engine computer\'s own measurements, compared with its own limits.</string>
+    <string name="detailed_tests_check_not_run_title">The detailed tests have no result yet</string>
+    <string name="detailed_tests_check_not_run_detail">They haven\'t run since the codes were last cleared or the battery was disconnected.</string>
+    <string name="detailed_tests_check_none_title">The car reports no detailed test results</string>
+    <string name="detailed_tests_check_none_detail">Many cars don\'t. The fault codes and self-tests are what this check goes by.</string>
+    <string name="detailed_tests_check_unread_title">Some detailed test results couldn\'t be read</string>
+    <!-- %1$s: list of systems. -->
+    <string name="detailed_tests_check_unread_detail">One of these may be outside its limits: %1$s. Run the check again.</string>
+    <!-- %1$s: the reason, such as "the adapter didn\'t finish its reply". -->
+    <string name="detailed_tests_check_problem">Reading them failed: %1$s. Run the check again.</string>
+    <!-- Heading in the shared report, above the results outside their limits or close to one. -->
+    <string name="detailed_tests_report_title">Detailed test results to look at</string>
+    <!-- %1$s: system, %2$s: test, %3$s: value, %4$s: limits. -->
+    <string name="detailed_tests_report_line">%1$s, %2$s: %3$s (%4$s)</string>
+</resources>

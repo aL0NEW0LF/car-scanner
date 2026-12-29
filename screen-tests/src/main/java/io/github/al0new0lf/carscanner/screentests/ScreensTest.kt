@@ -68,6 +68,12 @@ class ScreensTest {
             scrollTo("Check-engine light ON.*")
         }
 
+        step("Codes: the detailed test results are read with their own button") {
+            scrollTo("Read test results")
+            tap("Read test results")
+            scrollTo("Show \\d+ other results") // the last line, below the ones that matter
+        }
+
         step("Modules: the scan finds some, with fault codes") {
             openTab("Modules")
             tap("Scan for modules")

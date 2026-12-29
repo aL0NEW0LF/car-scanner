@@ -28,7 +28,8 @@ later.
 - **Live**: a dashboard of live values with round gauges and live charts. Choose and reorder the
   tiles.
 - **Codes**: stored, pending and permanent fault codes, with descriptions; clearing asks for
-  confirmation first.
+  confirmation first. On CAN cars that report them, also the detailed self-test results (what the car
+  measured, with its limits), which can show a part getting weak before there is a code.
 - **Modules**: scans for the car's modules (engine, gearbox, ABS, airbag…) at the standard OBD
   addresses and any address pairs you add, and shows what each one says about itself and its fault
   codes. Reading only.
