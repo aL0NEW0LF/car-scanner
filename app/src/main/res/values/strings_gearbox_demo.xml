@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A demo adapter (the simulator's GEARBOX_FAULT), matched in LibraryText.kt. -->
+<resources>
+    <string name="demo_gearbox_fault">Demo · gearbox fault</string>
+    <string name="demo_gearbox_fault_description">The Ibiza with nothing wrong in its engine: the gearbox ECU turned on the check-engine light, with 1 stored + 1 pending fault code of its own</string>
+</resources>

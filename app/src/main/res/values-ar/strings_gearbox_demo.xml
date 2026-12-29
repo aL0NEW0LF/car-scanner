@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A demo adapter (the simulator's GEARBOX_FAULT), matched in LibraryText.kt. -->
+<resources>
+    <string name="demo_gearbox_fault">تجريبي · عطل في علبة التروس</string>
+    <string name="demo_gearbox_fault_description">سيارة Ibiza نفسها ومحركها بلا أعطال: وحدة تحكم علبة التروس هي التي أضاءت ضوء فحص المحرك، ولديها رمز عطل مخزَّن واحد + رمز معلَّق واحد</string>
+</resources>
