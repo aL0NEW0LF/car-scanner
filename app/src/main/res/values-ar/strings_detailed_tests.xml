@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Detailed self-test results (OBD mode 06): a card on the Codes tab (ui/screens/MonitorTestsCard.kt). -->
+    <string name="detailed_tests_title">نتائج الاختبارات المفصَّلة</string>
+    <string name="detailed_tests_intro">آخر ما قاسته السيارة في اختباراتها الذاتية، مع الحدود التي تعتمدها. قد يظهر ضعف قطعة ما هنا قبل ظهور رمز عطل. لفترة بعد مسح الرموز، تعطي بعض السيارات القيمة 0 للاختبارات التي لم تُجرَ من جديد.</string>
+    <string name="detailed_tests_read">قراءة نتائج الاختبارات</string>
+    <string name="detailed_tests_stop">إيقاف</string>
+    <string name="detailed_tests_listing">سؤال السيارة عن الاختبارات المتوفرة لديها…</string>
+    <!-- %1$s: systems read so far, %2$s: systems in all. -->
+    <string name="detailed_tests_reading">قراءة النتائج: %1$s من %2$s…</string>
+    <string name="detailed_tests_none">لا تُبلغ السيارة عن نتائج اختبارات مفصَّلة بالطريقة القياسية. هذا طبيعي في السيارات التي لا تستخدم CAN (كثير منها حتى نحو عام 2008).</string>
+    <!-- %1$s: number of results. -->
+    <string name="detailed_tests_failed_title">خارج الحدود (%1$s)</string>
+    <string name="detailed_tests_failed_hint">ليست رمز عطل بحد ذاتها: عادةً ما تنتظر السيارة تكرار المشكلة قبل أن تسجّل رمزًا.</string>
+    <string name="detailed_tests_close_title">قريبة من أحد الحدود (%1$s)</string>
+    <string name="detailed_tests_close_hint">ضمن الحدود، فهي ليست عطلًا. قد يكون هذا طبيعيًا في هذه السيارة. أعد القراءة بعد بضعة أسابيع لترى هل تتغيّر.</string>
+    <string name="detailed_tests_none_outside">لا توجد نتيجة خارج حدودها أو قريبة منها.</string>
+    <string name="detailed_tests_no_result">لا توجد بعد نتيجة يمكن مقارنتها بحدود.</string>
+    <!-- %1$s: list of systems. -->
+    <string name="detailed_tests_unread">تعذّرت قراءة: %1$s</string>
+    <plurals name="detailed_tests_show_others">
+        <item quantity="zero">لا نتائج أخرى</item>
+        <item quantity="one">عرض نتيجة أخرى واحدة</item>
+        <item quantity="two">عرض نتيجتين أخريين</item>
+        <item quantity="few">عرض %1$s نتائج أخرى</item>
+        <item quantity="many">عرض %1$s نتيجة أخرى</item>
+        <item quantity="other">عرض %1$s نتيجة أخرى</item>
+    </plurals>
+    <string name="detailed_tests_hide_others">إخفاء النتائج الأخرى</string>
+    <string name="detailed_tests_not_run">لم يُجرَ بعد</string>
+    <string name="detailed_tests_raw">رقم خام، الوحدة غير معروفة</string>
+
+    <!-- What the car allows. %1$s: a value with its unit, or a range such as "2 – 30 Ω". -->
+    <string name="detailed_tests_between">المسموح: %1$s</string>
+    <string name="detailed_tests_at_least">%1$s على الأقل</string>
+    <string name="detailed_tests_at_most">%1$s على الأكثر</string>
+    <string name="detailed_tests_no_limits">لا حدود صالحة للمقارنة</string>
+
+    <!-- The systems tested. The English texts are the library\'s (MonitorTestNames). -->
+    <string name="detailed_tests_o2_sensor">حساس الأكسجين، الصف %1$s، الحساس %2$s</string>
+    <string name="detailed_tests_o2_heater">سخّان حساس الأكسجين، الصف %1$s، الحساس %2$s</string>
+    <string name="detailed_tests_catalyst">المحفِّز، الصف %1$s</string>
+    <string name="detailed_tests_heated_catalyst">المحفِّز المسخَّن، الصف %1$s</string>
+    <string name="detailed_tests_egr">نظام EGR، الصف %1$s</string>
+    <string name="detailed_tests_vvt">توقيت الصمامات (VVT)، الصف %1$s</string>
+    <string name="detailed_tests_evap_cap">تسرّب أبخرة الوقود (EVAP)، الغطاء مفقود أو 3.8 مم</string>
+    <!-- %1$s: the smallest hole the test looks for, in mm. -->
+    <string name="detailed_tests_evap_leak">تسرّب أبخرة الوقود (EVAP)، %1$s مم</string>
+    <string name="detailed_tests_purge_flow">تدفّق تصريف أبخرة الوقود</string>
+    <string name="detailed_tests_secondary_air">الهواء الثانوي %1$s</string>
+    <string name="detailed_tests_fuel_system">نظام الوقود، الصف %1$s</string>
+    <string name="detailed_tests_boost">ضغط الشحن، الصف %1$s</string>
+    <string name="detailed_tests_nox_trap">مصيدة NOx، الصف %1$s</string>
+    <string name="detailed_tests_nox_catalyst">محفِّز NOx، الصف %1$s</string>
+    <string name="detailed_tests_misfires_all">تعثُّر الاحتراق، كل الأسطوانات</string>
+    <string name="detailed_tests_misfires_cylinder">تعثُّر الاحتراق، الأسطوانة %1$s</string>
+    <string name="detailed_tests_particulate_filter">مرشِّح الجسيمات، الصف %1$s</string>
+    <!-- Defined by the car maker. %1$s: its number, such as E1. -->
+    <string name="detailed_tests_monitor_number">النظام %1$s (تحدّده الشركة المصنّعة)</string>
+    <!-- %1$s and %2$s: the first and last number, such as 21 and 40. -->
+    <string name="detailed_tests_range">الأنظمة من %1$s إلى %2$s</string>
+
+    <!-- What a test measures. The English texts are the library\'s, too. -->
+    <string name="detailed_tests_test_rich_lean_voltage">الجهد المعتمد للانتقال من خليط غني إلى فقير</string>
+    <string name="detailed_tests_test_lean_rich_voltage">الجهد المعتمد للانتقال من خليط فقير إلى غني</string>
+    <string name="detailed_tests_test_low_switch_voltage">الجهد المنخفض المعتمد لقياس زمن الانتقال</string>
+    <string name="detailed_tests_test_high_switch_voltage">الجهد المرتفع المعتمد لقياس زمن الانتقال</string>
+    <string name="detailed_tests_test_rich_lean_time">زمن الانتقال من غني إلى فقير</string>
+    <string name="detailed_tests_test_lean_rich_time">زمن الانتقال من فقير إلى غني</string>
+    <string name="detailed_tests_test_lowest_voltage">أدنى جهد</string>
+    <string name="detailed_tests_test_highest_voltage">أعلى جهد</string>
+    <string name="detailed_tests_test_between_switches">الزمن بين انتقالين</string>
+    <string name="detailed_tests_test_period">مدة دورة كاملة</string>
+    <string name="detailed_tests_test_misfire_average">متوسط آخر 10 رحلات</string>
+    <string name="detailed_tests_test_misfire_trip">هذه الرحلة أو الأخيرة</string>
+    <!-- Defined by the car maker. %1$s: its number, such as 81. -->
+    <string name="detailed_tests_test_number">الاختبار %1$s</string>
+
+    <!-- Used-car check (check/DetailedTests.kt). -->
+    <!-- %1$s: systems read so far, %2$s: systems in all. -->
+    <string name="detailed_tests_check_step">قراءة نتائج الاختبارات المفصَّلة: %1$s من %2$s…</string>
+    <plurals name="detailed_tests_check_failed">
+        <item quantity="zero">لا نتائج اختبارات مفصَّلة خارج الحدود</item>
+        <item quantity="one">نتيجة اختبار مفصَّل واحدة خارج حدودها</item>
+        <item quantity="two">نتيجتا اختبارين مفصَّلين خارج حدودهما</item>
+        <item quantity="few">%1$s نتائج اختبارات مفصَّلة خارج حدودها</item>
+        <item quantity="many">%1$s نتيجة اختبار مفصَّل خارج حدودها</item>
+        <item quantity="other">%1$s نتيجة اختبار مفصَّل خارج حدودها</item>
+    </plurals>
+    <!-- %1$s: list of systems. -->
+    <string name="detailed_tests_check_failed_detail">%1$s. قد يعني هذا عطلًا لا رمز له بعد، أو لم يعد له رمز. وإذا مُسحت الرموز للتو، فقد يكون أيضًا اختبارًا لم يُجرَ من جديد. اطلب فحص ذلك.</string>
+    <plurals name="detailed_tests_check_close">
+        <item quantity="zero">لا نتائج اختبارات مفصَّلة قريبة من الحدود</item>
+        <item quantity="one">نتيجة اختبار مفصَّل واحدة قريبة من أحد الحدود</item>
+        <item quantity="two">نتيجتا اختبارين مفصَّلين قريبتان من أحد الحدود</item>
+        <item quantity="few">%1$s نتائج اختبارات مفصَّلة قريبة من أحد الحدود</item>
+        <item quantity="many">%1$s نتيجة اختبار مفصَّل قريبة من أحد الحدود</item>
+        <item quantity="other">%1$s نتيجة اختبار مفصَّل قريبة من أحد الحدود</item>
+    </plurals>
+    <string name="detailed_tests_check_close_detail">%1$s. ضمن الحدود، فهي ليست عطلًا، وقد يكون هذا طبيعيًا في هذه السيارة.</string>
+    <plurals name="detailed_tests_check_within">
+        <item quantity="zero">لا نتائج اختبارات مفصَّلة ضمن الحدود</item>
+        <item quantity="one">نتيجة اختبار مفصَّل واحدة ضمن حدودها</item>
+        <item quantity="two">نتيجتا اختبارين مفصَّلين ضمن حدودهما</item>
+        <item quantity="few">%1$s نتائج اختبارات مفصَّلة ضمن حدودها</item>
+        <item quantity="many">%1$s نتيجة اختبار مفصَّل ضمن حدودها</item>
+        <item quantity="other">%1$s نتيجة اختبار مفصَّل ضمن حدودها</item>
+    </plurals>
+    <string name="detailed_tests_check_within_detail">لا توجد نتيجة خارج الحدود. هذه قياسات وحدة التحكم في المحرك نفسها، مقارنةً بحدودها هي.</string>
+    <string name="detailed_tests_check_not_run_title">لا نتائج بعد للاختبارات المفصَّلة</string>
+    <string name="detailed_tests_check_not_run_detail">لم تُجرَ منذ آخر مسح للرموز أو فصل للبطارية.</string>
+    <string name="detailed_tests_check_none_title">لا تُبلغ السيارة عن نتائج اختبارات مفصَّلة</string>
+    <string name="detailed_tests_check_none_detail">هذا حال كثير من السيارات. يعتمد هذا الفحص على رموز الأعطال والاختبارات الذاتية.</string>
+    <string name="detailed_tests_check_unread_title">تعذّرت قراءة بعض نتائج الاختبارات المفصَّلة</string>
+    <!-- %1$s: list of systems. -->
+    <string name="detailed_tests_check_unread_detail">قد تكون إحداها خارج حدودها: %1$s. أعد الفحص.</string>
+    <!-- %1$s: the reason, such as "the adapter didn\'t finish its reply". -->
+    <string name="detailed_tests_check_problem">فشلت قراءتها: %1$s. أعد الفحص.</string>
+    <!-- Heading in the shared report, above the results outside their limits or close to one. -->
+    <string name="detailed_tests_report_title">نتائج اختبارات مفصَّلة تستحق النظر</string>
+    <!-- %1$s: system, %2$s: test, %3$s: value, %4$s: limits. -->
+    <string name="detailed_tests_report_line">%1$s، %2$s: %3$s (%4$s)</string>
+</resources>

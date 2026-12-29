@@ -195,6 +195,9 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel()) {
                     connected = state.connection is ConnectionState.Connected,
                     onRead = scanner::readTroubleCodes,
                     onClear = scanner::clearTroubleCodes,
+                    tests = state.monitorTests,
+                    onReadTests = scanner::readMonitorTests,
+                    onStopTests = scanner::stopMonitorTests,
                     modifier = contentModifier,
                 )
                 AppTab.Modules -> ModulesScreen(

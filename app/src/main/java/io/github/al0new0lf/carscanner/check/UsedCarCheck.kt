@@ -5,6 +5,7 @@ import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.DistanceUnit
 import io.github.al0new0lf.carscanner.ui.StringSource
 import io.github.al0new0lf.carscanner.ui.UiText
+import io.github.al0new0lf.carscanner.ui.Units
 import io.github.al0new0lf.carscanner.ui.dtcStatusLabels
 import io.github.al0new0lf.carscanner.ui.formatModuleAddress
 import io.github.al0new0lf.carscanner.ui.monitorLabel
@@ -56,6 +57,8 @@ data class UsedCarReadings(
     val moduleScanProblem: UiText? = null,
     /** Addresses the adapter failed to check: there may be a module with fault codes there. */
     val uncheckedModules: List<UnansweredModule> = emptyList(),
+    /** Null if the check didn't ask for them. */
+    val detailedTests: DetailedTests? = null,
 )
 
 enum class Severity(val symbol: String) {
@@ -156,10 +159,11 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
     addAll(clearFindings(r, distanceUnit))
     readiness?.let { addAll(readinessFindings(it)) }
         ?: add(notRead(uiText(R.string.check_readiness_missing_title), uiText(R.string.check_readiness_missing_detail)))
+    r.detailedTests?.let { addAll(detailedTestFindings(it)) }
     addAll(moduleFindings(r))
 }.sortedWith(compareBy({ it.severity.ordinal }, { !it.incomplete }))
 
-private fun notRead(title: UiText, detail: UiText) = Finding(Severity.Info, title, detail, incomplete = true)
+internal fun notRead(title: UiText, detail: UiText) = Finding(Severity.Info, title, detail, incomplete = true)
 
 private fun clearFindings(r: UsedCarReadings, distanceUnit: DistanceUnit): List<Finding> {
     val km = r.readiness?.kmSinceClear
@@ -313,7 +317,12 @@ private fun describeModuleCode(code: UdsTroubleCode): UiText {
  * The check as plain text in the user's language, to share with a mechanic or keep. Leaves out the
  * VIN: it identifies the car's owner, and whoever reads the report can see it on the car.
  */
-fun usedCarReportText(check: UsedCarCheck, appVersion: String, strings: StringSource): String = buildString {
+fun usedCarReportText(
+    check: UsedCarCheck,
+    appVersion: String,
+    strings: StringSource,
+    units: Units = Units(distance = check.distanceUnit),
+): String = buildString {
     fun words(text: UiText) = text.resolve(strings)
     fun words(@StringRes id: Int, vararg args: Any) = words(uiText(id, *args))
 
@@ -339,6 +348,11 @@ fun usedCarReportText(check: UsedCarCheck, appVersion: String, strings: StringSo
         appendLine()
         appendLine(words(R.string.check_report_self_tests, supported.count { it.status == MonitorStatus.Complete }, supported.size))
         supported.forEach { appendLine("  ${if (it.status == MonitorStatus.Complete) "✓" else "…"} ${words(monitorLabel(it.name))}") }
+    }
+    r.detailedTests?.let { detailedTestReport(it, units) }?.takeIf { it.isNotEmpty() }?.let { lines ->
+        appendLine()
+        appendLine(words(R.string.detailed_tests_report_title))
+        lines.forEach { appendLine("  ${words(it)}") }
     }
     sinceClear(r.readiness?.kmSinceClear, r.readiness?.warmUpsSinceClear, r.minutesSinceClear, check.distanceUnit)?.let {
         appendLine()

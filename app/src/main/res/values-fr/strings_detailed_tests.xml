@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Detailed self-test results (OBD mode 06): a card on the Codes tab (ui/screens/MonitorTestsCard.kt). -->
+    <string name="detailed_tests_title">Résultats détaillés des tests</string>
+    <string name="detailed_tests_intro">Les dernières mesures de la voiture lors de ses autotests, avec les limites qu’elle applique. Une pièce affaiblie peut se voir ici avant l’apparition d’un code défaut. Pendant un temps après l’effacement des codes, certaines voitures donnent 0 pour les tests qui n’ont pas encore été refaits.</string>
+    <string name="detailed_tests_read">Lire les résultats</string>
+    <string name="detailed_tests_stop">Arrêter</string>
+    <string name="detailed_tests_listing">Recherche des tests de la voiture…</string>
+    <!-- %1$s: systems read so far, %2$s: systems in all. -->
+    <string name="detailed_tests_reading">Lecture des résultats\u00A0: %1$s sur %2$s…</string>
+    <string name="detailed_tests_none">La voiture ne donne pas de résultats de tests détaillés sous forme standard. C’est normal pour les voitures qui n’utilisent pas le CAN (beaucoup jusque vers 2008).</string>
+    <!-- %1$s: number of results. -->
+    <string name="detailed_tests_failed_title">Hors limites (%1$s)</string>
+    <string name="detailed_tests_failed_hint">Ce n’est pas un code défaut en soi\u00A0: en général, la voiture attend de voir un problème plusieurs fois avant d’en enregistrer un.</string>
+    <string name="detailed_tests_close_title">Proche d’une limite (%1$s)</string>
+    <string name="detailed_tests_close_hint">Dans les limites, donc pas un défaut. Cela peut être normal pour cette voiture. Relisez dans quelques semaines pour voir si la valeur évolue.</string>
+    <string name="detailed_tests_none_outside">Aucun résultat n’est hors limites ni proche d’une limite.</string>
+    <string name="detailed_tests_no_result">Il n’y a pas encore de résultat à comparer à des limites.</string>
+    <!-- %1$s: list of systems. -->
+    <string name="detailed_tests_unread">Lecture impossible\u00A0: %1$s</string>
+    <plurals name="detailed_tests_show_others">
+        <item quantity="one">Afficher %1$s autre résultat</item>
+        <item quantity="many">Afficher %1$s autres résultats</item>
+        <item quantity="other">Afficher %1$s autres résultats</item>
+    </plurals>
+    <string name="detailed_tests_hide_others">Masquer les autres résultats</string>
+    <string name="detailed_tests_not_run">Pas encore effectué</string>
+    <string name="detailed_tests_raw">Nombre brut, unité inconnue</string>
+
+    <!-- What the car allows. %1$s: a value with its unit, or a range such as "2 – 30 Ω". -->
+    <string name="detailed_tests_between">Autorisé\u00A0: %1$s</string>
+    <string name="detailed_tests_at_least">Au moins %1$s</string>
+    <string name="detailed_tests_at_most">Au plus %1$s</string>
+    <string name="detailed_tests_no_limits">Pas de limites exploitables</string>
+
+    <!-- The systems tested. The English texts are the library\'s (MonitorTestNames). -->
+    <string name="detailed_tests_o2_sensor">Sonde lambda, banc %1$s, sonde %2$s</string>
+    <string name="detailed_tests_o2_heater">Chauffage de sonde lambda, banc %1$s, sonde %2$s</string>
+    <string name="detailed_tests_catalyst">Catalyseur, banc %1$s</string>
+    <string name="detailed_tests_heated_catalyst">Catalyseur chauffé, banc %1$s</string>
+    <string name="detailed_tests_egr">EGR, banc %1$s</string>
+    <string name="detailed_tests_vvt">Calage variable (VVT), banc %1$s</string>
+    <string name="detailed_tests_evap_cap">Fuite de vapeurs de carburant (EVAP), bouchon absent ou 3.8 mm</string>
+    <!-- %1$s: the smallest hole the test looks for, in mm. -->
+    <string name="detailed_tests_evap_leak">Fuite de vapeurs de carburant (EVAP), %1$s mm</string>
+    <string name="detailed_tests_purge_flow">Débit de purge des vapeurs de carburant</string>
+    <string name="detailed_tests_secondary_air">Air secondaire %1$s</string>
+    <string name="detailed_tests_fuel_system">Système de carburant, banc %1$s</string>
+    <string name="detailed_tests_boost">Pression de suralimentation, banc %1$s</string>
+    <string name="detailed_tests_nox_trap">Piège à NOx, banc %1$s</string>
+    <string name="detailed_tests_nox_catalyst">Catalyseur NOx, banc %1$s</string>
+    <string name="detailed_tests_misfires_all">Ratés d’allumage, tous les cylindres</string>
+    <string name="detailed_tests_misfires_cylinder">Ratés d’allumage, cylindre %1$s</string>
+    <string name="detailed_tests_particulate_filter">Filtre à particules, banc %1$s</string>
+    <!-- Defined by the car maker. %1$s: its number, such as E1. -->
+    <string name="detailed_tests_monitor_number">Système %1$s (défini par le constructeur)</string>
+    <!-- %1$s and %2$s: the first and last number, such as 21 and 40. -->
+    <string name="detailed_tests_range">systèmes %1$s à %2$s</string>
+
+    <!-- What a test measures. The English texts are the library\'s, too. -->
+    <string name="detailed_tests_test_rich_lean_voltage">Tension retenue pour le passage de riche à pauvre</string>
+    <string name="detailed_tests_test_lean_rich_voltage">Tension retenue pour le passage de pauvre à riche</string>
+    <string name="detailed_tests_test_low_switch_voltage">Tension basse pour mesurer le temps de basculement</string>
+    <string name="detailed_tests_test_high_switch_voltage">Tension haute pour mesurer le temps de basculement</string>
+    <string name="detailed_tests_test_rich_lean_time">Temps de basculement, de riche à pauvre</string>
+    <string name="detailed_tests_test_lean_rich_time">Temps de basculement, de pauvre à riche</string>
+    <string name="detailed_tests_test_lowest_voltage">Tension la plus basse</string>
+    <string name="detailed_tests_test_highest_voltage">Tension la plus haute</string>
+    <string name="detailed_tests_test_between_switches">Temps entre deux basculements</string>
+    <string name="detailed_tests_test_period">Durée d’un cycle complet</string>
+    <string name="detailed_tests_test_misfire_average">Moyenne des 10 derniers trajets</string>
+    <string name="detailed_tests_test_misfire_trip">Ce trajet ou le dernier</string>
+    <!-- Defined by the car maker. %1$s: its number, such as 81. -->
+    <string name="detailed_tests_test_number">Test %1$s</string>
+
+    <!-- Used-car check (check/DetailedTests.kt). -->
+    <!-- %1$s: systems read so far, %2$s: systems in all. -->
+    <string name="detailed_tests_check_step">Lecture des résultats détaillés des tests\u00A0: %1$s sur %2$s…</string>
+    <plurals name="detailed_tests_check_failed">
+        <item quantity="one">%1$s résultat de test détaillé est hors limites</item>
+        <item quantity="many">%1$s résultats de tests détaillés sont hors limites</item>
+        <item quantity="other">%1$s résultats de tests détaillés sont hors limites</item>
+    </plurals>
+    <!-- %1$s: list of systems. -->
+    <string name="detailed_tests_check_failed_detail">%1$s. Il peut s’agir d’un défaut qui n’a pas encore de code, ou qui n’en a plus. Si les codes viennent d’être effacés, c’est peut-être aussi un test qui n’a pas encore été refait. Faites vérifier ce point.</string>
+    <plurals name="detailed_tests_check_close">
+        <item quantity="one">%1$s résultat de test détaillé est proche d’une limite</item>
+        <item quantity="many">%1$s résultats de tests détaillés sont proches d’une limite</item>
+        <item quantity="other">%1$s résultats de tests détaillés sont proches d’une limite</item>
+    </plurals>
+    <string name="detailed_tests_check_close_detail">%1$s. Dans les limites, donc pas un défaut, et cela peut être normal pour cette voiture.</string>
+    <plurals name="detailed_tests_check_within">
+        <item quantity="one">%1$s résultat de test détaillé est dans les limites</item>
+        <item quantity="many">%1$s résultats de tests détaillés sont dans les limites</item>
+        <item quantity="other">%1$s résultats de tests détaillés sont dans les limites</item>
+    </plurals>
+    <string name="detailed_tests_check_within_detail">Aucun n’est hors limites. Ce sont les mesures du calculateur moteur, comparées à ses propres limites.</string>
+    <string name="detailed_tests_check_not_run_title">Les tests détaillés n’ont pas encore de résultat</string>
+    <string name="detailed_tests_check_not_run_detail">Ils n’ont pas été effectués depuis le dernier effacement des codes ou le débranchement de la batterie.</string>
+    <string name="detailed_tests_check_none_title">La voiture ne donne pas de résultats de tests détaillés</string>
+    <string name="detailed_tests_check_none_detail">C’est le cas de beaucoup de voitures. Ce contrôle s’appuie sur les codes défaut et les autotests.</string>
+    <string name="detailed_tests_check_unread_title">Certains résultats de tests détaillés n’ont pas pu être lus</string>
+    <!-- %1$s: list of systems. -->
+    <string name="detailed_tests_check_unread_detail">L’un d’eux est peut-être hors limites\u00A0: %1$s. Relancez le contrôle.</string>
+    <!-- %1$s: the reason, such as "the adapter didn\'t finish its reply". -->
+    <string name="detailed_tests_check_problem">La lecture a échoué\u00A0: %1$s. Relancez le contrôle.</string>
+    <!-- Heading in the shared report, above the results outside their limits or close to one. -->
+    <string name="detailed_tests_report_title">Résultats de tests détaillés à examiner</string>
+    <!-- %1$s: system, %2$s: test, %3$s: value, %4$s: limits. -->
+    <string name="detailed_tests_report_line">%1$s, %2$s\u00A0: %3$s (%4$s)</string>
+</resources>

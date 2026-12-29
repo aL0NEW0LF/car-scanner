@@ -37,6 +37,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.ui.text.style.TextAlign
 import io.github.al0new0lf.carscanner.ui.DtcState
 import io.github.al0new0lf.carscanner.ui.LocalUnits
+import io.github.al0new0lf.carscanner.ui.MonitorTestsState
 import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.liveReading
@@ -52,6 +53,9 @@ fun DtcScreen(
     connected: Boolean,
     onRead: () -> Unit,
     onClear: () -> Boolean,
+    tests: MonitorTestsState,
+    onReadTests: () -> Unit,
+    onStopTests: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirmClear by remember { mutableStateOf(false) }
@@ -109,6 +113,7 @@ fun DtcScreen(
                 )
             }
         }
+        item { MonitorTestsCard(tests, canRead = connected && !dtc.loading, onReadTests, onStopTests) }
     }
 
     if (confirmClear) {
