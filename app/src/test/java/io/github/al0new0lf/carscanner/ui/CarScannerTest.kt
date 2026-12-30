@@ -9,6 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 
 class CarScannerTest {
 
@@ -48,6 +49,20 @@ class CarScannerTest {
         harness.until("the car again") { harness.isConnected }
         assertEquals(before, state.dashboardPids.map { it.pid })
         harness.until("its value again") { state.live[0x33]?.available == true }
+    }
+
+    @Test
+    fun `why a reconnection fails is not Android's English`() {
+        var calls = 0
+        val first = car(DemoScenario.IBIZA_RUNNING)
+        harness.connect { if (calls++ == 0) first else throw IOException("read failed, socket might closed or timeout") }
+        startTrip()
+        first.close()
+        harness.until("a failed attempt") {
+            (state.connection as? ConnectionState.Reconnecting)?.step?.inEnglish().orEmpty().startsWith("Attempt 1 failed")
+        }
+        val step = (state.connection as ConnectionState.Reconnecting).step.resolve(XmlStrings("fr"))
+        assertTrue(step, "l’adaptateur est injoignable" in step && "socket" !in step)
     }
 
     @Test
