@@ -76,6 +76,18 @@ class ChartMathTest {
     }
 
     @Test
+    fun noLineIsDrawnAcrossAGap() {
+        val samples = listOf(Sample(0, 1f, afterGap = true), Sample(100, 2f), Sample(9_000, 3f, afterGap = true), Sample(9_100, 4f), Sample(20_000, 5f, afterGap = true))
+        assertEquals(listOf(listOf(1f, 2f), listOf(3f, 4f), listOf(5f)), ChartMath.lines(samples).map { line -> line.map { it.value } })
+        assertEquals(emptyList<List<Sample>>(), ChartMath.lines(emptyList()))
+        // The start of the window can be in the middle of a line.
+        val visible = ChartMath.visible(samples, nowMs = 21_000, windowMs = 11_950)
+        assertEquals(listOf(listOf(4f), listOf(5f)), ChartMath.lines(visible).map { line -> line.map { it.value } })
+        // A car that went silent: the window goes on without it.
+        assertEquals(emptyList<Sample>(), ChartMath.visible(samples, nowMs = 60_000, windowMs = 30_000))
+    }
+
+    @Test
     fun aTouchFindsTheReadingThereButNotAcrossAGap() {
         val a = Sample(0, 1f)
         val b = Sample(10_000, 2f)

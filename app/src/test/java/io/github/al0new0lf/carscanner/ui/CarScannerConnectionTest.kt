@@ -92,6 +92,21 @@ class CarScannerConnectionTest {
     }
 
     @Test
+    fun `back on the Live tab, nothing old is shown as current, and the chart has a gap`() {
+        harness.connect { car(DemoScenario.IBIZA_RUNNING) }
+        harness.main { scanner.startPolling() }
+        harness.until("live values") { (state.history[RPM]?.size ?: 0) > 3 }
+        harness.main { scanner.stopPolling() }
+        Thread.sleep(500)
+        val before = state.history.getValue(RPM).size
+        val shown = harness.main { scanner.startPolling(); state.live }
+        assertTrue("$shown", shown.values.none { it.available })
+        harness.until("live values") { state.history.getValue(RPM).size > before + 3 }
+        val gaps = state.history.getValue(RPM).withIndex().filter { it.value.afterGap }.map { it.index }
+        assertEquals(listOf(0, before), gaps)
+    }
+
+    @Test
     fun `the user's order and hidden values are kept for the next time`() {
         harness.connect { car(DemoScenario.IBIZA_RUNNING) }
         val last = state.dashboardPids.last().pid
