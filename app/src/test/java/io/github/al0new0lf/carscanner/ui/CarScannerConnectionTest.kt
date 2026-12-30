@@ -9,6 +9,7 @@ import io.github.al0new0lf.obd.simulator.DemoScenario
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -25,9 +26,21 @@ class CarScannerConnectionTest {
     private val scanner get() = harness.scanner
     private val state get() = harness.state
 
+    /** The app's language can change while it is connected. The report for the maintainer is in English. */
+    @Test
+    fun `a demo adapter's name follows the language`() {
+        harness.main { scanner.connectDemo(DemoScenario.IGNITION_OFF) }
+        harness.until("the attempt") { state.connection is ConnectionState.Connecting }
+        val name = (state.connection as ConnectionState.Connecting).deviceName
+        assertEquals("Demo · ignition off", name.inEnglish())
+        assertEquals(demoName(DemoScenario.IGNITION_OFF).resolve(XmlStrings("fr")), name.resolve(XmlStrings("fr")))
+        assertNotEquals(name.inEnglish(), name.resolve(XmlStrings("fr")))
+        assertEquals("Demo · ignition off", state.diagnostics!!.info.adapter)
+    }
+
     @Test
     fun `an adapter that can't be reached is said, and the next one can be tried`() {
-        harness.main { scanner.connect("OBDII", "Bluetooth Classic") { throw IOException("read failed") } }
+        harness.main { scanner.connect(rawText("OBDII"), "Bluetooth Classic") { throw IOException("read failed") } }
         harness.until("failure") { state.connection is ConnectionState.Failed }
 
         assertTrue((state.connection as ConnectionState.Failed).message.inEnglish().contains("OBDII"))
@@ -39,7 +52,7 @@ class CarScannerConnectionTest {
     @Test
     fun `the report of an adapter without a name doesn't hold its address`() {
         val address = "00:11:22:33:44:55" // what the phone shows for it
-        harness.main { scanner.connect(address, "Bluetooth Classic") { throw IOException("read failed") } }
+        harness.main { scanner.connect(rawText(address), "Bluetooth Classic") { throw IOException("read failed") } }
         harness.until("failure") { state.connection is ConnectionState.Failed }
 
         val report = state.diagnostics!!
@@ -49,7 +62,7 @@ class CarScannerConnectionTest {
 
     @Test
     fun `a car with the ignition off is not a connection`() {
-        harness.main { scanner.connect("OBDII", "Bluetooth Classic") { car(DemoScenario.IGNITION_OFF) } }
+        harness.main { scanner.connect(rawText("OBDII"), "Bluetooth Classic") { car(DemoScenario.IGNITION_OFF) } }
         harness.until("failure", seconds = 90) { state.connection is ConnectionState.Failed }
 
         assertTrue("the log shows why", state.sessionLogAvailable)
@@ -64,7 +77,7 @@ class CarScannerConnectionTest {
             override suspend fun read(buffer: ByteArray): Int = awaitCancellation()
             override fun close() = Unit
         }
-        harness.main { scanner.connect("Headset", "Bluetooth Classic") { dead } }
+        harness.main { scanner.connect(rawText("Headset"), "Bluetooth Classic") { dead } }
         harness.until("failure", seconds = 25) { state.connection is ConnectionState.Failed }
 
         val message = (state.connection as ConnectionState.Failed).message.inEnglish()
@@ -74,23 +87,23 @@ class CarScannerConnectionTest {
     @Test
     fun `cancelling while it connects lets the user try another adapter at once`() {
         harness.main {
-            scanner.connect("Asleep", "Bluetooth Classic") { awaitCancellation() }
+            scanner.connect(rawText("Asleep"), "Bluetooth Classic") { awaitCancellation() }
             assertTrue(state.connection is ConnectionState.Connecting)
             scanner.disconnect()
         }
         assertEquals(ConnectionState.Disconnected, state.connection)
         harness.connect("OBDII") { car(DemoScenario.IBIZA_RUNNING) }
-        assertEquals("OBDII", (state.connection as ConnectionState.Connected).deviceName)
+        assertEquals("OBDII", (state.connection as ConnectionState.Connected).deviceName.inEnglish())
     }
 
     @Test
     fun `a second tap on an adapter doesn't open a second connection`() {
         var opened = 0
         harness.connect { opened++; car(DemoScenario.IBIZA_RUNNING) }
-        harness.main { scanner.connect("Other", "Bluetooth Classic") { opened++; car(DemoScenario.IBIZA_RUNNING) } }
+        harness.main { scanner.connect(rawText("Other"), "Bluetooth Classic") { opened++; car(DemoScenario.IBIZA_RUNNING) } }
         Thread.sleep(300)
         assertEquals(1, opened)
-        assertEquals("OBDII", (state.connection as ConnectionState.Connected).deviceName)
+        assertEquals("OBDII", (state.connection as ConnectionState.Connected).deviceName.inEnglish())
     }
 
     @Test

@@ -73,7 +73,7 @@ class CarScannerTabsTest {
         trips.writeText("not a folder")
         harness.main { scanner.startRecording() }
         harness.until("the reason") { state.tripMessage != null }
-        assertTrue(state.tripMessage!!.inEnglish(), state.tripMessage!!.inEnglish().startsWith("Couldn't start recording: "))
+        assertEquals("Couldn't start recording: the file couldn't be written", state.tripMessage!!.inEnglish())
         assertNull(state.recording)
 
         trips.delete()
