@@ -71,17 +71,22 @@ class SaveDocumentTest {
     /** The document is another app's, a cloud drive's for example. */
     @Test
     fun anyErrorOfTheOtherAppIsAFailureLikeAnother() {
-        assertEquals("Couldn't save the trip: Unknown document", failureOf { throw IllegalArgumentException("Unknown document") })
-        assertEquals("Couldn't save the trip: IllegalStateException", failureOf { throw IllegalStateException() })
+        val notWritten = "Couldn't save the trip: the file couldn't be written"
+        assertEquals(notWritten, failureOf { throw IllegalArgumentException("Unknown document") })
+        assertEquals(notWritten, failureOf { throw IllegalStateException() })
         val failsLater = object : ByteArrayOutputStream() {
             override fun write(b: Int): Unit = throw IllegalStateException("Drive is gone")
         }
-        assertEquals("Couldn't save the trip: Drive is gone", failureOf { failsLater })
+        assertEquals(notWritten, failureOf { failsLater })
     }
 
+    /** Not in Android's words, which are English in every language. */
     @Test
-    fun otherFailuresKeepTheirReason() {
-        assertEquals("Couldn't save the trip: No space left", failureOf { throw IOException("No space left") })
-        assertEquals("Couldn't save the trip: Destination not writable", failureOf { null })
+    fun aFullPhoneIsToldFromOtherFailures() {
+        val full = "Couldn't save the trip: there is no space left on the phone"
+        assertEquals(full, failureOf { throw IOException("write failed: ENOSPC (No space left on device)") })
+        assertEquals(full, failureOf { throw IOException("Error", IOException("ENOSPC")) })
+        assertEquals("تعذّرت كتابة الملف", saveFailureReason(IOException("open failed: EIO (I/O error)")).resolve(XmlStrings("ar")))
+        assertEquals("Couldn't save the trip: the file couldn't be written", failureOf { null })
     }
 }

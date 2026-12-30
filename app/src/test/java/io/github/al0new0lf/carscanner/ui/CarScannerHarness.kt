@@ -143,7 +143,7 @@ internal class CarScannerHarness : ExternalResource() {
 
     /** Connects; [open] is called again for each attempt to reconnect. */
     fun connect(name: String = "OBDII", modules: List<ModuleAddress> = emptyList(), open: suspend () -> ObdTransport) {
-        main { scanner.connect(name, "Bluetooth Classic", modules, open) }
+        main { scanner.connect(rawText(name), "Bluetooth Classic", modules, open) }
         until("connection") { isConnected }
     }
 

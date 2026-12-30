@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="msg_save_access_lost">لم يعد بإمكان التطبيق الوصول إلى هذا الملف</string>
+    <string name="msg_save_storage_full">لم تعد هناك مساحة في الهاتف</string>
+    <string name="msg_save_not_written">تعذّرت كتابة الملف</string>
     <string name="msg_session_log_gone">تعذّر حفظ سجل الجلسة: لم يعد موجودًا في التطبيق، لذلك الملف فارغ.</string>
 </resources>

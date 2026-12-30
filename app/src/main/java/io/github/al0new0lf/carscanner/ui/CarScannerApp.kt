@@ -361,7 +361,7 @@ private fun ReconnectingBanner(state: ConnectionState.Reconnecting, onStop: () -
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onErrorContainer)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.app_reconnecting_to, state.deviceName), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.app_reconnecting_to, state.deviceName.asString()), style = MaterialTheme.typography.titleSmall)
                 Text(state.step.asString(), style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = onStop) { Text(stringResource(R.string.app_stop)) }

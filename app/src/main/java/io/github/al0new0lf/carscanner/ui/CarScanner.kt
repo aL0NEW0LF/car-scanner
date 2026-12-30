@@ -166,10 +166,10 @@ private class BleConnectException(cause: IOException) : IOException(cause.messag
 
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
-    data class Connecting(val deviceName: String, val step: UiText) : ConnectionState
-    data class Connected(val deviceName: String, val info: AdapterInfo) : ConnectionState
+    data class Connecting(val deviceName: UiText, val step: UiText) : ConnectionState
+    data class Connected(val deviceName: UiText, val info: AdapterInfo) : ConnectionState
     /** The connection dropped and is being restored; a trip being recorded stays open meanwhile. */
-    data class Reconnecting(val deviceName: String, val step: UiText) : ConnectionState
+    data class Reconnecting(val deviceName: UiText, val step: UiText) : ConnectionState
     data class Failed(val message: UiText) : ConnectionState
 }
 
@@ -373,12 +373,15 @@ class CarScanner(private val app: Application) {
 
     /** The car of this connection; another object once it is another car, see [whileSameCar]. */
     private var car: KnownCar? = null
-    private var deviceName = ""
+
+    /** A text, because a demo adapter's name is in the user's language, which can change meanwhile. */
+    private var deviceName: UiText = rawText("")
     private var reconnectJob: Job? = null
 
     /** The current or last connection attempt; kept after a failure, for adapter reports. */
     private var attempt: ConnectionAttempt? = null
 
+    /** [adapter]: its name in English, without an address, see [adapterNameToShare]. */
     private class ConnectionAttempt(val adapter: String, val link: String, val date: LocalDate) {
         /** The adapter traffic; null while (or if) the link to the adapter can't be opened. */
         var recorder: RecordingTransport? = null
@@ -541,7 +544,7 @@ class CarScanner(private val app: Application) {
     fun connectBluetooth(device: PairedDevice) {
         val bluetooth = bluetooth ?: return
         if (!hasConnectPermission()) return
-        connect(device.name, link = "Bluetooth Classic") { bluetooth.connect(device.address) }
+        connect(rawText(device.name), link = "Bluetooth Classic") { bluetooth.connect(device.address) }
     }
 
     @SuppressLint("MissingPermission") // checked via hasConnectPermission()
@@ -549,7 +552,7 @@ class CarScanner(private val app: Application) {
         if (!hasConnectPermission()) return
         // A running scan slows the connection down on many phones.
         stopBleScan()
-        connect(device.name, link = "Bluetooth LE") {
+        connect(rawText(device.name), link = "Bluetooth LE") {
             try {
                 bleConnector.connect(device.address)
             } catch (e: IOException) {
@@ -565,24 +568,25 @@ class CarScanner(private val app: Application) {
         wifiPrefs.host = address
         wifiPrefs.port = port
         _state.update { it.copy(wifiHost = address, wifiPort = port) }
-        connect("Wi-Fi $address:$port", link = "Wi-Fi") { connectWifiAdapter(app, address, port) }
+        connect(rawText("Wi-Fi $address:$port"), link = "Wi-Fi") { connectWifiAdapter(app, address, port) }
     }
 
     /** Connects to the built-in ELM327 simulator: no car, adapter or Bluetooth needed. */
     fun connectDemo(scenario: DemoScenario) {
-        connect(demoName(scenario).resolve(app.resources), link = "Demo", modules = scenario.moduleAddresses) { SimulatedElm327(scenario) }
+        connect(demoName(scenario), link = "Demo", modules = scenario.moduleAddresses) { SimulatedElm327(scenario) }
     }
 
     /** Internal for the tests, which connect simulated adapters that fail. */
     internal fun connect(
-        name: String,
+        name: UiText,
         link: String,
         modules: List<ModuleAddress> = emptyList(),
         open: suspend () -> ObdTransport,
     ) {
         if (connectJob?.isActive == true || this.link != null) return
 
-        val attempt = ConnectionAttempt(adapter = name, link = link, date = LocalDate.now())
+        val nameToShare = adapterNameToShare(name.resolve(englishStrings))
+        val attempt = ConnectionAttempt(adapter = nameToShare, link = link, date = LocalDate.now())
         this.attempt = attempt
         publishAttempt()
         // Changing the car is allowed: the Codes tab and the Console ask for confirmation first.
@@ -617,7 +621,7 @@ class CarScanner(private val app: Application) {
                 keepSessionLog(attempt, newLink)
                 closeLink(newLink)
                 val message = connectErrorMessage(name, e)
-                val problem = connectErrorMessage(adapterNameToShare(name), e).resolve(englishStrings)
+                val problem = connectErrorMessage(rawText(nameToShare), e).resolve(englishStrings)
                 attempt.outcome = SessionOutcome.Failed(problem, error = errorDetail(e))
                 publishAttempt()
                 setConnection(ConnectionState.Failed(message))
@@ -987,7 +991,7 @@ class CarScanner(private val app: Application) {
             } catch (e: IOException) {
                 // Or a trip without a row would be listed.
                 file?.let { empty -> withContext(Dispatchers.IO) { tripStore.delete(empty) } }
-                val reason = if (session !== started) uiText(R.string.msg_reason_connection_lost) else rawText(e.message.orEmpty())
+                val reason = if (session !== started) uiText(R.string.msg_reason_connection_lost) else saveFailureReason(e)
                 _state.update { it.copy(tripMessage = tripNotStarted(reason)) }
             } finally {
                 startingRecording = false
@@ -1021,7 +1025,7 @@ class CarScanner(private val app: Application) {
         try {
             if (row != null) withContext(Dispatchers.IO) { active.writeRow(OffsetDateTime.now(), elapsed, row) }
         } catch (e: IOException) {
-            finishRecording(problem = uiText(R.string.msg_trip_write_failed, e.message.orEmpty()))
+            finishRecording(problem = uiText(R.string.msg_trip_write_failed, saveFailureReason(e)))
             return
         }
         _state.update { state -> state.copy(recording = state.recording?.copy(rows = active.rows, waitingForCar = false)) }
@@ -1149,7 +1153,7 @@ class CarScanner(private val app: Application) {
         appVersion = appVersion(),
         phone = "${Build.MANUFACTURER} ${Build.MODEL}",
         android = Build.VERSION.RELEASE,
-        adapter = adapterNameToShare(attempt.adapter),
+        adapter = attempt.adapter,
         link = attempt.link,
         date = attempt.date,
     )
@@ -1778,7 +1782,7 @@ class CarScanner(private val app: Application) {
         is ReconnectProgress.Trying -> uiText(R.string.msg_reconnect_trying, progress.attempt, connectStepText(progress.step))
     }
 
-    private fun reconnectFailedMessage(deviceName: String, e: ReconnectFailedException): UiText = UiText.Joined(
+    private fun reconnectFailedMessage(deviceName: UiText, e: ReconnectFailedException): UiText = UiText.Joined(
         listOfNotNull(
             uiPlural(R.plurals.msg_reconnect_failed, e.attempts, deviceName, e.attempts),
             (e.cause as? Exception)?.let { uiText(R.string.msg_reconnect_last_error, shortReason(it)) },
@@ -1818,7 +1822,7 @@ class CarScanner(private val app: Application) {
         _state.update { it.copy(connection = connection) }
     }
 
-    private fun connectErrorMessage(deviceName: String, e: Exception): UiText = when (e) {
+    private fun connectErrorMessage(deviceName: UiText, e: Exception): UiText = when (e) {
         is EcuNotRespondingException -> carNotReachedMessage(e)
         is BleConnectException -> uiText(R.string.msg_connect_ble_failed, deviceName, bleFailureReason(e.message.orEmpty()))
         is NoWifiNetworkException -> uiText(R.string.msg_connect_no_wifi)
