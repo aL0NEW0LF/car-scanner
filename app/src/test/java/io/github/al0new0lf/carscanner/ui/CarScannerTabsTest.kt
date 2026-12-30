@@ -238,6 +238,34 @@ class CarScannerTabsTest {
         assertFalse(tile in state.live)
     }
 
+    @Test
+    fun `whatever changes on the Car data tab, a recorded value keeps its column`() {
+        chooseCar()
+        connect()
+        harness.main { scanner.setCarValueOnLive("PART", onLive = true) }
+        val tile = state.dashboardPids.single { it.signal != null }
+        openLive()
+        harness.main { scanner.startRecording() }
+        harness.until("rows") { (state.recording?.rows ?: 0) > 1 }
+
+        val other = vehicleFromRepo("SEAT-Leon")!!
+        harness.main { scanner.deleteDownloadedCarData() }
+        harness.until("no definitions") { state.carData.signalSet == null }
+        assertEquals("downloaded data deleted", listOf(tile.signal), state.dashboardPids.mapNotNull { it.signal })
+        File(harness.files, "obdb/signalsets/${other.repo}.json").apply { parentFile!!.mkdirs() }.writeText("""{ "commands": [] }""")
+        harness.main { scanner.chooseVehicle(other) }
+        harness.until("the other car's definitions") { state.carData.signalSet != null }
+        assertEquals("another car chosen", listOf(tile.signal), state.dashboardPids.mapNotNull { it.signal })
+        assertEquals(LivePinResult.Recorded, harness.main { scanner.setCarValueOnLive("PART", onLive = false) })
+        val rows = state.recording!!.rows
+        harness.until("more rows") { (state.recording?.rows ?: 0) > rows + 5 }
+
+        harness.main { scanner.stopRecording() }
+        assertTrue("only for the trip", state.dashboardPids.none { it.signal != null })
+        val last = File(harness.files, "trips").listFiles()!!.single().readLines().last()
+        assertTrue(last, last.contains("SIM0ENG0001"))
+    }
+
     private companion object {
         const val RPM = 0x0C
         const val SPEED = 0x0D
