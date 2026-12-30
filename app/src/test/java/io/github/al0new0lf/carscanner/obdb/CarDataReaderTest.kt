@@ -2,8 +2,10 @@ package io.github.al0new0lf.carscanner.obdb
 
 import io.github.al0new0lf.carscanner.ui.carDataSummaryText
 import io.github.al0new0lf.carscanner.ui.inEnglish
+import io.github.al0new0lf.obd.AdapterErrorException
 import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdOptions
+import io.github.al0new0lf.obd.ObdTimeoutException
 import io.github.al0new0lf.obd.ObdTransport
 import io.github.al0new0lf.obd.UnsupportedAddressException
 import io.github.al0new0lf.obd.signalsets.SignalSet
@@ -11,9 +13,11 @@ import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.obd.simulator.SimulatedElm327
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.fail
 import org.junit.Test
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Reading a signal set's values from the simulated car, as the Car data tab does. */
 class CarDataReaderTest {
@@ -53,11 +57,13 @@ class CarDataReaderTest {
     private class FaultyAdapter(private val car: ObdTransport) : ObdTransport by car {
         val replies = mutableMapOf<String, ArrayDeque<String>>()
         val sent = mutableListOf<String>()
+        var hangs: (String) -> Boolean = { false }
         private var pending: String? = null
 
         override suspend fun write(bytes: ByteArray) {
             val command = bytes.decodeToString().trimEnd('\r')
             sent += command
+            if (hangs(command)) return
             pending = replies[command]?.removeFirstOrNull()?.let { "$it\r\r>" }
             if (pending == null) car.write(bytes)
         }
@@ -240,6 +246,41 @@ class CarDataReaderTest {
 
     /** The app's client may write, for clearing codes. The definitions are downloaded: they may not. */
     @Test
+    fun oneRequestThatFailsAtTheAdapterDoesNotStopTheOthers() = runBlocking {
+        val client = connected()
+        // Another module's reply that came late is only in the way once; a reply too big for the adapter always is.
+        for ((replies, failed) in listOf(listOf("7E80562F1890410") to 0, listOf("BUFFER FULL", "BUFFER FULL") to 1)) {
+            faulty("22F187", *replies.toTypedArray())
+            val values = mutableListOf<CarDataValue>()
+            val summary = readCarData(client, commands, CarDataMemory()) { values += it }
+            assertEquals(CarDataSummary(answered = 2 - failed, refused = 1, notNow = 0, noAnswer = 1, skipped = 1, failed = failed), summary)
+            assertEquals(listOf("SIM0ENG0001", "ABS ESP").drop(failed), values.map { it.text })
+        }
+    }
+
+    @Test
+    fun anAdapterThatOnlyReportsErrorsIsToBlame() = runBlocking {
+        val client = connected()
+        commands.forEach { faulty("22%04X".format(it.identifier), "CAN ERROR", "CAN ERROR") }
+        // Not the one that needs a session first: that request goes through.
+        val plain = commands.filter(::canReadLive)
+        val error = assertThrows(AdapterErrorException::class.java) {
+            runBlocking { readCarData(client, plain, CarDataMemory()) {} }
+        }
+        assertEquals("CAN ERROR", error.reply)
+        assertEquals("each was still tried", 8, adapter.sent.count { it.startsWith("22") })
+    }
+
+    @Test
+    fun anAdapterThatHangsIsNotAskedEverything() = runBlocking {
+        val client = ObdClient(adapter, ObdOptions(commandTimeout = 100.milliseconds)).also { it.connect() }
+        val plain = commands.filter(::canReadLive)
+        adapter.hangs = { it.startsWith("22") }
+        assertThrows(ObdTimeoutException::class.java) { runBlocking { readCarData(client, plain, CarDataMemory()) {} } }
+        assertEquals(3, adapter.sent.count { it.startsWith("22") })
+    }
+
+    @Test
     fun definitionsNeverStartAProgrammingSession() = runBlocking {
         val client = ObdClient(adapter, ObdOptions(allowWrites = true)).also { it.connect() }
         fun abs(id: String, fields: String) = """{ "hdr": "760", "rax": "768", "cmd": {"22": "F197"}, "freq": 60, $fields
@@ -283,6 +324,10 @@ class CarDataReaderTest {
         assertEquals(
             "No values. 2 requests refused by the car: those values may not be on this engine or trim.",
             carDataSummaryText(CarDataSummary(0, 2, 0, 0, 0), values = 0).inEnglish(),
+        )
+        assertEquals(
+            "No values. 1 request failed: the adapter reported an error, or the reply made no sense.",
+            carDataSummaryText(CarDataSummary(0, 0, 0, 0, 0, failed = 1), values = 0).inEnglish(),
         )
     }
 

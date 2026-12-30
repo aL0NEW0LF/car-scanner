@@ -199,6 +199,11 @@
         <item quantity="many">%1$s requêtes sans réponse\u00A0: les calculateurs ne sont peut-être pas dans cette voiture, ou n’ont pas ces valeurs.</item>
         <item quantity="other">%1$s requêtes sans réponse\u00A0: les calculateurs ne sont peut-être pas dans cette voiture, ou n’ont pas ces valeurs.</item>
     </plurals>
+    <plurals name="msg_car_data_failed">
+        <item quantity="one">%1$s requête en échec\u00A0: l’adaptateur a signalé une erreur, ou la réponse était incompréhensible.</item>
+        <item quantity="many">%1$s requêtes en échec\u00A0: l’adaptateur a signalé une erreur, ou la réponse était incompréhensible.</item>
+        <item quantity="other">%1$s requêtes en échec\u00A0: l’adaptateur a signalé une erreur, ou la réponse était incompréhensible.</item>
+    </plurals>
     <plurals name="msg_car_data_skipped">
         <item quantity="one">%1$s requête non envoyée : vers un calculateur qui n’a pas répondu, ou déjà refusée.</item>
         <item quantity="many">%1$s requêtes non envoyées : vers un calculateur qui n’a pas répondu, ou déjà refusées.</item>
