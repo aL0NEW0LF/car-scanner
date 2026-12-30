@@ -8,7 +8,6 @@ import io.github.al0new0lf.carscanner.ui.screens.readinessVerdict
 import io.github.al0new0lf.obd.ConnectionLostException
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.NegativeResponseException
-import io.github.al0new0lf.obd.NoDataException
 import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdException
 import io.github.al0new0lf.obd.ObdOptions
@@ -39,12 +38,16 @@ class DtcActionsTest {
         val replies = mutableMapOf<String, String?>()
         val carried = mutableSetOf<String>()
         var dropsAt: String? = null
+
+        /** What was sent, whether the car got it or not. */
+        val sent = mutableListOf<String>()
         private var dropped = false
         private var command = ""
 
         override suspend fun write(bytes: ByteArray) {
             if (dropped) throw ConnectionLostException()
             command = bytes.decodeToString().trimEnd('\r')
+            sent += command
             if (command !in replies) return car.write(bytes)
             if (command in carried) {
                 car.write(bytes)
@@ -250,9 +253,9 @@ class DtcActionsTest {
         assertEquals(1, connectionsLost)
     }
 
-    /** The screen has its own messages for these. */
+    /** The screen has its own message for it. */
     @Test
-    fun aRefusalAndSilenceAreLeftToTheCaller() = runTest {
+    fun aRefusalIsLeftToTheCaller() = runTest {
         val client = connected()
         adapter.replies["04"] = "7E8037F0422"
         try {
@@ -260,12 +263,6 @@ class DtcActionsTest {
             fail("Refused")
         } catch (e: NegativeResponseException) {
             assertEquals(0x22, e.code)
-        }
-        adapter.replies["04"] = "NO DATA"
-        try {
-            client.clearDiagnostics()
-            fail("No answer")
-        } catch (_: NoDataException) {
         }
     }
 }

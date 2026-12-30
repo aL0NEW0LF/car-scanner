@@ -282,7 +282,12 @@ public class DiagnosticModule internal constructor(
         return parseUdsFaultCodes(reply, statusMask)
     }
 
-    /** Clears every fault code of this module (UDS service 14, all groups). Requires [ObdOptions.allowWrites]. */
+    /**
+     * Clears every fault code of this module (UDS service 14, all groups). Requires [ObdOptions.allowWrites].
+     *
+     * Only a [NegativeResponseException] means that the module refused. After another error it may have cleared them,
+     * with only its answer lost: [readFaultCodes] shows what is left.
+     */
     public suspend fun clearFaultCodes() {
         request(0x14, 0xFF, 0xFF, 0xFF, timeout = maxOf(client.options.commandTimeout, 10.seconds))
     }

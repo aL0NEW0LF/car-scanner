@@ -13,7 +13,10 @@ public class ConnectionLostException(
 public class ObdTimeoutException(public val command: String) :
     ObdException("No complete reply to $command in time")
 
-/** The adapter answered `NO DATA`: no ECU replied (unsupported request, or the ignition is off). */
+/**
+ * The adapter answered `NO DATA`: no ECU replied while it waited (unsupported request, or the ignition is off). One may
+ * still have carried out the request, and replied too late.
+ */
 public class NoDataException(public val command: String) : ObdException("NO DATA for $command")
 
 /**

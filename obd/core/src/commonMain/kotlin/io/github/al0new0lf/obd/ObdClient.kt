@@ -369,6 +369,10 @@ public class ObdClient(
      *
      * @throws IncompleteClearException if only some of the ECUs that keep fault codes confirmed it, or if one refused
      *   and another's answer got lost. The other exceptions mean that none confirmed it.
+     * @throws NegativeResponseException if the car refused: nothing was cleared.
+     * @throws NoDataException if no ECU answered in time. The codes may have been cleared all the same, as after an
+     *   [AdapterErrorException], an [ObdTimeoutException] or a [ConnectionLostException]: [readTroubleCodes] shows what
+     *   is left.
      */
     public suspend fun clearTroubleCodes() {
         val answers = exchange(Target.AllEcus, intArrayOf(0x04), maxOf(options.commandTimeout, 10.seconds))
