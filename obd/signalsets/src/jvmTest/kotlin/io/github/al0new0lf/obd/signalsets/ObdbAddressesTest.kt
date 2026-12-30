@@ -4,7 +4,7 @@ import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdOptions
 import io.github.al0new0lf.obd.ObdProtocol
 import io.github.al0new0lf.obd.ObdTransport
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.math.abs
 import kotlin.test.Test
@@ -56,7 +56,7 @@ class ObdbAddressesTest {
         "ATCP1D", "ATSHD01602", "ATCRA1EC04E80", "ATFCSH1DD01602", "ATFCSD300000", "ATFCSM1",
     )
 
-    private fun replay(car: String, on29Bit: Boolean, replies: Int, vararg setup: String) = runBlocking {
+    private fun replay(car: String, on29Bit: Boolean, replies: Int, vararg setup: String) = runTest {
         val dir = File(assertNotNull(javaClass.getResource("/obdb/$car")).toURI())
         val signalSet = SignalSet.parse(File(dir, "default-excerpt.json").readText())
         var checked = 0
