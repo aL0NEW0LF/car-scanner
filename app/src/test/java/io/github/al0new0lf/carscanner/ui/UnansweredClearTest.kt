@@ -46,7 +46,7 @@ class UnansweredClearTest {
 
     /** Nothing answers anything any more. */
     private fun FaultyAdapter.fallAsleep(reply: String = "NO DATA") {
-        for (command in listOf("04", "03", "07", "0A", "0101", "020200")) replies[command] = reply
+        for (command in listOf("04", "03", "07", "0A", "0100", "0101", "020200")) replies[command] = reply
     }
 
     private fun assertSentOnce() = assertEquals(1, adapter.sent.count { it == "04" })
@@ -175,7 +175,7 @@ class UnansweredClearTest {
                 command == "ATDPN" -> "A3"
                 command.startsWith("AT") -> "OK"
                 !found -> "UNABLE TO CONNECT"
-                command == "0100" -> frame("4100BE1FA813")
+                command == "0100" && "04" !in sent -> frame("4100BE1FA813")
                 else -> replies.toMap()[command]?.let { it.getOrElse(sent.count { s -> s == command } - 1) { _ -> it.last() } } ?: "NO DATA"
             } + "\r\r>"
         }

@@ -118,6 +118,35 @@ class CarScannerTabsTest {
         assertEquals(1, count("04"))
     }
 
+    /** The ignition is only a likely reason if the car says nothing at all. */
+    @Test
+    fun `a car that answers anything else isn't told to be switched on`() {
+        val car = car(DemoScenario.IBIZA_RUNNING)
+        harness.connect(modules = modules) { car }
+        fun read(): String {
+            harness.main { scanner.readTroubleCodes() }
+            harness.until("codes") { state.dtc.message != null && !state.dtc.loading }
+            assertNull(state.dtc.report)
+            return state.dtc.message!!.inEnglish()
+        }
+        fun check(): String {
+            harness.main { scanner.runUsedCarCheck() }
+            harness.until("the check") { state.check.message != null && !state.check.running }
+            assertNull(state.check.result)
+            return state.check.message!!.inEnglish()
+        }
+        for ((reply, reason) in listOf("NO DATA" to "no answer", "CAN ERROR" to "the adapter replied \"CAN ERROR\"")) {
+            car.replies["03"] = reply
+            val expected = "The car answers other requests, but its fault codes couldn't be read: $reason. Try again."
+            assertEquals(expected, read())
+            assertEquals(expected, check())
+        }
+
+        for (request in listOf("0100", "0101", "03")) car.replies[request] = "NO DATA"
+        assertTrue(read(), "Turn the ignition ON" in read())
+        assertTrue(check(), "Turn the ignition ON" in check())
+    }
+
     // ---- Modules ----
 
     @Test
