@@ -24,6 +24,7 @@ import io.github.al0new0lf.carscanner.obd.KnownCar
 import io.github.al0new0lf.carscanner.obd.LinkSession
 import io.github.al0new0lf.carscanner.obd.LivePid
 import io.github.al0new0lf.carscanner.obd.LocalNetworkBlockedException
+import io.github.al0new0lf.carscanner.obd.adapterNameToShare
 import io.github.al0new0lf.carscanner.obd.availableDashboardPids
 import io.github.al0new0lf.carscanner.obd.batteryVoltageValue
 import io.github.al0new0lf.carscanner.obd.NoWifiNetworkException
@@ -606,7 +607,8 @@ class CarScanner(private val app: Application) {
                 keepSessionLog(attempt, newLink)
                 closeLink(newLink)
                 val message = connectErrorMessage(name, e)
-                attempt.outcome = SessionOutcome.Failed(problem = message.resolve(englishStrings), error = errorDetail(e))
+                val problem = connectErrorMessage(adapterNameToShare(name), e).resolve(englishStrings)
+                attempt.outcome = SessionOutcome.Failed(problem, error = errorDetail(e))
                 publishAttempt()
                 setConnection(ConnectionState.Failed(message))
             }
@@ -1137,7 +1139,7 @@ class CarScanner(private val app: Application) {
         appVersion = appVersion(),
         phone = "${Build.MANUFACTURER} ${Build.MODEL}",
         android = Build.VERSION.RELEASE,
-        adapter = attempt.adapter,
+        adapter = adapterNameToShare(attempt.adapter),
         link = attempt.link,
         date = attempt.date,
     )
