@@ -22,6 +22,7 @@ import io.github.al0new0lf.obd.DtcDescriptions
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.ModuleScanResult
 import io.github.al0new0lf.obd.MonitorStatus
+import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.Readiness
 import io.github.al0new0lf.obd.TroubleCodes
 import io.github.al0new0lf.obd.UdsTroubleCode
@@ -55,6 +56,9 @@ data class UsedCarReadings(
     val kmWithMilOn: Int? = null,
     /** PID 4E, engine running time since the codes were cleared; null if not supported or not read. */
     val minutesSinceClear: Int? = null,
+    /** PIDs 31 and 30, asked for on their own because they didn't come with [readiness]: see [readCounters]. */
+    val kmReadAlone: Int? = null,
+    val warmUpsReadAlone: Int? = null,
     /** The mode 01 PIDs that the car says it has: tells a value that wasn't read from one it doesn't report. */
     val supportedPids: Set<Int> = emptySet(),
     /** The modules found by the module scan; null if it couldn't run, see [moduleScanProblem]. */
@@ -70,7 +74,25 @@ data class UsedCarReadings(
     val detailedTests: DetailedTests? = null,
     /** Not one of the "other modules" that the check talks about, though its scan can find codes that OBD doesn't list. */
     val engine: ModuleAddress = ModuleAddress.ENGINE,
-)
+) {
+    val kmSinceClear: Int? get() = readiness?.kmSinceClear ?: kmReadAlone
+    val warmUpsSinceClear: Int? get() = readiness?.warmUpsSinceClear ?: warmUpsReadAlone
+}
+
+/**
+ * The counters that the check needs besides those in [readiness], by PID. The library reads distance and warm-ups
+ * since the codes were cleared after the car's status only: without it they are asked for here, since a recent clear
+ * is what a seller would hide.
+ */
+internal suspend fun ObdClient.readCounters(readiness: Readiness?): Map<Int, Int?> {
+    val pids = listOfNotNull(
+        KM_WITH_MIL_ON_PID,
+        MINUTES_SINCE_CLEAR_PID,
+        KM_SINCE_CLEAR_PID.takeIf { readiness?.kmSinceClear == null },
+        WARM_UPS_SINCE_CLEAR_PID.takeIf { readiness?.warmUpsSinceClear == null },
+    )
+    return readPids(pids.filter { it in supportedPids }).mapValues { it.value.value?.toInt() }
+}
 
 enum class Severity(val symbol: String) {
     Problem("✕"),
@@ -159,8 +181,8 @@ private fun missingCodeFindings(codes: TroubleCodes): List<Finding> = listOf(
 }
 
 private fun clearFindings(r: UsedCarReadings, distanceUnit: DistanceUnit): List<Finding> {
-    val km = r.readiness?.kmSinceClear
-    val warmUps = r.readiness?.warmUpsSinceClear
+    val km = r.kmSinceClear
+    val warmUps = r.warmUpsSinceClear
     val minutes = r.minutesSinceClear
     val since = sinceClear(km, warmUps, minutes, distanceUnit) ?: return listOf(
         if (r.supportedPids.any { it in SINCE_CLEAR_PIDS }) {
@@ -341,7 +363,7 @@ fun usedCarReportText(
         appendLine(words(R.string.detailed_tests_report_title))
         lines.forEach { appendLine("  ${words(it)}") }
     }
-    sinceClear(r.readiness?.kmSinceClear, r.readiness?.warmUpsSinceClear, r.minutesSinceClear, check.distanceUnit)?.let {
+    sinceClear(r.kmSinceClear, r.warmUpsSinceClear, r.minutesSinceClear, check.distanceUnit)?.let {
         appendLine()
         appendLine(words(R.string.check_report_since_clear, it))
     }
