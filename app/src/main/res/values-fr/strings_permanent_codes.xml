@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="check_permanent_codes">
+        <item quantity="one">%1$s défaut n’est peut-être pas réparé</item>
+        <item quantity="many">%1$s défauts ne sont peut-être pas réparés</item>
+        <item quantity="other">%1$s défauts ne sont peut-être pas réparés</item>
+    </plurals>
+    <string name="check_permanent_not_stored_detail">Confirmé par la voiture auparavant, mais absent des codes mémorisés, en général parce qu’ils ont été effacés. Il est peut-être réparé\u00A0: la voiture n’a pas encore confirmé que le défaut a disparu. Interrogez le vendeur et refaites le contrôle après quelques jours de conduite. Seule la voiture peut effacer ce code, une fois que ses autotests ne trouvent plus le défaut\u00A0: %1$s</string>
+    <string name="check_permanent_codes_detail">Confirmé par la voiture, qui n’a pas encore confirmé que le défaut a disparu. Il est peut-être réparé, ou non. Interrogez le vendeur et refaites le contrôle après quelques jours de conduite. Seule la voiture peut effacer ce code, une fois que ses autotests ne trouvent plus le défaut\u00A0: %1$s</string>
+    <plurals name="check_permanent_still_seen">
+        <item quantity="one">%1$s défaut n’est probablement pas réparé</item>
+        <item quantity="many">%1$s défauts ne sont probablement pas réparés</item>
+        <item quantity="other">%1$s défauts ne sont probablement pas réparés</item>
+    </plurals>
+    <string name="check_permanent_still_seen_detail">Confirmé par la voiture auparavant, et toujours signalé comme en attente ou actif. Interrogez le vendeur et faites-le examiner avant d’acheter\u00A0: %1$s</string>
+</resources>

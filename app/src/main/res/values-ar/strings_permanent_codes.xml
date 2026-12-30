@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="check_permanent_codes">
+        <item quantity="zero">%1$s عطل ربما لم يُصلَح</item>
+        <item quantity="one">عطل واحد ربما لم يُصلَح</item>
+        <item quantity="two">عطلان ربما لم يُصلَحا</item>
+        <item quantity="few">%1$s أعطال ربما لم تُصلَح</item>
+        <item quantity="many">%1$s عطلًا ربما لم تُصلَح</item>
+        <item quantity="other">%1$s عطل ربما لم يُصلَح</item>
+    </plurals>
+    <string name="check_permanent_not_stored_detail">أكّدته السيارة سابقًا، لكنه لم يعد ضمن الرموز المخزَّنة، والسبب عادةً أنها مُسحت. ربما أُصلح: لم تؤكد السيارة بعد زوال العطل. اسأل البائع، وأعد الفحص بعد بضعة أيام من القيادة. السيارة وحدها تستطيع مسح هذا الرمز، بعد أن تجد اختباراتها الذاتية أن العطل زال: %1$s</string>
+    <string name="check_permanent_codes_detail">أكّدته السيارة، ولم تؤكد بعد زوال العطل. ربما أُصلح وربما لا. اسأل البائع، وأعد الفحص بعد بضعة أيام من القيادة. السيارة وحدها تستطيع مسح هذا الرمز، بعد أن تجد اختباراتها الذاتية أن العطل زال: %1$s</string>
+    <plurals name="check_permanent_still_seen">
+        <item quantity="zero">%1$s عطل لم يُصلَح على الأرجح</item>
+        <item quantity="one">عطل واحد لم يُصلَح على الأرجح</item>
+        <item quantity="two">عطلان لم يُصلَحا على الأرجح</item>
+        <item quantity="few">%1$s أعطال لم تُصلَح على الأرجح</item>
+        <item quantity="many">%1$s عطلًا لم تُصلَح على الأرجح</item>
+        <item quantity="other">%1$s عطل لم يُصلَح على الأرجح</item>
+    </plurals>
+    <string name="check_permanent_still_seen_detail">أكّدته السيارة سابقًا، وما زالت تُبلغ عنه كعطل معلَّق أو قائم. اسأل البائع، واطلب فحصه قبل الشراء: %1$s</string>
+</resources>

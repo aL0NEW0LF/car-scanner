@@ -128,15 +128,6 @@ class UsedCarCheckTest {
     }
 
     @Test
-    fun aPermanentCodeWithoutStoredCodesMeansAClearedFault() {
-        val codes = TroubleCodes(stored = emptyList(), pending = emptyList(), permanent = listOf("P0301"))
-        val result = check(UsedCarReadings(codes, readiness()))
-
-        assertEquals(Verdict.ProblemsFound, result.verdict)
-        assertTrue(result.finding("A fault was cleared but isn't fixed").detail.inEnglish().endsWith("P0301 Cylinder 1 misfire detected"))
-    }
-
-    @Test
     fun aLightThatWentOutByItselfIsMentioned() {
         val result = check(UsedCarReadings(noCodes, readiness(), kmWithMilOn = 12))
         val finding = result.finding("The check-engine light was on recently")

@@ -22,8 +22,6 @@
         <item quantity="many">%1$s رمز عطل مخزَّنًا</item>
         <item quantity="other">%1$s رمز عطل مخزَّن</item>
     </plurals>
-    <string name="check_permanent_title">مُسح عطل لكنه لم يُصلَح</string>
-    <string name="check_permanent_detail">تحتفظ السيارة بالرمز الدائم إلى أن تتحقق من زوال العطل، ولا تستطيع أداة الفحص مسحه: %1$s</string>
     <plurals name="check_pending_codes">
         <item quantity="zero">%1$s رمز عطل معلَّق</item>
         <item quantity="one">رمز عطل معلَّق واحد</item>

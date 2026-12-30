@@ -146,16 +146,7 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
     }
     addAll(missingCodeFindings(codes))
 
-    val permanentOnly = codes.permanent.orEmpty() - codes.stored.toSet()
-    if (permanentOnly.isNotEmpty()) {
-        add(
-            Finding(
-                Severity.Problem,
-                uiText(R.string.check_permanent_title),
-                uiText(R.string.check_permanent_detail, r.describeObdCodes(permanentOnly)),
-            ),
-        )
-    }
+    addAll(permanentFindings(r))
 
     if (codes.pending.isNotEmpty()) {
         add(
