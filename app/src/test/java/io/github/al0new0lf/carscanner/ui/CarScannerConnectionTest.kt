@@ -4,6 +4,7 @@ import io.github.al0new0lf.carscanner.obd.SessionOutcome
 import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Companion.car
 import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Spy
 import io.github.al0new0lf.carscanner.ui.chart.ChartMath
+import io.github.al0new0lf.obd.ObdTransport
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
@@ -54,6 +55,20 @@ class CarScannerConnectionTest {
         assertTrue("the log shows why", state.sessionLogAvailable)
         assertTrue(state.dashboardPids.isEmpty())
         harness.connect { car(DemoScenario.IBIZA_RUNNING) }
+    }
+
+    @Test
+    fun `an adapter that never answers is given up within seconds, and not taken for a silent car`() {
+        val dead = object : ObdTransport {
+            override suspend fun write(bytes: ByteArray) = Unit
+            override suspend fun read(buffer: ByteArray): Int = awaitCancellation()
+            override fun close() = Unit
+        }
+        harness.main { scanner.connect("Headset", "Bluetooth Classic") { dead } }
+        harness.until("failure", seconds = 25) { state.connection is ConnectionState.Failed }
+
+        val message = (state.connection as ConnectionState.Failed).message.inEnglish()
+        assertTrue(message, message.startsWith("Headset doesn't answer."))
     }
 
     @Test

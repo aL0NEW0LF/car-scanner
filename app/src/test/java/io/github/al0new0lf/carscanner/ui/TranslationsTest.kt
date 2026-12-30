@@ -12,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 class TranslationsTest {
 
@@ -132,6 +133,8 @@ class TranslationsTest {
             bleFailureReason("The adapter has to be paired with the phone first (status 5)").inEnglish(),
         )
         assertEquals("the adapter can't be reached", bleFailureReason("Couldn't start service discovery").inEnglish())
+        assertEquals("le Bluetooth est désactivé", bleScanFailureReason(IOException("Bluetooth is off")).resolve(XmlStrings("fr")))
+        assertEquals("erreur Bluetooth 2", bleScanFailureReason(IOException("Bluetooth LE scan failed (error 2)")).resolve(XmlStrings("fr")))
     }
 
     /** Same for the steps the library reports while connecting. */
