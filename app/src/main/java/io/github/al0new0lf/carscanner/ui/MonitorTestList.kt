@@ -112,7 +112,11 @@ internal fun monitorLabelOf(test: MonitorTest, severalEcus: Boolean): UiText {
 /** Monitors that couldn't be read; `20`, `40`… stand for the list of the 32 after them. */
 internal fun unreadMonitorsText(ids: List<Int>): UiText = UiText.Joined(
     ids.map { id ->
-        if (id % 0x20 == 0) uiText(R.string.detailed_tests_range, hex2(id + 1), hex2(id + 0x20)) else monitorIdLabel(id)
+        if (id % 0x20 == 0) {
+            uiText(R.string.detailed_tests_range, hex2(id + 1), hex2((id + 0x20).coerceAtMost(0xFF)))
+        } else {
+            monitorIdLabel(id)
+        }
     },
     uiText(R.string.code_list_separator),
 )
