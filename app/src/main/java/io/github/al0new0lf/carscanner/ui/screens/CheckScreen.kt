@@ -99,7 +99,7 @@ fun CheckScreen(
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.check_screen_vin_title), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.check_screen_vin_title), Modifier.sectionTitle(), style = MaterialTheme.typography.titleSmall)
                             Text(
                                 vin,
                                 fontFamily = FontFamily.Monospace,
@@ -142,7 +142,7 @@ private fun VerdictCard(check: UsedCarCheck) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(check.verdict.headline), Modifier.announced(), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(check.verdict.headline), Modifier.announced().sectionTitle(), style = MaterialTheme.typography.titleLarge)
             Text(check.coverage.asString(), style = MaterialTheme.typography.bodyMedium)
             val locale = LocalConfiguration.current.locales[0]
             Text(
@@ -165,7 +165,7 @@ private fun FindingRow(finding: Finding) {
             modifier = Modifier.width(28.dp),
         )
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(finding.title.asString(), style = MaterialTheme.typography.titleMedium)
+            Text(finding.title.asString(), Modifier.sectionTitle(), style = MaterialTheme.typography.titleMedium)
             Text(finding.detail.asString(), style = MaterialTheme.typography.bodyMedium)
         }
     }

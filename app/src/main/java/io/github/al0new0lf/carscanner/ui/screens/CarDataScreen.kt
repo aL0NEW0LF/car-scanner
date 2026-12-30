@@ -172,14 +172,14 @@ private fun CarCard(
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (vehicle == null) {
-                Text(stringResource(R.string.car_data_your_car), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.car_data_your_car), Modifier.sectionTitle(), style = MaterialTheme.typography.titleMedium)
                 Muted(stringResource(R.string.car_data_intro))
                 Button(onClick = onPick) { Text(stringResource(R.string.car_data_choose_car)) }
                 return@Column
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(vehicle.label().asString(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(vehicle.label().asString(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).sectionTitle())
                 TextButton(onClick = onPick) { Text(stringResource(R.string.car_data_change)) }
             }
             if (vehicle.makeWide) {
@@ -257,7 +257,7 @@ private fun ReadCard(
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.car_data_read_values), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.car_data_read_values), Modifier.sectionTitle(), style = MaterialTheme.typography.titleMedium)
             if (categories.isEmpty()) {
                 val advice = remember(carData.signalSet, carData.modelYear, carData.includeUnverified, carData.vehicles) {
                     nothingToReadAdvice(carData, FIRST_MODEL_YEAR..Year.now().value + 1)
@@ -325,7 +325,7 @@ private fun ValueGroupCard(
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(categoryName(label), style = MaterialTheme.typography.titleSmall)
+            Text(categoryName(label), Modifier.sectionTitle(), style = MaterialTheme.typography.titleSmall)
             val pins = values.any { it.hasLivePin(pinned) }
             values.forEach { value ->
                 Row(verticalAlignment = Alignment.CenterVertically) {

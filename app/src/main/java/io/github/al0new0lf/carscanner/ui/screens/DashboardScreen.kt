@@ -218,7 +218,7 @@ fun DashboardScreen(
             selected = pid.pid == selectedPid,
             onClick = { toggleChart(pid.pid) },
             enlargeText = landscape,
-            modifier = gaugeModifier,
+            modifier = gaugeModifier.gaugeForScreenReaders(selected = pid.pid == selectedPid),
         )
     }
 
@@ -265,9 +265,16 @@ fun DashboardScreen(
                     isNumber = pid.hasChart,
                     onClick = { toggleChart(pid.pid) },
                     // Long-press then drag to move a tile; a short tap still opens its chart.
-                    modifier = Modifier.longPressDraggableHandle(
-                        onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                    ),
+                    modifier = Modifier
+                        .tileForScreenReaders(
+                            selected = pid.pid == selectedPid,
+                            hasChart = pid.hasChart,
+                            place = TilePlace.of(pid.pid, tiles.map { it.pid }),
+                            onSwap = { onMovePid(pid.pid, it) },
+                        )
+                        .longPressDraggableHandle(
+                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                        ),
                 )
             }
         }

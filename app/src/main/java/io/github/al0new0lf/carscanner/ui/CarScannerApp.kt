@@ -61,6 +61,7 @@ import io.github.al0new0lf.carscanner.ui.screens.SafeUriHandler
 import io.github.al0new0lf.carscanner.ui.screens.SettingsScreen
 import io.github.al0new0lf.carscanner.ui.screens.TripViewScreen
 import io.github.al0new0lf.carscanner.ui.screens.TripsScreen
+import io.github.al0new0lf.carscanner.ui.screens.sectionTitle
 
 private enum class AppTab(@param:StringRes val title: Int, val needsConnection: Boolean) {
     Connect(R.string.app_tab_connect, false),
@@ -139,7 +140,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
             topBar = {
                 if (showSettings || openTrip != null) {
                     TopAppBar(
-                        title = { Text(stringResource(if (showSettings) R.string.settings_title else R.string.trip_view_title)) },
+                        title = { Text(stringResource(if (showSettings) R.string.settings_title else R.string.trip_view_title), Modifier.sectionTitle()) },
                         navigationIcon = {
                             IconButton(onClick = { if (showSettings) showSettings = false else closeTrip() }) {
                                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.settings_back))
@@ -164,7 +165,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
                         HorizontalDivider()
                     } else {
                         TopAppBar(
-                            title = { Text(stringResource(R.string.app_title)) },
+                            title = { Text(stringResource(R.string.app_title), Modifier.sectionTitle()) },
                             actions = { SettingsButton(onClick = { showSettings = true }) },
                         )
                         AppTabs(tab, ::canOpen, onSelect = { tab = it })

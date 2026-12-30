@@ -78,6 +78,7 @@ fun TripViewScreen(
             item {
                 Text(
                     summary?.let { tripTitle(it) } ?: File(path).nameWithoutExtension,
+                    Modifier.sectionTitle(),
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
@@ -181,6 +182,7 @@ private fun ValueCard(
         ) {
             Text(
                 if (unit.isEmpty()) label else stringResource(R.string.live_chart_title_with_unit, label, ltr(unit)),
+                Modifier.sectionTitle(),
                 style = MaterialTheme.typography.titleMedium,
             )
             if (stats != null) StatsRow(stats, unit, decimals)

@@ -270,7 +270,7 @@ fun ConnectScreen(
                         Text(
                             stringResource(R.string.connect_paired_devices),
                             style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).sectionTitle(),
                         )
                         OutlinedButton(onClick = {
                             context.open(R.string.open_settings_failed) { Intent(Settings.ACTION_BLUETOOTH_SETTINGS) }
@@ -323,7 +323,7 @@ fun ConnectScreen(
             Text(
                 stringResource(R.string.connect_demo_title),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 8.dp).sectionTitle(),
             )
         }
         items(DemoScenario.entries, key = { it.name }) { scenario ->
@@ -350,7 +350,7 @@ private fun LazyListScope.bleSection(
             Text(
                 stringResource(R.string.connect_ble_title),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).sectionTitle(),
             )
             if (state.bleScanning) {
                 OutlinedButton(onClick = onStopScan) { Text(stringResource(R.string.connect_ble_stop)) }
@@ -402,7 +402,7 @@ private fun WifiSection(
             Text(
                 stringResource(R.string.connect_wifi_title),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).sectionTitle(),
             )
             OutlinedButton(onClick = {
                 context.open(R.string.open_settings_failed) { Intent(Settings.Panel.ACTION_WIFI) }
@@ -643,7 +643,7 @@ private fun shareDiagnostics(context: Context, report: DiagnosticsReport, log: F
 private fun SetupInstructions() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.connect_setup_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.connect_setup_title), Modifier.sectionTitle(), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.connect_setup_step_plug))
             Text(stringResource(R.string.connect_setup_step_ignition))
             Text(stringResource(R.string.connect_setup_step_pair))

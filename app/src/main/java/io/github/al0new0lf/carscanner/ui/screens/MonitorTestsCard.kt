@@ -46,7 +46,7 @@ import io.github.al0new0lf.obd.MonitorTests
 internal fun MonitorTestsCard(tests: MonitorTestsState, canRead: Boolean, onRead: () -> Unit, onStop: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.detailed_tests_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.detailed_tests_title), Modifier.sectionTitle(), style = MaterialTheme.typography.titleMedium)
             Muted(stringResource(R.string.detailed_tests_intro))
             if (tests.reading) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

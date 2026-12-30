@@ -28,6 +28,11 @@
     <string name="live_stop">Stop</string>
     <!-- %1$s: label of a round gauge; %2$s: its value; %3$s: its unit -->
     <string name="live_gauge_description">%1$s: %2$s %3$s. Tap for its chart.</string>
+    <string name="live_move_earlier">Move earlier</string>
+    <string name="live_move_later">Move later</string>
+    <string name="live_chart_is_open">Chart open</string>
+    <string name="live_action_open_chart">open its chart</string>
+    <string name="live_action_close_chart">close its chart</string>
 
     <!-- Live chart -->
     <string name="live_duration_seconds">%1$s s</string>

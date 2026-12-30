@@ -28,6 +28,11 @@
     <string name="live_recording_waiting">Enregistrement · en attente de la voiture…</string>
     <string name="live_stop">Arrêter</string>
     <string name="live_gauge_description">%1$s\u00A0: %2$s %3$s. Appuyez pour afficher son graphique.</string>
+    <string name="live_move_earlier">Déplacer avant</string>
+    <string name="live_move_later">Déplacer après</string>
+    <string name="live_chart_is_open">Graphique ouvert</string>
+    <string name="live_action_open_chart">ouvrir son graphique</string>
+    <string name="live_action_close_chart">fermer son graphique</string>
 
     <!-- Live chart -->
     <string name="live_duration_seconds">%1$s s</string>

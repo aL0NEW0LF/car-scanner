@@ -40,6 +40,16 @@ class ScreensTest {
             waitFor<String>("engine speed other than \"$first\"") { descriptions(rpm).firstOrNull { it != first } }
         }
 
+        step("Live: a screen reader can move a tile") {
+            fun tiles() = withAction("Move earlier", "Move later")
+            val before = waitFor("two tiles that can move") { tiles().takeIf { it.size >= 2 } }
+            check(before[0] !in withAction("Move earlier")) { "The first tile can't move further up" }
+            screenReaderAction(before[0], "Move later")
+            waitFor<Any>("${before[1]} before ${before[0]}") { tiles().takeIf { it.take(2) == listOf(before[1], before[0]) } }
+            screenReaderAction(before[0], "Move earlier")
+            waitFor<Any>("the order from before") { tiles().takeIf { it.take(2) == before.take(2) } }
+        }
+
         step("Trips: a trip is recorded") {
             tap("Record trip")
             waitForText("Recording · .* · ([3-9]|\\d\\d+) rows", timeoutMs = 30_000)
@@ -73,6 +83,7 @@ class ScreensTest {
             tap("Cancel")
             waitUntilGone("Clear fault codes\\?")
             waitForText("P[0-9A-F]{4}")
+            check(headings().any { it.startsWith("Stored") }) { "Headings: ${headings()}" }
             scrollTo("Check-engine light ON.*")
         }
 

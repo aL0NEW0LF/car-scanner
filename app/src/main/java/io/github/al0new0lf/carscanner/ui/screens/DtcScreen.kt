@@ -150,7 +150,7 @@ private fun CodeList(title: String, codes: List<String>, text: CodeListText, sum
 private fun CodeSection(title: String, codes: List<String>, titleModifier: Modifier) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.codes_section_title, title, codes.size), titleModifier, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.codes_section_title, title, codes.size), titleModifier.sectionTitle(), style = MaterialTheme.typography.titleMedium)
             if (codes.isEmpty()) {
                 Text(stringResource(R.string.codes_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -164,7 +164,7 @@ private fun CodeSection(title: String, codes: List<String>, titleModifier: Modif
 private fun FreezeFrameCard(freezeFrame: FreezeFrame?) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.codes_freeze_frame_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.codes_freeze_frame_title), Modifier.sectionTitle(), style = MaterialTheme.typography.titleMedium)
             // A local copy: properties from another module (the OBD library) can't be smart-cast.
             val dtc = freezeFrame?.dtc
             when {
@@ -219,7 +219,7 @@ private fun ReadinessCard(readiness: Readiness) {
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.codes_readiness_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.codes_readiness_title), Modifier.sectionTitle(), style = MaterialTheme.typography.titleMedium)
             Muted(stringResource(R.string.codes_readiness_intro))
 
             // Verdict: symbol + words, colour only reinforces it.

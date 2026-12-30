@@ -111,7 +111,7 @@ fun ModulesScreen(
                 item {
                     Text(
                         pluralStringResource(R.plurals.modules_found, results.size, results.size),
-                        modifier = Modifier.announced(),
+                        modifier = Modifier.announced().sectionTitle(),
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
@@ -145,7 +145,7 @@ private fun ModuleCard(module: ModuleScanResult) {
                     // The car's own name for the module, in Latin script.
                     style = if (systemName != null) MaterialTheme.typography.titleMedium.ltr() else MaterialTheme.typography.titleMedium,
                     // As wide as the name: in Arabic, a name that reads from the left would end up against the address.
-                    modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp),
+                    modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp).sectionTitle(),
                 )
                 Text(formatModuleAddress(module.address), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium.ltr())
             }
@@ -174,7 +174,7 @@ private fun ModuleCard(module: ModuleScanResult) {
 private fun UnansweredCard(groups: List<UnansweredGroup>) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.modules_unanswered_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.modules_unanswered_title), Modifier.sectionTitle(), style = MaterialTheme.typography.titleMedium)
             Muted(stringResource(R.string.modules_unanswered_help))
             groups.forEach { group ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -229,7 +229,7 @@ private fun AddressesCard(
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.modules_more_addresses), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.modules_more_addresses), Modifier.sectionTitle(), style = MaterialTheme.typography.titleMedium)
             Muted(stringResource(R.string.modules_more_addresses_help))
             addresses.forEach { address ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
