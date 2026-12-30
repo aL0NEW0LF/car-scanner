@@ -92,6 +92,7 @@
     <string name="msg_connect_local_network_blocked">يحظر Android الاتصال بمحوّل Wi-Fi. اسمح بإذن «الأجهزة المجاورة» لهذا التطبيق من إعدادات الهاتف ثم أعد المحاولة.</string>
     <string name="msg_connect_wifi_unreachable">لم يستجب أي محوّل على العنوان %1$s. تحقق من أن الهاتف على شبكة Wi-Fi الخاصة بالمحوّل، وأن المحوّل موصول والإشعال في وضع التشغيل، وأنه لا يوجد تطبيق آخر متصل به، ومن العنوان (عادةً 192.168.0.10، المنفذ 35000).</string>
     <string name="msg_connect_failed_device">تعذّر الاتصال بـ %1$s. تحقق من أنه موصول، وأن الإشعال في وضع التشغيل، وأنه لا يوجد تطبيق آخر متصل به.</string>
+    <string name="msg_connect_adapter_silent">لا يستجيب %1$s. تحقق من أنه محوّل OBD، ثم افصله وأعد توصيله وحاول مجددًا. إذا تكرر ذلك، فجرّب محوّلًا آخر.</string>
     <string name="msg_connect_failed">فشل الاتصال: %1$s</string>
     <string name="msg_reconnect_attempt_failed">فشلت المحاولة %1$s: %2$s.</string>
     <string name="msg_reconnect_waiting">إعادة المحاولة بعد %1$s ث…</string>
@@ -109,6 +110,8 @@
     <string name="msg_reason_car_silent">لم تستجب السيارة (هل الإشعال مطفأ؟)</string>
     <string name="msg_reason_no_answer">لا استجابة</string>
     <string name="msg_reason_adapter_unfinished">لم يُكمل المحوّل رده</string>
+    <string name="msg_reason_bluetooth_off">Bluetooth متوقف</string>
+    <string name="msg_reason_adapter_silent">المحوّل لا يستجيب</string>
     <string name="msg_reason_adapter_replied">ردّ المحوّل بـ «%1$s»</string>
     <string name="msg_reason_adapter_empty">أرسل المحوّل ردًا فارغًا</string>
     <!-- %1$s: one of the msg_refusal_ texts; %2$s and %3$s: hexadecimal. -->

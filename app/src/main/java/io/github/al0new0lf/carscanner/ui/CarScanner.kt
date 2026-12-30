@@ -20,25 +20,25 @@ import io.github.al0new0lf.carscanner.check.readDetailedTests
 import io.github.al0new0lf.carscanner.check.usedCarReportText
 import io.github.al0new0lf.carscanner.obd.AdapterLink
 import io.github.al0new0lf.carscanner.obd.BATTERY_VOLTAGE
+import io.github.al0new0lf.carscanner.obd.DiagnosticsReport
 import io.github.al0new0lf.carscanner.obd.KnownCar
 import io.github.al0new0lf.carscanner.obd.LinkSession
 import io.github.al0new0lf.carscanner.obd.LivePid
 import io.github.al0new0lf.carscanner.obd.LocalNetworkBlockedException
-import io.github.al0new0lf.carscanner.obd.adapterNameToShare
-import io.github.al0new0lf.carscanner.obd.availableDashboardPids
-import io.github.al0new0lf.carscanner.obd.batteryVoltageValue
 import io.github.al0new0lf.carscanner.obd.NoWifiNetworkException
+import io.github.al0new0lf.carscanner.obd.RecognisedCar
 import io.github.al0new0lf.carscanner.obd.ReconnectFailedException
 import io.github.al0new0lf.carscanner.obd.ReconnectPolicy
 import io.github.al0new0lf.carscanner.obd.ReconnectProgress
-import io.github.al0new0lf.carscanner.obd.RecognisedCar
-import io.github.al0new0lf.carscanner.obd.DiagnosticsReport
 import io.github.al0new0lf.carscanner.obd.SESSION_LOG_LATEST_EVENTS
 import io.github.al0new0lf.carscanner.obd.SESSION_LOG_MAX_EVENTS
 import io.github.al0new0lf.carscanner.obd.SameCar
 import io.github.al0new0lf.carscanner.obd.SessionLogInfo
 import io.github.al0new0lf.carscanner.obd.SessionOutcome
 import io.github.al0new0lf.carscanner.obd.WifiAdapterUnreachableException
+import io.github.al0new0lf.carscanner.obd.adapterNameToShare
+import io.github.al0new0lf.carscanner.obd.availableDashboardPids
+import io.github.al0new0lf.carscanner.obd.batteryVoltageValue
 import io.github.al0new0lf.carscanner.obd.connectWifiAdapter
 import io.github.al0new0lf.carscanner.obd.errorDetail
 import io.github.al0new0lf.carscanner.obd.isLocalNetworkAllowed
@@ -58,8 +58,8 @@ import io.github.al0new0lf.carscanner.obdb.SignalRef
 import io.github.al0new0lf.carscanner.obdb.liveSignals
 import io.github.al0new0lf.carscanner.obdb.modelYearFromVin
 import io.github.al0new0lf.carscanner.obdb.readCarData
-import io.github.al0new0lf.carscanner.obdb.readableCategories
 import io.github.al0new0lf.carscanner.obdb.readWith
+import io.github.al0new0lf.carscanner.obdb.readableCategories
 import io.github.al0new0lf.carscanner.obdb.readableCommands
 import io.github.al0new0lf.carscanner.obdb.withPin
 import io.github.al0new0lf.carscanner.trip.CAR_SILENCE_LIMIT
@@ -83,17 +83,18 @@ import io.github.al0new0lf.obd.NoDataException
 import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdException
 import io.github.al0new0lf.obd.ObdOptions
+import io.github.al0new0lf.obd.ObdTimeoutException
 import io.github.al0new0lf.obd.ObdTransport
 import io.github.al0new0lf.obd.PidValue
 import io.github.al0new0lf.obd.Readiness
 import io.github.al0new0lf.obd.RecordingTransport
 import io.github.al0new0lf.obd.TroubleCodes
 import io.github.al0new0lf.obd.UnansweredModule
-import io.github.al0new0lf.obd.identifyAdapter
-import io.github.al0new0lf.obd.scanModulesWithReport
 import io.github.al0new0lf.obd.android.BleConnector
 import io.github.al0new0lf.obd.android.BleScanner
 import io.github.al0new0lf.obd.android.BluetoothConnector
+import io.github.al0new0lf.obd.identifyAdapter
+import io.github.al0new0lf.obd.scanModulesWithReport
 import io.github.al0new0lf.obd.signalsets.SignalSet
 import io.github.al0new0lf.obd.signalsets.readSignals
 import io.github.al0new0lf.obd.simulator.DemoScenario
@@ -116,8 +117,8 @@ import java.io.File
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.Year
 import java.time.OffsetDateTime
+import java.time.Year
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
@@ -477,6 +478,7 @@ class CarScanner(private val app: Application) {
         val adapter = bluetoothAdapter ?: return
         val granted = hasConnectPermission()
         val enabled = adapter.isEnabled
+        if (!enabled) stopBleScan() // Android doesn't end it: it would run on and find nothing
         val devices = if (granted && enabled) {
             adapter.bondedDevices.orEmpty()
                 .map { PairedDevice(name = it.name ?: it.address, address = it.address) }
@@ -498,6 +500,7 @@ class CarScanner(private val app: Application) {
     @SuppressLint("MissingPermission") // checked via hasScanPermission()
     fun startBleScan() {
         if (!hasScanPermission() || scanJob?.isActive == true) return
+        if (bluetoothAdapter?.isEnabled == false) return refreshBluetooth() // the screen offers to turn it on
         _state.update { it.copy(bleScanning = true, bleDevices = emptyList(), bleMessage = null) }
         scanJob = scope.launch {
             val found = LinkedHashMap<String, BleAdapter>()
@@ -521,7 +524,7 @@ class CarScanner(private val app: Application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(bleMessage = uiText(R.string.msg_ble_scan_failed, e.message ?: e.javaClass.simpleName)) }
+                _state.update { it.copy(bleMessage = uiText(R.string.msg_ble_scan_failed, bleScanFailureReason(e))) }
             } finally {
                 _state.update { it.copy(bleScanning = false) }
             }
@@ -1773,6 +1776,7 @@ class CarScanner(private val app: Application) {
         is BleConnectException -> bleFailureReason(e.message.orEmpty())
         // Android's words for it are in English, and seldom help: "read failed, socket might closed or timeout".
         is IOException -> uiText(R.string.msg_reason_adapter_unreachable)
+        is ObdTimeoutException -> uiText(R.string.msg_reason_adapter_silent)
         is ObdException -> failureReason(e)
         else -> rawText(e.message ?: e.javaClass.simpleName)
     }
@@ -1803,6 +1807,7 @@ class CarScanner(private val app: Application) {
         is LocalNetworkBlockedException -> uiText(R.string.msg_connect_local_network_blocked)
         is WifiAdapterUnreachableException -> uiText(R.string.msg_connect_wifi_unreachable, "${e.host}:${e.port}")
         is IOException, is ConnectionLostException -> uiText(R.string.msg_connect_failed_device, deviceName)
+        is ObdTimeoutException -> uiText(R.string.msg_connect_adapter_silent, deviceName)
         is ObdException -> uiText(R.string.msg_connect_failed, failureReason(e))
         else -> uiText(R.string.msg_connect_failed, e.message ?: e.javaClass.simpleName)
     }

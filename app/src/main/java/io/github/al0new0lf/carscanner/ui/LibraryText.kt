@@ -108,6 +108,18 @@ fun bleFailureReason(message: String): UiText = when {
         ?: uiText(R.string.msg_reason_adapter_unreachable)
 }
 
+private val SCAN_ERROR = Regex("""\(error (\d+)\)""")
+
+/** Why [io.github.al0new0lf.obd.android.BleScanner] couldn't scan, as part of a sentence. */
+fun bleScanFailureReason(e: Exception): UiText {
+    val message = e.message.orEmpty()
+    return when {
+        message == "Bluetooth is off" -> uiText(R.string.msg_reason_bluetooth_off)
+        else -> SCAN_ERROR.find(message)?.let { uiText(R.string.msg_reason_bluetooth_error, it.groupValues[1]) }
+            ?: rawText(message.ifEmpty { e.javaClass.simpleName })
+    }
+}
+
 private val STEPS = mapOf(
     "Opening connection…" to R.string.step_opening,
     "Resetting adapter…" to R.string.step_resetting,
