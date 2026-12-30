@@ -106,6 +106,9 @@ internal class CarScannerHarness : ExternalResource() {
 
     private lateinit var app: FakeApp
 
+    /** The app's private files. */
+    val files: File get() = app.filesDir
+
     override fun before() {
         Dispatchers.setMain(FakeMain(false))
         app = FakeApp()
@@ -118,6 +121,12 @@ internal class CarScannerHarness : ExternalResource() {
         executor.shutdownNow()
         Dispatchers.resetMain()
         app.dir.deleteRecursively()
+    }
+
+    /** Android ended the app and the user opens it again: another [scanner], with the same files and preferences. */
+    fun restart() {
+        main { scanner.disconnect() }
+        scanner = main { CarScanner(app).also { it.onUiAttached() } }
     }
 
     /** Runs [block] on the main thread, as a tap does. */

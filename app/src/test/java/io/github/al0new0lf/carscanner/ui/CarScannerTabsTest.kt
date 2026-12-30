@@ -1,0 +1,222 @@
+package io.github.al0new0lf.carscanner.ui
+
+import io.github.al0new0lf.carscanner.obdb.vehicleFromRepo
+import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Companion.car
+import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Spy
+import io.github.al0new0lf.obd.ModuleAddress
+import io.github.al0new0lf.obd.simulator.DemoScenario
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+/** What the tabs ask of [CarScanner] once connected: trips, codes, modules, car data, the used-car check. */
+class CarScannerTabsTest {
+
+    @get:Rule
+    internal val harness = CarScannerHarness()
+
+    private val scanner get() = harness.scanner
+    private val state get() = harness.state
+
+    private val adapter = Spy(car(DemoScenario.IBIZA_RUNNING))
+    private val modules = DemoScenario.IBIZA_RUNNING.moduleAddresses
+
+    private fun connect() = harness.connect(modules = modules) { adapter }
+
+    private fun openLive() {
+        harness.main { scanner.startPolling() }
+        harness.until("live values") { state.live[RPM]?.available == true }
+    }
+
+    private fun count(command: String) = synchronized(adapter.sent) { adapter.sent.count { it == command } }
+
+    // ---- Trips ----
+
+    @Test
+    fun `a trip records what was on screen when it started, hidden later or not`() {
+        connect()
+        harness.main { scanner.setPidVisible(SPEED, false) }
+        openLive()
+        harness.main { scanner.startRecording(); scanner.startRecording() }
+        harness.until("rows") { (state.recording?.rows ?: 0) > 1 }
+        harness.main { scanner.setPidVisible(RPM, false); scanner.setPidVisible(SPEED, true) }
+        val rows = state.recording!!.rows
+        harness.until("more rows") { (state.recording?.rows ?: 0) > rows + 2 }
+        harness.main { scanner.stopRecording() }
+
+        val file = File(harness.files, "trips").listFiles()!!.single()
+        val lines = file.readLines().map { it.split(',') }
+        val rpm = lines[0].indexOf("Engine speed (rpm)")
+        assertFalse("Vehicle speed (km/h)" in lines[0])
+        assertTrue(lines[0].toString(), rpm > 0)
+        assertNotEquals("still read, off the screen", "", lines.last()[rpm])
+        harness.until("the trip in the list") { state.trips.map { it.file } == listOf(file) }
+
+        harness.main { scanner.deleteTrip(state.trips.single()) }
+        harness.until("an empty list") { state.trips.isEmpty() }
+        assertFalse(file.exists())
+    }
+
+    // ---- Codes ----
+
+    @Test
+    fun `codes are read, and only cleared once the user has said so`() {
+        connect()
+        harness.main { scanner.readTroubleCodes() }
+        harness.until("codes") { state.dtc.report != null && !state.dtc.loading }
+        assertEquals(2, state.dtc.report!!.stored.size)
+        assertNotNull(state.dtc.freezeFrame)
+        assertNotNull(state.dtc.readiness)
+
+        assertFalse("nobody asked", harness.main { scanner.clearTroubleCodes() })
+        harness.main { scanner.askToClearCodes(); scanner.cancelWrite() }
+        assertFalse("cancelled", harness.main { scanner.clearTroubleCodes() })
+        assertEquals(0, count("04"))
+
+        harness.main { scanner.askToClearCodes() }
+        assertEquals(PendingWrite.ClearCodes, state.confirming)
+        assertTrue(harness.main { scanner.clearTroubleCodes() })
+        assertNull(state.confirming)
+        harness.until("the codes read again") { state.dtc.message != null && !state.dtc.loading }
+        assertEquals(emptyList<String>(), state.dtc.report!!.stored)
+        assertEquals(1, count("04"))
+    }
+
+    // ---- Modules ----
+
+    @Test
+    fun `a module scan finds the car's modules and can be stopped`() {
+        connect()
+        harness.main { scanner.scanModules() }
+        harness.until("the first module") { state.modules.checked > 0 }
+        harness.main { scanner.stopModuleScan() }
+        harness.until("the end") { !state.modules.scanning }
+        assertEquals("Scan stopped.", state.modules.message!!.inEnglish())
+        assertNull(state.modules.results)
+
+        harness.main { scanner.scanModules() }
+        harness.until("results", seconds = 90) { state.modules.results != null && !state.modules.scanning }
+        assertEquals(modules.toSet(), state.modules.results!!.map { it.address }.toSet())
+    }
+
+    @Test
+    fun `addresses the user added are kept, once each`() {
+        val address = ModuleAddress(0x6F1, 0x640, extendedAddress = 0x40)
+        harness.main { scanner.addModuleAddress(address); scanner.addModuleAddress(address) }
+        assertEquals(listOf(address), state.modules.userAddresses)
+        harness.restart()
+        assertEquals(listOf(address), state.modules.userAddresses)
+        harness.main { scanner.removeModuleAddress(address) }
+        harness.restart()
+        assertEquals(emptyList<ModuleAddress>(), state.modules.userAddresses)
+    }
+
+    // ---- Used-car check ----
+
+    @Test
+    fun `the used-car check only reads`() {
+        connect()
+        harness.main { scanner.runUsedCarCheck() }
+        assertTrue(state.check.running)
+        harness.until("the check", seconds = 120) { state.check.result != null && !state.check.running }
+        assertNull(state.check.step)
+        assertNotNull(harness.main { scanner.usedCarReport() })
+
+        val reads = setOf("01", "02", "03", "06", "07", "09", "0A", "10", "19", "22", "3E")
+        val others = synchronized(adapter.sent) { adapter.sent.toList() }.filter { !it.startsWith("AT") && !it.startsWith("ST") && it.take(2) !in reads }
+        assertEquals(emptyList<String>(), others.filter { it.isNotBlank() })
+    }
+
+    @Test
+    fun `stopping the check leaves no half of a verdict`() {
+        connect()
+        harness.main { scanner.runUsedCarCheck() }
+        harness.until("some of it") { count("03") > 0 }
+        harness.main { scanner.stopUsedCarCheck() }
+        harness.until("the end") { !state.check.running }
+        assertNull(state.check.result)
+        assertNull(harness.main { scanner.usedCarReport() })
+        assertNotNull(state.check.message)
+    }
+
+    // ---- Settings ----
+
+    @Test
+    fun `settings are kept, and the check's distances follow the unit`() {
+        connect()
+        harness.main { scanner.runUsedCarCheck() }
+        harness.until("the check", seconds = 120) { state.check.result != null && !state.check.running }
+        val miles = state.settings.copy(units = state.settings.units.copy(distance = DistanceUnit.Miles))
+        harness.main { scanner.updateSettings(miles) }
+        assertEquals(DistanceUnit.Miles, state.check.result!!.distanceUnit)
+        harness.restart()
+        assertEquals(miles, state.settings)
+    }
+
+    // ---- Car data ----
+
+    private val ibiza = vehicleFromRepo("SEAT-Ibiza")!!
+
+    /** As if downloaded before: a test must not use the network. */
+    private fun definitions(json: String) {
+        File(harness.files, "obdb/signalsets/${ibiza.repo}.json").apply { parentFile!!.mkdirs() }.writeText(json)
+    }
+
+    private fun chooseCar() {
+        definitions(DEFINITIONS)
+        harness.main { scanner.chooseVehicle(ibiza) }
+        harness.until("definitions") { state.carData.signalSet != null }
+    }
+
+    @Test
+    fun `the chosen car's values are read, and its choice is kept`() {
+        chooseCar()
+        connect()
+        harness.main { scanner.readCarValues() }
+        harness.until("values") { state.carData.values.isNotEmpty() && !state.carData.reading }
+        assertEquals(listOf("SIM0ENG0001"), state.carData.values.map { it.text })
+        assertNotNull(state.carData.message)
+
+        harness.restart()
+        assertEquals(ibiza, state.carData.vehicle)
+        harness.until("definitions") { state.carData.signalSet != null }
+        assertEquals("another connection may be another car", 0, state.carData.values.size)
+    }
+
+    @Test
+    fun `a car value on the Live tab is read there and stays while a trip records it`() {
+        chooseCar()
+        connect()
+        assertEquals(LivePinResult.Done, harness.main { scanner.setCarValueOnLive("PART", onLive = true) })
+        val tile = state.dashboardPids.single { it.signal != null }.pid
+        openLive()
+        harness.until("the car's value") { state.live[tile]?.value == "SIM0ENG0001" }
+
+        harness.main { scanner.startRecording() }
+        harness.until("rows") { (state.recording?.rows ?: 0) > 1 }
+        assertEquals(LivePinResult.Recorded, harness.main { scanner.setCarValueOnLive("PART", onLive = false) })
+        assertEquals(setOf("PART"), state.carData.liveIds)
+        harness.main { scanner.stopRecording() }
+
+        assertEquals(LivePinResult.Done, harness.main { scanner.setCarValueOnLive("PART", onLive = false) })
+        assertTrue(state.dashboardPids.none { it.signal != null })
+        assertFalse(tile in state.live)
+    }
+
+    private companion object {
+        const val RPM = 0x0C
+        const val SPEED = 0x0D
+        val DEFINITIONS = """
+            { "commands": [
+              { "hdr": "7E0", "cmd": {"22": "F187"}, "freq": 60,
+                "signals": [{"id": "PART", "path": "ECU", "name": "Part number", "fmt": {"len": 88, "max": 0, "unit": "ascii"}}]}
+            ]}
+        """.trimIndent()
+    }
+}
