@@ -76,6 +76,14 @@ internal object FrameParser {
     /** Up to 7 bytes fit in a single frame, so a longer length is the only valid one for a multi-frame message. */
     private const val MIN_MULTI_FRAME_LENGTH = 8
 
+    private const val REFUSAL = 0x7F
+
+    /** The answers to modes 01, 02, 06 and 09, which repeat the PID that was asked for. */
+    private val WITH_PID = setOf(0x41, 0x42, 0x46, 0x49)
+
+    /** The answers that fit in one frame before CAN: modes 01, 02 and 04 (clear codes). */
+    private val ONE_LEGACY_FRAME = setOf(0x41, 0x42, 0x44)
+
     /** [extended] is the address in front of each frame ([ModuleAddress.extendedReplyAddress]); others are left out. */
     fun parse(lines: List<String>, bus: Bus, headers: Boolean, extended: Int? = null): List<EcuResponse> =
         read(lines, bus, headers, extended).responses
@@ -97,12 +105,21 @@ internal object FrameParser {
         }
 
         val answered = messages.filterNot { isResponsePending(it.data) }
+        val responses = onePerEcu(answered, headers)
         val answering = answered.map { it.ecu }.toSet()
         // On CAN, a complete message is one, whatever else came. Before, each frame may hold other codes.
-        if (bus.isCan) damaged.removeAll(answering - "")
+        val whole = responses.filter { bus.isCan || it.data.firstOrNull() in ONE_LEGACY_FRAME }
+        damaged.removeAll(whole.map { it.ecu }.toSet() - "")
         damaged.addAll(messages.map { it.ecu }.filter { it !in answering }) // announced an answer that never came
         if (lines.isEmpty()) damaged.add("")
-        return Reply(onePerEcu(answered, headers), damaged)
+        return Reply(responses, damaged)
+    }
+
+    /** Whether an ECU said in [lines], the start of a reply, that its answer may take longer. */
+    fun announcesAnswer(lines: List<String>, bus: Bus, headers: Boolean): Boolean {
+        val compact = compact(lines)
+        val messages = if (headers && !bus.isCan) parseLegacy(compact, mutableSetOf()) else emptyList()
+        return messages.ifEmpty { parseWithoutHeaders(compact, mutableSetOf()) }.any { isResponsePending(it.data) }
     }
 
     private fun onePerEcu(answered: List<Message>, headers: Boolean): List<EcuResponse> {
@@ -116,7 +133,7 @@ internal object FrameParser {
 
     /** `7F xx 78`: "request received, response pending". The real answer follows. */
     private fun isResponsePending(data: List<Int>): Boolean =
-        data.size >= 3 && data[0] == 0x7F && data[2] == 0x78
+        data.size >= 3 && data[0] == REFUSAL && data[2] == 0x78
 
     /** Whether [lines] hold the first frame of a longer message. */
     fun hasFirstFrame(lines: List<String>, bus: Bus, headers: Boolean, extended: Int?): Boolean =
@@ -200,24 +217,41 @@ internal object FrameParser {
     }
 
     private fun parseLegacy(lines: List<String>, damaged: MutableSet<String>): List<Message> {
-        val framesByEcu = LinkedHashMap<String, MutableList<List<Int>>>()
+        val framesByMessage = LinkedHashMap<Pair<String, List<Int>>, MutableList<List<Int>>>()
         for (line in lines) {
             val bytes = hexBytes(line)
             if (bytes == null || bytes.size < 5) { // 3 header bytes, at least 1 data byte, checksum
                 damagedLegacyEcu(line)?.let { damaged += it }
                 continue
             }
-            framesByEcu.getOrPut(bytes[2].toHex2()) { mutableListOf() } += bytes.subList(3, bytes.size - 1)
+            val data = bytes.subList(3, bytes.size - 1)
+            framesByMessage.getOrPut(bytes[2].toHex2() to legacyMessage(data)) { mutableListOf() } += data
         }
-        return framesByEcu.map { Message(it.key, mergeLegacyFrames(it.value)) }
+        val messages = framesByMessage.map { (key, frames) -> Message(key.first, mergeLegacyFrames(frames)) }
+        // Asked again, an ECU may give the answer to the first request, and say that it is too busy for the second.
+        return messages.filterNot { refusal ->
+            refusal.data[0] == REFUSAL && !isResponsePending(refusal.data) &&
+                messages.any { it.ecu == refusal.ecu && it.data[0] == refusal.data.getOrElse(1) { REFUSAL } + 0x40 }
+        }
     }
 
     /**
-     * Joins the frames of one ECU's reply. Every frame repeats the service byte (and for mode 09 also
+     * What the frames of one message have in common: nothing in them says which belong together. "Response pending" and
+     * the answer that follows it are two messages, and so are the late answer to an earlier request and this one's.
+     */
+    private fun legacyMessage(data: List<Int>): List<Int> = when (data[0]) {
+        REFUSAL -> data
+        in WITH_PID -> data.take(2)
+        else -> data.take(1)
+    }
+
+    /**
+     * Joins the frames of one message. Every frame repeats the service byte (and for mode 09 also
      * the PID and a sequence number), which is kept only once.
      */
     private fun mergeLegacyFrames(frames: List<List<Int>>): List<Int> {
         val first = frames.first()
+        if (first[0] == REFUSAL) return first
         val repeated = if (first.firstOrNull() == 0x49) 3 else 1
         return first + frames.drop(1).flatMap { it.drop(repeated) }
     }
