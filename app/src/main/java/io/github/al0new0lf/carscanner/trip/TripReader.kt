@@ -24,7 +24,10 @@ class TripValue(
     val lines: List<List<Sample>>,
     /** Null if there is no number in the column. */
     val stats: TripStats?,
-    /** What the column has besides numbers, such as "Closed loop": the first [MAX_TEXTS] different ones. */
+    /**
+     * What the column has besides numbers, such as "Closed loop": the first [MAX_TEXTS] different ones. In a column of
+     * codes ("12", "1A", "P0420"), that is everything: the ones without a letter aren't numbers either.
+     */
     val texts: List<String>,
     val moreTexts: Boolean,
 ) {
@@ -105,25 +108,54 @@ object TripReader {
 
     private class Column(private val index: Int, private val header: String) {
         private val series = SeriesBuilder()
-        private val texts = LinkedHashSet<String>()
-        private var moreTexts = false
+        private val texts = FirstTexts()
+
+        /** With the numbers, as they are in the file, in case the column turns out to hold codes. */
+        private val everything = FirstTexts()
+        private var numbers = 0
+        private var codes = 0
         private var missing = false
 
         fun add(timeMs: Long, row: CsvRow) {
             val number = row.number(index)
+            if (!row.isEmpty(index)) everything.add(row, index)
             if (!number.isNaN()) {
+                numbers++
                 series.add(timeMs, number.toFloat(), afterMissing = missing)
                 missing = false
                 return
             }
             missing = true
-            if (moreTexts || row.isEmpty(index)) return
-            val text = row[index]
-            if (text in texts) return
-            if (texts.size < TripValue.MAX_TEXTS) texts += text else moreTexts = true
+            if (row.isEmpty(index)) return
+            texts.add(row, index)
+            if (isCode(row[index])) codes++
         }
 
-        fun build(maxGapMs: Long) = TripValue(header, series.lines(maxGapMs), series.stats(), texts.toList(), moreTexts)
+        fun build(maxGapMs: Long): TripValue {
+            // One such text among many numbers is a damaged row.
+            if (codes > 0 && codes >= numbers * MIN_CODES) {
+                return TripValue(header, emptyList(), null, everything.list, everything.more)
+            }
+            return TripValue(header, series.lines(maxGapMs), series.stats(), texts.list, texts.more)
+        }
+
+        /** Letters and digits in one word: "1A", "P0420", "2D". Not a state such as "Closed loop" or "N". */
+        private fun isCode(text: String) = text.any { it.isDigit() } && text.any { it.isLetter() } && text.all { it.isLetterOrDigit() }
+    }
+
+    /** The first [TripValue.MAX_TEXTS] different texts of a column. */
+    private class FirstTexts {
+        private val texts = LinkedHashSet<String>()
+        val list: List<String> get() = texts.toList()
+        var more = false
+            private set
+
+        fun add(row: CsvRow, index: Int) {
+            if (more) return
+            val text = row[index]
+            if (text in texts) return
+            if (texts.size < TripValue.MAX_TEXTS) texts += text else more = true
+        }
     }
 
     /** When each row was written, and the speed in it: small enough to keep for every row. */
@@ -171,6 +203,9 @@ object TripReader {
     }
 
     private const val MIN_GAP_MS = 3_000L
+
+    /** For each number in a column, how many codes make it one of codes. */
+    private const val MIN_CODES = 0.05
 
     private val SPEED_HEADER = TripCsv.header("Vehicle speed", "km/h")
 }
