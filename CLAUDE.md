@@ -151,7 +151,8 @@ separator).
   so the session log shows the `LOST` and what followed. A recording trip stays open across the gap.
 - **The adapter in another car after a reconnection**: `KnownCar` (`obd/KnownCar.kt`, pure, unit-tested) decides,
   before anything else is asked, and only on proof: another VIN read twice, or another kind of bus together with
-  other PIDs. The VIN stays in memory. Another car goes through `startNewCar`, as when the user connects: what is
+  other PIDs. The VIN stays in memory. For the same car, what it was seen to have before is kept: a reply lost while
+  reconnecting must not take its values away. Another car goes through `startNewCar`, as when the user connects: what is
   true of one car only is dropped there or in `UiState.forNewCar`, the trip ends, and `UiState.carNotice` says so
   above the tabs. Work that can outlast its car changes the state through `whileSameCar`.
 - **Adapter identity**: `ObdClient.identifyAdapter()` runs once after connecting, beside the first live
