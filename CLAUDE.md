@@ -140,6 +140,7 @@ separator).
 - **After a clear** that worked or may have, from either place (`TypedClear`), no tab shows what was read before
   it as current: `UiState.after` (`ui/StaleResults.kt`) drops it and says why, or marks it (the used-car
   check). Reads still running compare `lastTypedClear` when they end. New results with fault codes need both.
+  `NO DATA` for a clear isn't a car that is asleep: `clearDiagnostics` reads the codes again after everything but a refusal.
 - **Polling** runs only while the Live tab is visible *or* a trip is recording. Each round re-reads
   which PIDs to poll (visible ∪ recorded), so hide/show takes effect immediately. `ObdException`
   on a single PID shows a placeholder; `ConnectionLostException` starts an automatic reconnect.

@@ -25,7 +25,7 @@ import java.util.Locale
  * The adapter did its job and heard nothing. `UNABLE TO CONNECT` counts: it is how the automatic
  * protocol search says so, and what a car with the ignition off usually gives.
  */
-private val ObdException.nothingAnswered: Boolean
+internal val ObdException.nothingAnswered: Boolean
     get() = this is NoDataException || (this is AdapterErrorException && "UNABLE TO CONNECT" in reply)
 
 /**
