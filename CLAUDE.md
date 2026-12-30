@@ -235,7 +235,7 @@ separator).
   user-facing library behaviour changes.
 - Implement from SAE J1979 / ISO 15031-5 and the ELM327 datasheet, but don't copy text or tables;
   DTC descriptions are written in the project's own words.
-- Out of scope: manufacturer-specific modules (ABS, airbag, coding) and writes beyond what the guard
+- Out of scope: coding or writing to modules (ABS, airbag…) and writes beyond what the guard
   already allows.
 - The VIN is personal data (EU): don't log it or put it in fixtures/screenshots unredacted.
 - Comments explain why, not what. Official Kotlin code style.

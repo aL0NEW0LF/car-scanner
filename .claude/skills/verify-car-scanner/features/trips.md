@@ -7,6 +7,7 @@ A user records the live values during a drive, with the app in the background if
 - `trip-record` starts and stops a recording from the Live tab.
 - `trip-background` goes on recording when the app isn't in front, with a notification.
 - `trip-list` lists each trip with its duration, rows and size.
+- `trip-view` shows a trip: duration, distance, and a chart of one value with its minimum, average and maximum.
 - `trip-save` writes a copy where the user chooses.
 - `trip-share` opens Android's share sheet with the file.
 - `trip-delete` deletes a trip after a confirmation.
@@ -15,7 +16,7 @@ A user records the live values during a drive, with the app in the background if
 
 - `Record trip` and `Stop` on the Live tab.
 - The notification `Recording trip`, which opens the app when tapped and has a `Stop` button.
-- The `Trips` tab, also without a connection, for `Share`, `Save as…` and `Delete`.
+- The `Trips` tab, also without a connection, for `View`, `Share`, `Save as…` and `Delete`.
 
 ## Driving it with drive.py
 
@@ -30,6 +31,7 @@ Preconditions:
 - **While recording.** Run `drive tab Trips` and `drive wait 'Recording… · .* rows · .*'`. This trip has no buttons.
 - **Stop.** Run `drive tab Live`, `drive tap Stop` and `drive wait 'Record trip'`. Then `drive tab Trips`, `drive gone 'Recording… · .*'` and `drive wait '.* · \d+ rows · .*'`.
 - **The file.** Run `drive files`, then `drive pull files/trips/trip_<time>.csv`. Its number of lines, less the header, is the number of rows on the screen. The header has the units (`Coolant temp (degC)`), and `elapsed_s` only goes up.
+- **View.** Run `drive tap View`, then `drive ui`: the minimum, average and maximum of a value are those of its column in the CSV. Touching the chart shows one reading. `drive adb shell input keyevent KEYCODE_BACK` goes back to the list.
 - **Save as.** Run `drive tap 'Save as…'` and `drive tap SAVE`. `drive adb shell ls -l /sdcard/Download` lists the file, with the size of the pulled one.
 - **Share.** Run `drive tap Share` and `drive wait 'Sharing 1 file'`. Close it with `drive adb shell input keyevent KEYCODE_BACK`.
 - **Delete, cancelled.** Run `drive tap Delete`, `drive wait 'Delete this trip\?'` and `drive tap Cancel`. `drive files` still lists the trip.
