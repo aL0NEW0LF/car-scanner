@@ -2,6 +2,7 @@ package io.github.al0new0lf.carscanner.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -101,13 +102,16 @@ fun ModulesScreen(
         }
         val warning = if (connected) adapterWarning(adapter, moduleScanFeatures(modules.demoAddresses + modules.userAddresses)) else null
         warning?.let { item { Muted(it.asString()) } }
-        modules.message?.let { message -> item { Text(message.asString(), style = MaterialTheme.typography.bodyMedium) } }
+        modules.message?.let { message ->
+            item { Text(message.asString(), Modifier.announced(), style = MaterialTheme.typography.bodyMedium) }
+        }
 
         modules.results?.let { results ->
             if (results.isNotEmpty()) {
                 item {
                     Text(
                         pluralStringResource(R.plurals.modules_found, results.size, results.size),
+                        modifier = Modifier.announced(),
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
@@ -130,13 +134,18 @@ private fun ModuleCard(module: ModuleScanResult) {
     val codes = module.faultCodes
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 val systemName = identification?.systemName
                 Text(
                     systemName ?: stringResource(R.string.modules_unnamed),
                     // The car's own name for the module, in Latin script.
                     style = if (systemName != null) MaterialTheme.typography.titleMedium.ltr() else MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
+                    // As wide as the name: in Arabic, a name that reads from the left would end up against the address.
+                    modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp),
                 )
                 Text(formatModuleAddress(module.address), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium.ltr())
             }
@@ -262,9 +271,15 @@ private fun AddressesCard(
 
 @Composable
 private fun Detail(label: String, value: String) {
-    Row {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium.ltr(), modifier = Modifier.weight(1.5f))
+    // The value goes below its label when a large font leaves no room beside it.
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(end = 12.dp),
+        )
+        Text(value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium.ltr())
     }
 }
 

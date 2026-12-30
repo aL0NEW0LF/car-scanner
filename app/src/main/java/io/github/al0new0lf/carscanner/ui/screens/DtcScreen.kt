@@ -2,6 +2,7 @@ package io.github.al0new0lf.carscanner.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,7 +76,7 @@ fun DtcScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onRead, enabled = connected && !dtc.loading) { Text(stringResource(R.string.codes_read)) }
                 OutlinedButton(onClick = onAskToClear, enabled = connected && !dtc.loading) {
                     Text(stringResource(R.string.codes_clear))
@@ -90,12 +91,14 @@ fun DtcScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        dtc.message?.let { message -> item { Text(message.asString(), style = MaterialTheme.typography.bodyMedium) } }
+        dtc.message?.let { message ->
+            item { Text(message.asString(), Modifier.announced(), style = MaterialTheme.typography.bodyMedium) }
+        }
 
         dtc.report?.let { report ->
             item {
                 val text = codeListText(report.stored, STORED_CODES, report.missing, unknown = null)
-                CodeList(stringResource(R.string.codes_section_stored), report.stored, text)
+                CodeList(stringResource(R.string.codes_section_stored), report.stored, text, Modifier.announced())
             }
             item {
                 val unknown = if (report.pendingKnown) null else uiText(R.string.codes_pending_unknown)
@@ -136,18 +139,18 @@ fun DtcScreen(
 }
 
 @Composable
-private fun CodeList(title: String, codes: List<String>, text: CodeListText) {
+private fun CodeList(title: String, codes: List<String>, text: CodeListText, summaryModifier: Modifier = Modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (text.showList) CodeSection(title, codes)
-        text.note?.let { Muted(it.asString()) }
+        if (text.showList) CodeSection(title, codes, summaryModifier)
+        text.note?.let { Muted(it.asString(), summaryModifier) }
     }
 }
 
 @Composable
-private fun CodeSection(title: String, codes: List<String>) {
+private fun CodeSection(title: String, codes: List<String>, titleModifier: Modifier) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.codes_section_title, title, codes.size), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.codes_section_title, title, codes.size), titleModifier, style = MaterialTheme.typography.titleMedium)
             if (codes.isEmpty()) {
                 Text(stringResource(R.string.codes_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -230,7 +233,7 @@ private fun ReadinessCard(readiness: Readiness) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(verdict.symbol, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 12.dp))
                     Column {
-                        Text(verdict.headline.asString(), style = MaterialTheme.typography.titleSmall)
+                        Text(verdict.headline.asString(), Modifier.announced(), style = MaterialTheme.typography.titleSmall)
                         Text(verdict.detail.asString(), style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -318,8 +321,8 @@ internal fun readinessVerdict(readiness: Readiness): ReadinessVerdict {
 }
 
 @Composable
-private fun Muted(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Muted(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -65,7 +66,8 @@ fun CheckScreen(
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // On two lines where both don't fit.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(onClick = onRun, enabled = connected) {
                         Text(
                             stringResource(
@@ -84,7 +86,9 @@ fun CheckScreen(
         item {
             Muted(stringResource(R.string.check_screen_intro))
         }
-        check.message?.let { message -> item { Text(message.asString(), style = MaterialTheme.typography.bodyMedium) } }
+        check.message?.let { message ->
+            item { Text(message.asString(), Modifier.announced(), style = MaterialTheme.typography.bodyMedium) }
+        }
 
         check.result?.let { result ->
             // First, so that nobody takes the verdict for the car's present state.
@@ -138,7 +142,7 @@ private fun VerdictCard(check: UsedCarCheck) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(check.verdict.headline), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(check.verdict.headline), Modifier.announced(), style = MaterialTheme.typography.titleLarge)
             Text(check.coverage.asString(), style = MaterialTheme.typography.bodyMedium)
             val locale = LocalConfiguration.current.locales[0]
             Text(

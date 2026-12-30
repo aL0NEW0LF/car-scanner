@@ -188,10 +188,15 @@ private fun StatsRow(samples: List<Sample>, current: Boolean, unit: String, deci
         stringResource(R.string.live_stat_avg) to values.average().toFloat(),
         stringResource(R.string.live_stat_max) to values.max(),
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    // On two lines when a large font leaves no room for the four.
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         stats.forEach { stat ->
             val value = stat.second
-            Column {
+            Column(Modifier.padding(end = 8.dp)) {
                 Text(stat.first, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     value?.let { measureText(it, decimals, unit) } ?: NO_VALUE,
