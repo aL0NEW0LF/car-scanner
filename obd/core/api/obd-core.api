@@ -418,6 +418,7 @@ public final class io/github/al0new0lf/obd/ObdClient : java/lang/AutoCloseable {
 	public final fun getElm ()Lio/github/al0new0lf/obd/Elm327;
 	public final fun getObdModules ()Ljava/util/List;
 	public final fun getSupportedPids ()Ljava/util/Set;
+	public final fun isUnknown (Ljava/lang/String;)Z
 	public final fun isWrite (Ljava/lang/String;)Z
 	public final fun module (Lio/github/al0new0lf/obd/ModuleAddress;)Lio/github/al0new0lf/obd/DiagnosticModule;
 	public final fun readBatteryVoltage (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
