@@ -16,7 +16,10 @@ enum class SameCar {
     No,
 }
 
-/** What [KnownCar.recognise] found; [info] has the VIN if only a later try could read it. */
+/**
+ * What [KnownCar.recognise] found. [info] has the VIN if only a later try could read it and, unless it is another
+ * car, also what the car had before: a reply lost while reconnecting must not take its values away.
+ */
 class RecognisedCar(val same: SameCar, val info: AdapterInfo)
 
 /**
@@ -31,11 +34,23 @@ class KnownCar(private val first: AdapterInfo) {
     /** Every VIN that one of its computers gave: a second-hand one may still have that of its first car. */
     private val vins = setOfNotNull(first.vin?.takeIf(::isPlausibleVin)).toMutableSet()
 
+    /** What it was seen to have, whichever connection showed it. */
+    private var pids = first.supportedPids
+    private var batteryVoltage = first.batteryVoltage
+
     /**
      * Compares with what the handshake found, [info]. If it doesn't have the VIN from before, [readVins] asks
      * again, once or twice: another VIN only counts when it was read twice.
      */
     suspend fun recognise(info: AdapterInfo, readVins: suspend () -> List<String>): RecognisedCar {
+        val found = compare(info, readVins)
+        if (found.same == SameCar.No) return found
+        pids += info.supportedPids
+        batteryVoltage = info.batteryVoltage ?: batteryVoltage
+        return RecognisedCar(found.same, found.info.copy(supportedPids = pids, batteryVoltage = batteryVoltage))
+    }
+
+    private suspend fun compare(info: AdapterInfo, readVins: suspend () -> List<String>): RecognisedCar {
         val vin = info.vin?.takeIf(::isPlausibleVin)
         if (vin != null && vin in vins) return RecognisedCar(SameCar.Yes, info)
 
