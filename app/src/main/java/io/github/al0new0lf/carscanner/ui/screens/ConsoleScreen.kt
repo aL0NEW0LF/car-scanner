@@ -167,7 +167,7 @@ fun ConsoleScreen(
             onDismissRequest = onCancel,
             title = { Text(stringResource(R.string.console_confirm_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DialogText {
                     Text(stringResource(R.string.console_confirm_text, ltr(confirming.command)))
                     confirming.destination?.let { Text(it.asString()) }
                 }

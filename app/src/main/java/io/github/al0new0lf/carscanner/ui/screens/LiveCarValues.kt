@@ -90,7 +90,7 @@ private fun LivePinRefusal(result: LivePinResult?, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        text = { Text(text) },
+        text = { DialogText { Text(text) } },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.live_done)) } },
     )
 }
