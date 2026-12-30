@@ -285,7 +285,7 @@ run in virtual time.
 - **Several ECUs.** Headers are on (`ATH1`), so replies from the engine, gearbox, ABS… are kept apart
   per ECU address, and CAN multi-frame (ISO-TP) messages are reassembled per ECU. Padding bytes and
   "response pending" (`7F xx 78`) replies are handled: the answer that follows is the one that counts. ELM327
-  v2.1 and later wait up to 5 seconds for it. Older adapters, and maybe clones, stop listening after about
+  v2.1 and later wait up to 5 seconds for it, each time the ECU asks for more, and so does the client. Older adapters, and maybe clones, stop listening after about
   0.2 seconds: the fault codes are then asked for once more, but a clear is never sent twice. The
   check-engine light, the fault codes and the freeze frame are found whichever ECU has them, and an ECU
   whose answer is missing is reported; live values are the engine's.
