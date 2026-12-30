@@ -213,6 +213,18 @@ class DiagnosticModuleTest {
     }
 
     @Test
+    fun replyForAnotherLocalIdentifierIsNotTakenAsTheAnswer() = runTest {
+        val adapter = ScriptedAdapter(
+            mapOf("2102" to listOf("61 01 AA BB"), "1A87" to listOf("5A 90 41 42"), "2103" to listOf("61 03 0C")),
+        )
+        val module = ObdClient(adapter).module(abs)
+
+        assertFailsWith<AdapterErrorException> { module.request(0x21, 0x02) }
+        assertFailsWith<AdapterErrorException> { module.request(0x1A, 0x87) }
+        assertEquals(listOf(0x61, 0x03, 0x0C), module.request(0x21, 0x03))
+    }
+
+    @Test
     fun addressesAreElevenBitAndNotFunctional() {
         assertFailsWith<IllegalArgumentException> { ModuleAddress(0x800, 0x808) }
         assertFailsWith<IllegalArgumentException> { ModuleAddress(0x7DF, 0x7E8) }

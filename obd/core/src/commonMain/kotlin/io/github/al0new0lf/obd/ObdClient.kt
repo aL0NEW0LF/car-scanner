@@ -1142,13 +1142,14 @@ public class ObdClient(
         }
 
         /**
-         * A positive reply to [request]: service + 0x40, and for modes 01, 02, 06 and 09 the same PID.
-         * Checking the PID also catches a reply that belongs to a different request.
+         * A positive reply to [request]: service + 0x40, and the PID or identifier it asked for, where replies repeat it.
+         * Checking that also catches a reply that belongs to a different request.
          */
         fun EcuResponse.isPositiveFor(vararg request: Int): Boolean {
             if (data.firstOrNull() != request[0] + 0x40) return false
             return when (request[0]) {
-                0x01, 0x02, 0x06, 0x09 -> request.size < 2 || data.getOrNull(1) == request[1]
+                // 1A and 21 are ISO 14230's reads by local identifier, which older modules have in place of 22.
+                0x01, 0x02, 0x05, 0x06, 0x09, 0x1A, 0x21 -> request.size < 2 || data.getOrNull(1) == request[1]
                 0x22 -> request.size < 3 || (data.getOrNull(1) == request[1] && data.getOrNull(2) == request[2])
                 // UDS sub-functions are echoed (the suppress-reply bit 80 is not).
                 0x10, 0x19, 0x3E -> request.size < 2 || data.getOrNull(1) == (request[1] and 0x7F)
