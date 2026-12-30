@@ -109,7 +109,7 @@ where `network` comes from a `NetworkRequest` with `TRANSPORT_WIFI`.
 ### Bluetooth LE adapters
 
 Some adapters (Vgate iCar Pro BLE, Veepeak BLE+, OBDLink CX, many "BLE 4.0" clones) don't use
-Bluetooth Classic and aren't paired in Android settings. Find them with a scan, then connect:
+Bluetooth Classic, and needn't be paired in Android settings first. Find them with a scan, then connect:
 
 ```kotlin
 // Needs BLUETOOTH_SCAN for scanning and BLUETOOTH_CONNECT for connecting (Android 12+).
@@ -123,6 +123,9 @@ ObdClient(transport).use { client -> /* same as above */ }
 HM-10, the Vgate/OBDLink 128-bit service, 18F0). For anything else it picks a characteristic that
 can notify and write. Pass your own `BleProfile` list for adapters it doesn't recognise. Writes are
 sent in 20-byte chunks, so the default ATT MTU is enough.
+
+A few adapters, such as the OBDLink CX, only talk to a paired phone. Android then asks the user to pair during
+the first `connect`, which waits for the answer, up to 40 seconds. If the user refuses, it throws an `IOException`.
 
 ### What the adapter can do
 
