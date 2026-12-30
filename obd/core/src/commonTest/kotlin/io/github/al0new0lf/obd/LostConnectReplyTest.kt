@@ -49,6 +49,37 @@ class LostConnectReplyTest {
     }
 
     @Test
+    fun theEnginesFirstAnswerIsAskedForAgain() = runTest {
+        val gearbox = "7E9 06 41 00 98 18 00 01"
+        val both = engine + ("0100" to listOf("7E8 06 41 00 BE 3E B8 11", gearbox))
+        val whole = connect(both)
+        assertEquals(1, asked("0100"))
+        for (reply in listOf(listOf(gearbox), listOf("7E8 06 41 00 BE", gearbox))) {
+            assertEquals(whole, connect(both, lost = mapOf("0100" to listOf(reply))), "$reply")
+            assertEquals(2, asked("0100"))
+        }
+        assertEquals(listOf("7E8", "7E9"), whole.ecus)
+    }
+
+    @Test
+    fun aCarWithoutTheEnginesAddressStillConnects() = runTest {
+        val info = connect(mapOf("0100" to listOf("7EA 06 41 00 98 18 00 00")), lost = emptyMap())
+        assertEquals(listOf("7EA"), info.ecus)
+        assertEquals(setOf(0x01, 0x04, 0x05, 0x0C, 0x0D), info.supportedPids)
+        assertEquals(2, asked("0100"))
+    }
+
+    @Test
+    fun aLogWithoutTheEnginesFirstAnswerReplays() = runTest {
+        val log = RecordingTransport(ScriptedAdapter(mapOf("0100" to listOf("7E9 06 41 00 98 18 00 00"), "ATDPN" to listOf("6"))))
+        val recorded = ObdClient(log).connect()
+        val lines = log.transcript().encode().lines()
+        val second = lines.indices.filter { "0100" in lines[it] }.last()
+        val older = lines.filterIndexed { i, _ -> i != second && i != second + 1 }.joinToString("\n")
+        assertEquals(recorded, ObdClient(ReplayTransport(Transcript.parse(older))).connect())
+    }
+
+    @Test
     fun theVinSurvivesALostOrCutReply() = runTest {
         for (reply in listOf(listOf("NO DATA"), cutVinReply, listOf("7E8 03 7F 09 22"), null)) {
             assertEquals(vin, connect(lost = mapOf("0902" to listOf(reply))).vin, "$reply")
