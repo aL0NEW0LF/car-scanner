@@ -6,7 +6,8 @@ anything that could change a car's state without the user meaning to.
 ## What to report privately
 
 - A way to bypass the library's write guard: a request that changes the car's state (clearing
-  codes, mode 08, UDS writes, routines, resets, security access, secured requests, GM device control)
+  codes, mode 08, UDS writes, routines, resets, security access, authentication, response on event, secured
+  requests, GM device control)
   that gets sent without `ObdOptions(allowWrites = true)`, for example through `sendRaw`, `request` or
   the client's adapter driver (`client.elm`). An `Elm327` created without a client has no guard, so that
   isn't a bypass.

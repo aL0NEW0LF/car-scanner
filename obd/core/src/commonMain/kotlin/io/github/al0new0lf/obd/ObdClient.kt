@@ -1080,14 +1080,16 @@ public class ObdClient(
          * Services that change the car's state: OBD clear codes (04) and on-board tests (08); UDS and
          * KWP2000 ECU reset (11), clear DTCs (14), security access (27), communication control (28),
          * write data (2E, 3B), I/O control (2F, 30), routines (31, 32, 38, 39), downloads, uploads and
-         * file transfer (34-38), write memory (3D), DTC settings (85) and the speed of the bus (87). Also secured
+         * file transfer (34-38), write memory (3D), DTC settings (85) and the speed of the bus (87).
+         * Authentication (29), which gives and takes rights as security access does, and response on event (86),
+         * after which a module sends messages on its own, some of them even after it was off. Also secured
          * requests (84): they carry another request, encrypted, so the guard can't tell what it does. In GM's
          * own set, which shares most of these numbers: programming mode (A5) and device control (AE), which
          * moves actuators.
          */
         val WRITE_SERVICES = setOf(
-            0x04, 0x08, 0x11, 0x14, 0x27, 0x28, 0x2E, 0x2F, 0x30, 0x31, 0x32,
-            0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3B, 0x3D, 0x84, 0x85, 0x87, 0xA5, 0xAE,
+            0x04, 0x08, 0x11, 0x14, 0x27, 0x28, 0x29, 0x2E, 0x2F, 0x30, 0x31, 0x32,
+            0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3B, 0x3D, 0x84, 0x85, 0x86, 0x87, 0xA5, 0xAE,
         )
 
         /**
@@ -1104,9 +1106,13 @@ public class ObdClient(
          */
         val FLOW_CONTROL = Regex("ATFCSD(0[089A-F]|[1-9A-F][0-9A-F])?3.*")
 
-        /** Adapter commands that would break this client's assumptions about the adapter's settings. */
-        val UNSAFE_COMMANDS = setOf("ATZ", "ATWS", "ATD", "ATH0", "ATR0")
-        val UNSAFE_PREFIXES = listOf("ATSP", "ATTP", "ATPP")
+        /**
+         * Adapter commands that would break this client's assumptions about the adapter's settings. After ATD1, a
+         * CAN frame's length comes before its data. ATLP and STSLEEP switch the adapter off, and ATBRD, STBR and STSBR
+         * change the speed at which it talks to its own Bluetooth or Wi-Fi chip.
+         */
+        val UNSAFE_COMMANDS = setOf("ATZ", "ATWS", "ATD", "ATD1", "ATH0", "ATR0", "ATLP")
+        val UNSAFE_PREFIXES = listOf("ATSP", "ATTP", "ATPP", "ATBRD", "STBR", "STSBR", "STSLEEP")
 
         /**
          * Adapter settings after which the write guard would misread requests: several commands on one line
@@ -1116,11 +1122,12 @@ public class ObdClient(
          * the address in front of the request's length. A module that uses no such addresses takes it for
          * the length, and the length for the service: any request of four bytes becomes 04, clear codes.
          * To such a module, the other addresses are no length, or (10 to 1F) that of a long message, which
-         * never gets complete.
+         * never gets complete. The same goes for an address in OBDLink's pairs for flow control (STCAFCP, STCFCPA):
+         * behind 01 to 07, the flow control the adapter sends by itself becomes 30, I/O control.
          */
         val HIDES_WRITES = Regex(
-            "STBC.*|ATCAF0|AT[ST]PA?[ABC]A?|STP(21|31|32|4|51|52|61|62).*|ATPP[0-9A-F].*|" +
-                "(ATCEA|STCAF0*[12],?)0*[1-7]",
+            "STBC.*|ATCAF0|AT[ST]PA?[ABC]A?|STP0*(21|31|32|4|51|52|61|62).*|ATPP[0-9A-F].*|" +
+                "(ATCEA|STCAF0*[12],?)0*[1-7]|(STCAFCP|STCFCPA)([0-9A-F]{3}|[0-9A-F]{8})0*[1-7](,.*)?",
         )
 
         /**

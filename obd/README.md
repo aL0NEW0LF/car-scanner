@@ -291,7 +291,8 @@ run in virtual time.
 - **Locale-independent.** Values are decoded to numbers (`PidValue.value`) and formatted with a `.`
   separator, whatever the phone's language.
 - **Read-only by default.** Requests that change the car's state (clearing codes, mode 08, UDS
-  writes, routines, resets, security access, secured requests, GM device control) throw
+  writes, routines, resets, security access, authentication, response on
+  event, secured requests, GM device control) throw
   `WriteNotAllowedException` unless `ObdOptions(allowWrites = true)`. The raw console (`sendRaw`) and
   the adapter driver (`client.elm`) are guarded the same way, and `client.isWrite("04")` tells an app
   that allows writes when to ask the user first. Only an `Elm327` you create yourself, without a
