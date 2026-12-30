@@ -122,25 +122,8 @@ data class UsedCarCheck(
 fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.Kilometers): List<Finding> = buildList {
     val codes = r.codes
     val readiness = r.readiness
-    val milOn = readiness?.milOn == true
-    val kmWithMil = r.kmWithMilOn?.takeIf { it > 0 }
 
-    if (milOn) {
-        val confirmed = uiText(R.string.check_mil_on_detail)
-        val detail = kmWithMil?.let { sentences(confirmed, uiText(R.string.check_mil_on_driven, distanceUnit.text(it))) } ?: confirmed
-        add(Finding(Severity.Problem, uiText(R.string.check_mil_on_title), detail))
-    } else if (kmWithMil != null) {
-        add(
-            Finding(
-                Severity.Caution,
-                uiText(R.string.check_mil_recent_title),
-                uiText(R.string.check_mil_recent_detail, distanceUnit.text(kmWithMil)),
-            ),
-        )
-    } else if (r.kmWithMilOn == null && KM_WITH_MIL_ON_PID in r.supportedPids) {
-        add(notRead(uiText(R.string.check_mil_recent_unread_title), uiText(R.string.check_mil_recent_unread_detail)))
-    }
-
+    addAll(lightFindings(r, distanceUnit))
     if (codes.stored.isNotEmpty()) {
         add(Finding(Severity.Problem, uiPlural(R.plurals.check_stored_codes, codes.stored.size), r.describeObdCodes(codes.stored)))
     }
@@ -161,8 +144,8 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
     }
 
     addAll(clearFindings(r, distanceUnit))
-    readiness?.let { addAll(missingStatusFindings(it) + readinessFindings(it)) }
-        ?: add(notRead(uiText(R.string.check_readiness_missing_title), uiText(R.string.check_readiness_missing_detail)))
+    addAll(statusFindings(r))
+    readiness?.let { addAll(readinessFindings(it)) }
     r.detailedTests?.let { addAll(detailedTestFindings(it)) }
     addAll(moduleFindings(r))
     addAll(coverageFindings(r))
@@ -179,13 +162,6 @@ private fun missingCodeFindings(codes: TroubleCodes): List<Finding> = listOf(
     codes.missing.filter { it.service == service }.takeIf { it.isNotEmpty() }
         ?.let { notRead(uiText(title), uiText(R.string.ecus_check_codes_detail, missingReasons(it))) }
 }
-
-private fun missingStatusFindings(readiness: Readiness): List<Finding> =
-    if (readiness.missing.isEmpty()) {
-        emptyList()
-    } else {
-        listOf(notRead(uiText(R.string.ecus_check_status_title), uiText(R.string.ecus_check_status_detail, missingReasons(readiness.missing))))
-    }
 
 private fun clearFindings(r: UsedCarReadings, distanceUnit: DistanceUnit): List<Finding> {
     val km = r.readiness?.kmSinceClear
@@ -304,8 +280,6 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
 internal fun moduleName(module: ModuleScanResult): UiText =
     module.identification?.systemName?.let(::rawText) ?: uiText(R.string.check_module_at, formatModuleAddress(module.address))
 
-private fun sentences(vararg parts: UiText): UiText = UiText.Joined(parts.toList())
-
 private fun list(items: List<UiText>): UiText = UiText.Joined(items, uiText(R.string.list_separator))
 
 /** Fault codes with their descriptions, which come from the OBD library in English. */
@@ -363,7 +337,7 @@ fun usedCarReportText(
         appendLine()
         appendLine(words(R.string.check_report_self_tests, supported.count { it.status == MonitorStatus.Complete }, supported.size))
         supported.forEach { appendLine("  ${if (it.status == MonitorStatus.Complete) "✓" else "…"} ${words(monitorLabel(it.name))}") }
-        if (r.readiness.missing.isNotEmpty()) appendLine("  ${Severity.Caution.symbol} ${words(R.string.ecus_check_status_title)}")
+        unreadStatusTitle(r)?.let { appendLine("  ${Severity.Caution.symbol} ${words(it)}") }
     }
     r.detailedTests?.let { detailedTestReport(it, units) }?.takeIf { it.isNotEmpty() }?.let { lines ->
         appendLine()

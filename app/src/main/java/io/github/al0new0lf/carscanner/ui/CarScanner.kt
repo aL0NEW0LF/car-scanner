@@ -176,6 +176,8 @@ data class DtcState(
     val freezeFrame: FreezeFrame? = null,
     /** Null if the ECU didn't answer PID 01. */
     val readiness: Readiness? = null,
+    /** False if the car doesn't say that it has [readiness]: reading it again won't help. */
+    val statusReported: Boolean = true,
     val message: UiText? = null,
 )
 

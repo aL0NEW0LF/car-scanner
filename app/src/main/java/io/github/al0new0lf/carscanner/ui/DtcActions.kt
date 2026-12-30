@@ -2,6 +2,7 @@ package io.github.al0new0lf.carscanner.ui
 
 import androidx.annotation.StringRes
 import io.github.al0new0lf.carscanner.R
+import io.github.al0new0lf.carscanner.check.reportsStatus
 import io.github.al0new0lf.obd.AdapterErrorException
 import io.github.al0new0lf.obd.ConnectionLostException
 import io.github.al0new0lf.obd.IncompleteClearException
@@ -18,6 +19,7 @@ internal suspend fun ObdClient.readDiagnostics(message: UiText?) = DtcState(
     report = readTroubleCodes(),
     freezeFrame = readFreezeFrame(),
     readiness = readReadiness(),
+    statusReported = reportsStatus(supportedPids),
     message = message,
 )
 
