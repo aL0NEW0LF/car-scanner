@@ -19,7 +19,9 @@ import io.github.al0new0lf.obd.UnansweredModule
 import io.github.al0new0lf.obd.UnsupportedAddressException
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.obd.simulator.SimulatedElm327
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -27,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 
+@OptIn(ExperimentalCoroutinesApi::class) // currentTime
 class UsedCarCheckTest {
 
     private val noCodes = TroubleCodes(stored = emptyList(), pending = emptyList(), permanent = null)
@@ -269,8 +272,8 @@ class UsedCarCheckTest {
 
     /** Distance and warm-ups come with the car's status, but a status that doesn't come says nothing about them. */
     @Test
-    fun countersAreReadWithoutTheStatus() = runBlocking {
-        val adapter = FaultyAdapter(SimulatedElm327(DemoScenario.CODES_CLEARED))
+    fun countersAreReadWithoutTheStatus() = runTest {
+        val adapter = FaultyAdapter(SimulatedElm327(DemoScenario.CODES_CLEARED, clock = { currentTime }))
         val client = ObdClient(adapter).also { it.connect() }
         val whole = client.readReadiness()!!
         assertFalse(client.readCounters(whole).keys.any { it == KM_SINCE_CLEAR_PID || it == WARM_UPS_SINCE_CLEAR_PID })
@@ -280,6 +283,11 @@ class UsedCarCheckTest {
         val counters = client.readCounters(null)
         assertEquals(whole.kmSinceClear, counters[KM_SINCE_CLEAR_PID])
         assertEquals(whole.warmUpsSinceClear, counters[WARM_UPS_SINCE_CLEAR_PID])
+
+        // An adapter that doesn't finish its replies ends the reading of the counters, not the check.
+        val pids = client.supportedPids
+        for (request in adapter.sent.filter { it.startsWith("01") } + pids.map { "01%02X".format(it) }) adapter.replies[request] = null
+        assertEquals(emptyMap<Int, Int?>(), client.readCounters(null))
 
         val readings = UsedCarReadings(noCodes, readiness = null, kmReadAlone = 12, warmUpsReadAlone = 3)
         assertEquals(Severity.Caution, check(readings).finding("The codes were cleared recently").severity)
