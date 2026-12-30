@@ -46,8 +46,8 @@ internal enum class Bus {
  *   address that the reply is for.
  * - K-line / J1850 with headers on: `48 6B 10 41 0D 39 xx`: 3 header bytes (the third is the ECU
  *   address), the data, and a checksum byte.
- * - Headers off (clones that reject `ATH1`): every line is one message; CAN multi-frame replies use the
- *   ELM327 layout `014` / `0: …` / `1: …`.
+ * - Headers off (clones that reject `ATH1`): every line is one message, except the numbered frames of mode 09 on
+ *   K-line / J1850; CAN multi-frame replies use the ELM327 layout `014` / `0: …` / `1: …`.
  */
 internal object FrameParser {
 
@@ -78,6 +78,9 @@ internal object FrameParser {
 
     private const val REFUSAL = 0x7F
 
+    /** The answer to mode 09. */
+    private const val VEHICLE_INFO = 0x49
+
     /** The answers to modes 01, 02, 06 and 09, which repeat the PID that was asked for. */
     private val WITH_PID = setOf(0x41, 0x42, 0x46, 0x49)
 
@@ -93,14 +96,14 @@ internal object FrameParser {
         val compact = compact(lines)
         var damaged = mutableSetOf<String>()
         var messages = when {
-            !headers -> parseWithoutHeaders(compact, damaged)
+            !headers -> parseWithoutHeaders(compact, bus, damaged)
             bus == Bus.LEGACY -> parseLegacy(compact, damaged)
             else -> parseCan(compact, bus, extended, damaged)
         }
         if (messages.isEmpty() && headers) {
             // A clone that said OK to ATH1 but doesn't actually show headers.
             val damagedWithoutHeaders = mutableSetOf<String>()
-            messages = parseWithoutHeaders(compact, damagedWithoutHeaders)
+            messages = parseWithoutHeaders(compact, bus, damagedWithoutHeaders)
             if (messages.isNotEmpty()) damaged = damagedWithoutHeaders
         }
 
@@ -120,7 +123,7 @@ internal object FrameParser {
         val compact = compact(lines)
         if (headers && bus.isCan && compact.any { isCanResponsePending(it, bus) }) return true
         val messages = if (headers && !bus.isCan) parseLegacy(compact, mutableSetOf()) else emptyList()
-        return messages.ifEmpty { parseWithoutHeaders(compact, mutableSetOf()) }.any { isResponsePending(it.data) }
+        return messages.ifEmpty { parseWithoutHeaders(compact, bus, mutableSetOf()) }.any { isResponsePending(it.data) }
     }
 
     private fun onePerEcu(answered: List<Message>, headers: Boolean): List<EcuResponse> {
@@ -261,11 +264,11 @@ internal object FrameParser {
     private fun mergeLegacyFrames(frames: List<List<Int>>): List<Int> {
         val first = frames.first()
         if (first[0] == REFUSAL) return first
-        val repeated = if (first.firstOrNull() == 0x49) 3 else 1
+        val repeated = if (first.firstOrNull() == VEHICLE_INFO) 3 else 1
         return first + frames.drop(1).flatMap { it.drop(repeated) }
     }
 
-    private fun parseWithoutHeaders(lines: List<String>, damaged: MutableSet<String>): List<Message> {
+    private fun parseWithoutHeaders(lines: List<String>, bus: Bus, damaged: MutableSet<String>): List<Message> {
         val messages = mutableListOf<Message>()
         var expected = -1
         val multi = mutableListOf<Int>()
@@ -291,6 +294,20 @@ internal object FrameParser {
             hexBytes(line)?.takeIf { it.isNotEmpty() }?.let { messages += Message("", it) }
         }
         if (expected >= 0) damaged += ""
-        return messages
+        return if (bus == Bus.LEGACY) joinNumberedFrames(messages) else messages
+    }
+
+    /**
+     * Before CAN, a long answer to mode 09, such as the VIN, comes in frames numbered from 1: `49 02 01 …`, `49 02 02 …`.
+     * Without headers only the numbers tell that they belong together, so they must all be there, once and in order:
+     * otherwise frames of two ECUs could be mixed up.
+     */
+    private fun joinNumberedFrames(messages: List<Message>): List<Message> {
+        val frames = messages.filter { it.data.size > 3 && it.data[0] == VEHICLE_INFO }
+        val oneAnswer = frames.size > 1 && frames.map { it.data[1] }.distinct().size == 1 &&
+            frames.map { it.data[2] } == (1..frames.size).toList()
+        if (!oneAnswer) return messages
+        val whole = Message("", mergeLegacyFrames(frames.map { it.data }))
+        return messages.mapNotNull { if (it === frames[0]) whole else it.takeIf { message -> message !in frames } }
     }
 }
