@@ -82,6 +82,7 @@ class LinkSession(val client: ObdClient, val info: AdapterInfo)
 class AdapterLink(
     private val options: ObdOptions,
     maxLogEvents: Int = Int.MAX_VALUE,
+    latestLogEvents: Int = 0,
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val open: suspend () -> ObdTransport,
 ) : AutoCloseable {
@@ -100,7 +101,7 @@ class AdapterLink(
         private set
 
     /** Every byte exchanged with the adapter, across reconnections. */
-    val recorder: RecordingTransport = RecordingTransport(Relay(), timeSource, maxLogEvents)
+    val recorder: RecordingTransport = RecordingTransport(Relay(), timeSource, maxLogEvents, latestLogEvents)
 
     /**
      * Opens the link and runs the handshake. On failure the link is closed and the exception thrown

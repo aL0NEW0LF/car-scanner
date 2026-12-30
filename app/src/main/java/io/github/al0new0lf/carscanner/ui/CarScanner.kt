@@ -33,6 +33,7 @@ import io.github.al0new0lf.carscanner.obd.ReconnectPolicy
 import io.github.al0new0lf.carscanner.obd.ReconnectProgress
 import io.github.al0new0lf.carscanner.obd.RecognisedCar
 import io.github.al0new0lf.carscanner.obd.DiagnosticsReport
+import io.github.al0new0lf.carscanner.obd.SESSION_LOG_LATEST_EVENTS
 import io.github.al0new0lf.carscanner.obd.SESSION_LOG_MAX_EVENTS
 import io.github.al0new0lf.carscanner.obd.SameCar
 import io.github.al0new0lf.carscanner.obd.SessionLogInfo
@@ -580,7 +581,12 @@ class CarScanner(private val app: Application) {
         this.attempt = attempt
         publishAttempt()
         // Changing the car is allowed: the Codes tab and the Console ask for confirmation first.
-        val newLink = AdapterLink(ObdOptions(allowWrites = true), maxLogEvents = SESSION_LOG_MAX_EVENTS, open = open)
+        val newLink = AdapterLink(
+            ObdOptions(allowWrites = true),
+            maxLogEvents = SESSION_LOG_MAX_EVENTS,
+            latestLogEvents = SESSION_LOG_LATEST_EVENTS,
+            open = open,
+        )
         this.link = newLink
         deviceName = name
         connectJob = scope.launch {
