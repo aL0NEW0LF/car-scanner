@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- After Clear codes, on the Codes tab. -->
+    <string name="clear_car_silent">The car answered neither the request to clear the codes nor the one to read them again, so it isn\'t known whether they were cleared. The ignition may be off: turn it ON and tap Read to see.</string>
+</resources>
