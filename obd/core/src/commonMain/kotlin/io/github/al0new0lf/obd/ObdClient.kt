@@ -239,7 +239,11 @@ public class ObdClient(
      * first PID of a group: if that keeps happening before any reply has held several PIDs, the
      * client stops grouping until the next [connect].
      *
+     * If the adapter doesn't finish its reply twice in a row, it isn't asked for the rest: it hangs, and each request
+     * would take [ObdOptions.commandTimeout] and more.
+     *
      * @throws IllegalArgumentException if this library has no decoder for one of [pids].
+     * @throws ObdTimeoutException if the adapter doesn't finish its replies and no value was read.
      * @throws ConnectionLostException if the link fails.
      */
     public suspend fun readPids(pids: Collection<Int>): Map<Int, PidValue> {
@@ -248,11 +252,13 @@ public class ObdClient(
             require(Pids[pid] != null) { "No decoder for PID ${pid.toHex2()}; use request(0x01, pid)" }
         }
         val values = HashMap<Int, PidValue>()
+        val patience = Patience()
         if (bus.isCan && groupingStrikes < MAX_GROUPING_STRIKES) {
-            for (group in wanted.chunked(MAX_PIDS_PER_REQUEST)) readGroup(group, values)
+            for (group in wanted.chunked(MAX_PIDS_PER_REQUEST)) readGroup(group, values, patience)
         } else {
-            for (pid in wanted) readPidOrNull(pid)?.let { values[pid] = it }
+            for (pid in wanted) patience.orNull { readPid(pid) }?.let { values[pid] = it }
         }
+        patience.timeout?.let { if (values.isEmpty()) throw it }
         return wanted.mapNotNull { pid -> values[pid]?.let { pid to it } }.toMap()
     }
 
@@ -806,18 +812,18 @@ public class ObdClient(
     }
 
     /** Reads [group] with one request, then each PID missing from the reply on its own. */
-    private suspend fun readGroup(group: List<Int>, into: MutableMap<Int, PidValue>) {
+    private suspend fun readGroup(group: List<Int>, into: MutableMap<Int, PidValue>, patience: Patience) {
         if (group.size == 1) {
-            readPidOrNull(group[0])?.let { into[group[0]] = it }
+            patience.orNull { readPid(group[0]) }?.let { into[group[0]] = it }
             return
         }
-        val answered = requestPids(group)
+        val answered = patience.orNull { requestPids(group) }.orEmpty()
         into += answered
 
         var recovered = false
         for (pid in group) {
             if (pid in answered) continue
-            val value = readPidOrNull(pid) ?: continue
+            val value = patience.orNull { readPid(pid) } ?: continue
             into[pid] = value
             recovered = true
         }
@@ -827,7 +833,7 @@ public class ObdClient(
 
     /** One mode 01 request for several PIDs: the values in the reply, empty if there were none. */
     private suspend fun requestPids(group: List<Int>): Map<Int, PidValue> {
-        val lines = sendOrNull("01" + group.joinToString("") { it.toHex2() }) ?: return emptyMap()
+        val lines = send("01" + group.joinToString("") { it.toHex2() }, options.commandTimeout, Target.AllEcus)
         val values = HashMap<Int, PidValue>()
         // Lowest address first, so the engine ECU's value wins, as with readPid.
         for (response in FrameParser.parse(lines, bus, headers).sortedBy { it.ecu }) {
@@ -844,12 +850,29 @@ public class ObdClient(
         return values
     }
 
-    private suspend fun readPidOrNull(pid: Int): PidValue? = try {
-        readPid(pid)
-    } catch (e: ConnectionLostException) {
-        throw e
-    } catch (_: ObdException) {
-        null
+    /** For several requests one after the other, of which some may fail: gives up on an adapter that hangs. */
+    private class Patience {
+        /** Why the last request failed, if the adapter didn't finish its reply. */
+        var timeout: ObdTimeoutException? = null
+            private set
+        private var givenUp = false
+
+        /** The result of [request], or null if it failed. Once the adapter is taken for hanging, sends nothing more. */
+        suspend fun <T : Any> orNull(request: suspend () -> T): T? {
+            if (givenUp) return null
+            return try {
+                request().also { timeout = null }
+            } catch (e: ConnectionLostException) {
+                throw e
+            } catch (e: ObdTimeoutException) {
+                givenUp = timeout != null
+                timeout = e
+                null
+            } catch (_: ObdException) {
+                timeout = null
+                null
+            }
+        }
     }
 
     /** Whether [reply] is from the first ECU that has [pid], usually the engine, or no other is known to have it. */
