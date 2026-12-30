@@ -96,7 +96,8 @@ Layers, bottom to top:
    and that the replies are in step. An idle adapter must get no more commands for that, and old session logs
    must still replay (`AdapterSetup.REPLAY_REPLIES`).
 3. **`FrameParser`** — headers are on (`ATH1`), so replies are split per ECU address; CAN ISO-TP
-   multi-frame reassembly, padding, and `7F xx 78` (response pending) are handled here. Legacy
+   multi-frame reassembly, padding, and `7F xx 78` (response pending) are handled here. On K-line,
+   `Elm327` also waits past its timeout for an answer announced that way. Legacy
    protocols (ISO 9141, KWP, J1850) are parsed but untested on real cars.
 4. **`ObdClient`** — `connect()` (reset, protocol detection trying CAN 11-bit/500k first, then auto;
    supported PIDs, VIN), `readPid`, `readTroubleCodes`, `readFreezeFrame`, `readReadiness`,
