@@ -61,6 +61,26 @@ class TripStoreTest {
         assertNull(trips[1].durationSec)
     }
 
+    /** As the viewer shows it: a phone that dies while recording leaves half a row, or zeros. */
+    @Test
+    fun aDamagedEndIsNoRow() {
+        for ((name, end) in listOf(first to "2026-12-17T14:04:28Z,6", second to "\u0000".repeat(50) + "\r\n")) {
+            trip(name).appendText(end)
+            val listed = TripStore(folder.root).list().single { it.file.name == name }
+            val viewed = TripReader.read(listed.file)
+            assertEquals(2 to 65L, listed.rows to listed.durationSec)
+            assertEquals(viewed.rows to viewed.durationMs / 1000, listed.rows to listed.durationSec)
+        }
+    }
+
+    @Test
+    fun aFileWithoutRowsOrTimesHasNoDuration() {
+        folder.newFile(first).writeText("timestamp,elapsed_s,rpm\r\n")
+        folder.newFile(second).writeText("a,b\r\n1,2\r\n")
+
+        assertEquals(listOf(0 to null, 0 to null), TripStore(folder.root).list().map { it.rows to it.durationSec })
+    }
+
     private class BrokenReader : Reader() {
         override fun read(buffer: CharArray, offset: Int, length: Int): Int = throw IOException("I/O error")
         override fun close() = Unit

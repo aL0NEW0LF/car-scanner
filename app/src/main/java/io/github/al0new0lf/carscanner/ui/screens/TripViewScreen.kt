@@ -48,6 +48,7 @@ import io.github.al0new0lf.carscanner.ui.TripViewModel
 import io.github.al0new0lf.carscanner.ui.Units
 import io.github.al0new0lf.carscanner.ui.chart.ChartMath
 import io.github.al0new0lf.carscanner.ui.chart.TripLineChart
+import io.github.al0new0lf.carscanner.ui.chart.measureText
 import io.github.al0new0lf.carscanner.ui.formatDuration
 import io.github.al0new0lf.carscanner.ui.ltr
 import java.io.File
@@ -123,9 +124,13 @@ private fun Summary(trip: TripDetails) {
         val rows = pluralStringResource(R.plurals.trips_rows, trip.rows, trip.rows)
         Text("${formatDuration(trip.durationMs / 1000)} · $rows", style = MaterialTheme.typography.bodyMedium)
         if (trip.distanceKm != null) {
-            val distance = units.convert(trip.distanceKm, "km").toFloat()
+            val distance = units.convert(trip.distanceKm, "km")
             Text(
-                stringResource(R.string.trip_view_distance, ChartMath.formatStat(distance), units.symbol("km")),
+                stringResource(
+                    R.string.trip_view_distance,
+                    ChartMath.format(distance, if (distance >= 100) 0 else 1),
+                    units.symbol("km"),
+                ),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Note(stringResource(R.string.trip_view_distance_note))
@@ -152,6 +157,12 @@ private fun ValueCard(
     val label = name.label?.let { stringResource(it) } ?: name.name
     val unit = units.symbol(name.unit)
     val stats = remember(value, units) { value.stats?.convertedTo(units, name.unit) }
+    val lines = remember(value, units) {
+        value.lines.map { line ->
+            line.map { it.copy(value = units.convert(it.value.toDouble(), name.unit).toFloat()) }
+        }
+    }
+    val decimals = remember(lines) { ChartMath.decimalsOf(lines.flatten().map { it.value }) }
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = containerColor)) {
@@ -172,7 +183,7 @@ private fun ValueCard(
                 if (unit.isEmpty()) label else stringResource(R.string.live_chart_title_with_unit, label, ltr(unit)),
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (stats != null) StatsRow(stats, unit)
+            if (stats != null) StatsRow(stats, unit, decimals)
             if (value.texts.isNotEmpty()) {
                 val texts = value.texts.joinToString(" · ") + if (value.moreTexts) "…" else ""
                 Note(stringResource(R.string.trip_view_texts, texts))
@@ -183,22 +194,18 @@ private fun ValueCard(
             }
         }
         if (chartOpen && stats != null) {
-            val lines = remember(value, units) {
-                value.lines.map { line ->
-                    line.map { it.copy(value = units.convert(it.value.toDouble(), name.unit).toFloat()) }
-                }
-            }
             TripLineChart(
                 lines = lines,
                 durationMs = durationMs,
                 unit = unit,
+                decimals = decimals,
                 description = stringResource(
                     R.string.trip_view_chart_description,
                     label,
                     formatDuration(durationMs / 1000),
-                    measure(stats.min, unit),
-                    measure(stats.average, unit),
-                    measure(stats.max, unit),
+                    measureText(stats.min, decimals, unit),
+                    measureText(stats.average, decimals, unit),
+                    measureText(stats.max, decimals, unit),
                 ),
                 ringColor = containerColor,
                 modifier = Modifier
@@ -211,7 +218,7 @@ private fun ValueCard(
 }
 
 @Composable
-private fun StatsRow(stats: TripStats, unit: String) {
+private fun StatsRow(stats: TripStats, unit: String, decimals: Int) {
     // Under each other when a large font leaves no room for the three.
     FlowRow(
         Modifier.fillMaxWidth(),
@@ -230,7 +237,7 @@ private fun StatsRow(stats: TripStats, unit: String) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    measure(value, unit),
+                    measureText(value, decimals, unit),
                     // "12.5 %" stays in that order in right-to-left languages.
                     style = MaterialTheme.typography.titleSmall.ltr(),
                     fontWeight = FontWeight.SemiBold,
@@ -239,8 +246,6 @@ private fun StatsRow(stats: TripStats, unit: String) {
         }
     }
 }
-
-private fun measure(value: Float, unit: String): String = "${ChartMath.formatStat(value)} $unit".trim()
 
 private fun TripStats.convertedTo(units: Units, unit: String): TripStats {
     fun convert(value: Float) = units.convert(value.toDouble(), unit).toFloat()

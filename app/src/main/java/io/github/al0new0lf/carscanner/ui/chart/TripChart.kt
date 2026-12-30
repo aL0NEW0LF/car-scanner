@@ -39,6 +39,7 @@ fun TripLineChart(
     lines: List<List<Sample>>,
     durationMs: Long,
     unit: String,
+    decimals: Int,
     description: String,
     ringColor: Color,
     modifier: Modifier = Modifier,
@@ -87,8 +88,8 @@ fun TripLineChart(
             lines.maxOf { line -> line.maxOf { it.value } }.toDouble(),
             targetCount = ChartMath.tickCount(bottom - top, timeSize.height),
         )
-        val decimals = ChartMath.decimalsFor(ticks.step)
-        val tickLayouts = ticks.values.map { textMeasurer.measure(ChartMath.format(it, decimals), axisStyle) }
+        val tickDecimals = ChartMath.decimalsFor(ticks.step)
+        val tickLayouts = ticks.values.map { textMeasurer.measure(ChartMath.format(it, tickDecimals), axisStyle) }
         val plot = Rect(
             left = tickLayouts.maxOf { it.size.width } + gap,
             top = top,
@@ -128,7 +129,7 @@ fun TripLineChart(
             drawTooltip(
                 anchor = anchor,
                 plot = plot,
-                value = sample?.let { "${ChartMath.formatStat(it.value)} $unit".trim() } ?: noReading,
+                value = sample?.let { measureText(it.value, decimals, unit) } ?: noReading,
                 time = formatDuration((sample?.timeMs ?: touched) / 1000),
                 background = colors.inverseSurface,
                 valueStyle = tooltipValueStyle,

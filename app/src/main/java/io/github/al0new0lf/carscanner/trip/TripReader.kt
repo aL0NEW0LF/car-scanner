@@ -36,6 +36,30 @@ class TripValue(
 /** [average] is that of the readings. */
 data class TripStats(val min: Float, val average: Float, val max: Float)
 
+/** When the rows of a trip file were written. Rows without a usable time, in a damaged file, don't count. */
+internal class RowClock private constructor(val column: Int) {
+    private var lastMs = 0L
+
+    /** Milliseconds from the start of the trip; null if [row] isn't one, or is from before the one before. */
+    fun read(row: CsvRow): Long? {
+        val seconds = row.number(column)
+        if (seconds.isNaN() || seconds > MAX_SECONDS) return null
+        val timeMs = (seconds * 1000).roundToLong()
+        if (timeMs < lastMs) return null
+        lastMs = timeMs
+        return timeMs
+    }
+
+    companion object {
+        /** 24 days, as many milliseconds as an Int holds: more isn't a trip but a damaged row. */
+        private const val MAX_SECONDS = 2_000_000.0
+
+        /** Null if [header] isn't that of a trip. */
+        fun of(header: CsvRow): RowClock? =
+            (0 until header.size).firstOrNull { header[it].removePrefix("\uFEFF") == "elapsed_s" }?.let(::RowClock)
+    }
+}
+
 /**
  * Reads a trip file whatever its length, in one go and without keeping its rows. It takes any columns,
  * and skips rows without a usable time, so that files from other versions of the app, or damaged by a
@@ -56,19 +80,15 @@ object TripReader {
         // Not even a whole header: the recording ended right at its start.
         if (!csv.read(row)) return TripDetails(0, 0, null, emptyList())
         val headers = List(row.size) { row[it].removePrefix("\uFEFF") }
-        val timeIndex = headers.indexOf("elapsed_s")
-        if (timeIndex < 0) throw IOException("No elapsed_s column")
+        val clock = RowClock.of(row) ?: throw IOException("No elapsed_s column")
 
         val columns = headers.indices
-            .filter { it != timeIndex && headers[it] != "timestamp" }
+            .filter { it != clock.column && headers[it] != "timestamp" }
             .map { Column(it, headers[it]) }
         val speedIndex = headers.indexOfFirst { it.equals(SPEED_HEADER, ignoreCase = true) }
         val times = RowTimes()
         while (csv.read(row)) {
-            val seconds = row.number(timeIndex)
-            if (seconds.isNaN() || seconds > MAX_SECONDS) continue
-            val timeMs = (seconds * 1000).roundToLong()
-            if (timeMs < times.lastMs) continue
+            val timeMs = clock.read(row) ?: continue
             times.add(timeMs, if (speedIndex < 0) Float.NaN else row.number(speedIndex).toFloat())
             for (column in columns) column.add(timeMs, row)
             if (times.count % 1000 == 0) onProgress()
@@ -151,9 +171,6 @@ object TripReader {
     }
 
     private const val MIN_GAP_MS = 3_000L
-
-    /** 24 days, as many milliseconds as an Int holds: more isn't a trip but a damaged row. */
-    private const val MAX_SECONDS = 2_000_000.0
 
     private val SPEED_HEADER = TripCsv.header("Vehicle speed", "km/h")
 }

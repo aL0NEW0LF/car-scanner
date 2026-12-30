@@ -46,21 +46,19 @@ class TripStore(private val directory: File, private val open: (File) -> Reader 
     }
 
     private fun summarize(file: File): TripSummary {
-        var lines = 0
-        var lastLine: String? = null
-        open(file).useLines { sequence ->
-            sequence.forEach {
-                lines++
-                lastLine = it
+        // As the viewer reads it: a phone that dies while recording can leave half a row, or zeros, at the end.
+        var rows = 0
+        var lastMs = 0L
+        open(file).use { input ->
+            val csv = CsvReader(input)
+            val row = CsvRow()
+            val times = if (csv.read(row)) RowClock.of(row) else null
+            while (times != null && csv.read(row)) {
+                lastMs = times.read(row) ?: continue
+                rows++
             }
         }
-        val rows = (lines - 1).coerceAtLeast(0)
-        val duration = if (rows > 0) {
-            lastLine?.split(',', limit = 3)?.getOrNull(1)?.toDoubleOrNull()?.toLong()
-        } else {
-            null
-        }
-        return TripSummary(file, parseStart(file.name), duration, rows, file.length())
+        return TripSummary(file, parseStart(file.name), (lastMs / 1000).takeIf { rows > 0 }, rows, file.length())
     }
 
     private fun parseStart(name: String): LocalDateTime? {

@@ -134,6 +134,7 @@ fun LiveChartCard(
 ) {
     val end = endOfChart(samples, current)
     val visible = ChartMath.visible(samples, end, window.ms)
+    val decimals = ChartMath.decimalsOf(samples.map { it.value })
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Card(modifier = modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = containerColor)) {
@@ -161,19 +162,24 @@ fun LiveChartCard(
                 end = end,
                 windowMs = window.ms,
                 unit = unit,
+                decimals = decimals,
                 label = label,
                 ringColor = containerColor,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(plotHeight),
             )
-            StatsRow(visible, current, unit)
+            StatsRow(visible, current, unit, decimals)
         }
     }
 }
 
+/** "12.5 %" */
+internal fun measureText(value: Float, decimals: Int, unit: String = ""): String =
+    "${ChartMath.format(value.toDouble(), decimals)} $unit".trim()
+
 @Composable
-private fun StatsRow(samples: List<Sample>, current: Boolean, unit: String) {
+private fun StatsRow(samples: List<Sample>, current: Boolean, unit: String, decimals: Int) {
     if (samples.isEmpty()) return
     val values = samples.map { it.value }
     val stats = listOf(
@@ -188,7 +194,7 @@ private fun StatsRow(samples: List<Sample>, current: Boolean, unit: String) {
             Column {
                 Text(stat.first, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    value?.let { "${ChartMath.formatStat(it)} $unit".trim() } ?: NO_VALUE,
+                    value?.let { measureText(it, decimals, unit) } ?: NO_VALUE,
                     // "12.5 %" stays in that order in right-to-left languages.
                     style = MaterialTheme.typography.titleSmall.ltr(),
                     fontWeight = FontWeight.SemiBold,
@@ -206,6 +212,7 @@ private fun LiveLineChart(
     end: Long,
     windowMs: Long,
     unit: String,
+    decimals: Int,
     label: String,
     ringColor: Color,
     modifier: Modifier = Modifier,
@@ -242,9 +249,9 @@ private fun LiveLineChart(
             seconds,
             label,
             seconds,
-            if (current) "${ChartMath.formatStat(values.last())} $unit".trim() else NO_VALUE,
-            ChartMath.formatStat(values.min()),
-            ChartMath.formatStat(values.max()),
+            if (current) measureText(values.last(), decimals, unit) else NO_VALUE,
+            measureText(values.min(), decimals),
+            measureText(values.max(), decimals),
         )
     }
 
@@ -283,8 +290,8 @@ private fun LiveLineChart(
             samples.maxOf { it.value }.toDouble(),
             targetCount = ChartMath.tickCount(bottom - top, labelHeight),
         )
-        val decimals = ChartMath.decimalsFor(ticks.step)
-        val tickLayouts = ticks.values.map { textMeasurer.measure(ChartMath.format(it, decimals), axisStyle) }
+        val tickDecimals = ChartMath.decimalsFor(ticks.step)
+        val tickLayouts = ticks.values.map { textMeasurer.measure(ChartMath.format(it, tickDecimals), axisStyle) }
         val plot = Rect(
             left = tickLayouts.maxOf { it.size.width } + gap,
             top = top,
@@ -325,7 +332,7 @@ private fun LiveLineChart(
             drawTooltip(
                 anchor = point,
                 plot = plot,
-                value = "${ChartMath.formatStat(nearest.value)} $unit".trim(),
+                value = measureText(nearest.value, decimals, unit),
                 time = agoLabel(end - nearest.timeMs, nowText) { seconds ->
                     resources.getString(R.string.live_chart_seconds_ago, seconds)
                 },

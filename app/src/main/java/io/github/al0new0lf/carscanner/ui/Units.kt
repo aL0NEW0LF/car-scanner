@@ -1,7 +1,6 @@
 package io.github.al0new0lf.carscanner.ui
 
 import io.github.al0new0lf.carscanner.R
-import java.util.Locale
 import kotlin.math.log10
 import kotlin.math.roundToInt
 
@@ -46,7 +45,7 @@ data class Units(
         if (to === from) return Measure(text, unit)
         val value = text.toDoubleOrNull() ?: return Measure(text, unit)
         val decimals = (decimalsOf(text) + log10(to.factor / from.factor).roundToInt()).coerceAtLeast(0)
-        return Measure(format(convert(value, from, to), decimals), to.symbol)
+        return Measure(formatNumber(convert(value, from, to), decimals), to.symbol)
     }
 
     fun show(reading: LiveReading): LiveReading {
@@ -103,9 +102,3 @@ private fun convert(value: Double, from: LinearUnit, to: LinearUnit): Double =
     (value * from.factor + from.offset - to.offset) / to.factor
 
 private fun decimalsOf(text: String): Int = text.substringAfter('.', "").length
-
-private fun format(value: Double, decimals: Int): String {
-    val text = String.format(Locale.ROOT, "%.${decimals}f", value)
-    // -0.2 °C rounds to "-0" °F otherwise.
-    return if (text.trimStart('-').all { it == '0' || it == '.' }) text.trimStart('-') else text
-}

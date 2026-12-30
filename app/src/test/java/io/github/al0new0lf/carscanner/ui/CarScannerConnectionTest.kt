@@ -3,6 +3,7 @@ package io.github.al0new0lf.carscanner.ui
 import io.github.al0new0lf.carscanner.obd.SessionOutcome
 import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Companion.car
 import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Spy
+import io.github.al0new0lf.carscanner.ui.chart.ChartMath
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
@@ -115,6 +116,16 @@ class CarScannerConnectionTest {
         harness.until("live values") { state.history.getValue(RPM).size > before + 3 }
         val gaps = state.history.getValue(RPM).withIndex().filter { it.value.afterGap }.map { it.index }
         assertEquals(listOf(0, before), gaps)
+    }
+
+    @Test
+    fun `the chart has the numbers of the tile`() {
+        harness.connect { car(DemoScenario.IBIZA_RUNNING) }
+        harness.main { scanner.startPolling() }
+        harness.until("live values") { (state.history[RPM]?.size ?: 0) > 8 }
+        // The car gives quarters of a revolution, which the tile doesn't show.
+        val shown = state.history.getValue(RPM).map { it.value }
+        assertEquals("$shown", 0, ChartMath.decimalsOf(shown))
     }
 
     @Test

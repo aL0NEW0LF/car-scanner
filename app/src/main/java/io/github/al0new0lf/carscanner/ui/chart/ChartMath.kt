@@ -1,12 +1,13 @@
 package io.github.al0new0lf.carscanner.ui.chart
 
-import java.util.Locale
+import io.github.al0new0lf.carscanner.ui.formatNumber
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * One live-data point. [timeMs] is a monotonic clock (elapsedRealtime). [afterGap]: the value wasn't read for a while
@@ -25,9 +26,10 @@ object ChartMath {
     fun niceTicks(min: Double, max: Double, targetCount: Int = 4): AxisTicks {
         var lo = min
         var hi = max
-        if (hi - lo < 1e-9) { // flat line: give it some room
-            lo -= 1
-            hi += 1
+        if (hi - lo < 1e-9) { // flat line: give it some room, in whole steps if it can't be a small number
+            val room = if (abs(lo) >= 10) 2 else 1
+            lo -= room
+            hi += room
         }
         val step = niceStep((hi - lo) / targetCount)
         val first = floor(lo / step + 1e-9) * step
@@ -101,12 +103,24 @@ object ChartMath {
             ?.takeIf { abs(it.timeMs - timeMs) <= reachMs }
     }
 
-    // Locale.ROOT: chart numbers keep 0-9 digits and a "." decimal separator in every language.
-    fun format(value: Double, decimals: Int): String = String.format(Locale.ROOT, "%.${decimals}f", value)
+    /**
+     * How many decimals to show for [values] of one kind, so that the numbers of a chart are those of its tile: as many
+     * as they have, 0 to 3. Conversions to another unit leave more, without a meaning: then it goes by their size.
+     */
+    fun decimalsOf(values: List<Float>): Int {
+        val exact = (0..3).firstOrNull { decimals -> values.all { hasDecimals(it, decimals) } }
+        if (exact != null) return exact
+        val largest = values.maxOf { abs(it) }
+        return if (largest >= 100) 0 else if (largest >= 1) 1 else 2
+    }
 
-    /** Display precision for stat values: whole numbers for big values, one decimal otherwise. */
-    fun formatStat(value: Float): String =
-        String.format(Locale.ROOT, if (abs(value) >= 100) "%.0f" else "%.1f", value)
+    /** A Float is only near the number it was read from: "0.35" is 0.34999999. */
+    private fun hasDecimals(value: Float, decimals: Int): Boolean {
+        val scaled = value * 10.0.pow(decimals)
+        return abs(scaled - scaled.roundToLong()) <= maxOf(1e-6, abs(scaled) * 2e-7)
+    }
+
+    fun format(value: Double, decimals: Int): String = formatNumber(value, decimals)
 
     private const val DAY = 24 * 3600L
     private val TIME_STEPS = listOf<Long>(

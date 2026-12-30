@@ -849,7 +849,7 @@ class CarScanner(private val app: Application) {
                                 val value = values[pid.pid]
                                 val afterGap = state.live[pid.pid]?.available != true
                                 live = live + (pid.pid to (value?.let(::liveReading) ?: LiveReading("—", "", available = false)))
-                                value?.value?.let { history = history.withSample(pid.pid, Sample(now, it.toFloat(), afterGap)) }
+                                value?.value?.let { history = history.withSample(pid.pid, Sample(now, asShown(value.text, it), afterGap)) }
                             }
                             state.copy(live = live, history = history)
                         }
@@ -917,7 +917,7 @@ class CarScanner(private val app: Application) {
                 val afterGap = state.live[tile.pid]?.available != true
                 live = live + (tile.pid to (reading.text?.let { LiveReading(it, tile.unit) } ?: LiveReading("—", "", available = false)))
                 val number = reading.number?.takeIf { tile.pid in round.justRead } ?: continue
-                history = history.withSample(tile.pid, Sample(now, number.toFloat(), afterGap))
+                history = history.withSample(tile.pid, Sample(now, asShown(reading.text, number), afterGap))
             }
             state.copy(live = live, history = history)
         }
@@ -1766,6 +1766,9 @@ class CarScanner(private val app: Application) {
         is ObdException -> failureReason(e)
         else -> rawText(e.message ?: e.javaClass.simpleName)
     }
+
+    /** The chart has the numbers of the tile, not more precise ones: "951" rpm, not 950.75. */
+    private fun asShown(text: String?, number: Double): Float = text?.toFloatOrNull() ?: number.toFloat()
 
     private fun Map<Int, List<Sample>>.withSample(pid: Int, sample: Sample): Map<Int, List<Sample>> {
         val cutoff = sample.timeMs - HISTORY_WINDOW_MS
