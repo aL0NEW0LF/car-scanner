@@ -334,8 +334,10 @@ class ParserFuzzTest {
         val sent = LinkedHashMap<String, List<Int>>()
         val queues = ecus.map { ecu ->
             val service = (0x41..0x4A).random(random)
-            val chunks = List(random.nextInt(1, 5)) { randomBytes(random, 1, 4) }
-            val frames = if (service == 0x49) {
+            // The answers to modes 01, 02 and 06 repeat the PID, and have one frame for each.
+            val chunks = List(if (service in setOf(0x41, 0x42, 0x46)) 1 else random.nextInt(1, 5)) { randomBytes(random, 1, 4) }
+            val pending = List(random.nextInt(0, 3)) { listOf(0x7F, service - 0x40, 0x78) }
+            val frames = pending + if (service == 0x49) {
                 val pid = random.nextInt(0x100)
                 sent[ecu.toHex2()] = listOf(0x49, pid, 1) + chunks.flatten()
                 chunks.mapIndexed { i, chunk -> listOf(0x49, pid, i + 1) + chunk }
