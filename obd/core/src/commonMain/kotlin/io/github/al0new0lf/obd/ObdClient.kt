@@ -1197,8 +1197,9 @@ public class ObdClient(
                 // 1A and 21 are ISO 14230's reads by local identifier, which older modules have in place of 22.
                 0x01, 0x02, 0x05, 0x06, 0x09, 0x1A, 0x21 -> request.size < 2 || data.getOrNull(1) == request[1]
                 0x22 -> request.size < 3 || (data.getOrNull(1) == request[1] && data.getOrNull(2) == request[2])
-                // UDS sub-functions are echoed (the suppress-reply bit 80 is not).
-                0x10, 0x19, 0x3E -> request.size < 2 || data.getOrNull(1) == (request[1] and 0x7F)
+                // UDS sub-functions are echoed without bit 80, which only asks for no reply. In KWP2000 it is part of the
+                // number, also of the makers' own sessions: C0, 92.
+                0x10, 0x19, 0x3E -> request.size < 2 || data.getOrNull(1).let { it == request[1] || it == (request[1] and 0x7F) }
                 else -> true
             }
         }
