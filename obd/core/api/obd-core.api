@@ -569,6 +569,7 @@ public final class io/github/al0new0lf/obd/ReadinessKt {
 
 public final class io/github/al0new0lf/obd/RecordingTransport : io/github/al0new0lf/obd/ObdTransport {
 	public fun <init> (Lio/github/al0new0lf/obd/ObdTransport;Lkotlin/time/TimeSource;I)V
+	public fun <init> (Lio/github/al0new0lf/obd/ObdTransport;Lkotlin/time/TimeSource;II)V
 	public synthetic fun <init> (Lio/github/al0new0lf/obd/ObdTransport;Lkotlin/time/TimeSource;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun close ()V
 	public final fun isTruncated ()Z
