@@ -29,8 +29,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Connects to Bluetooth Low Energy ELM327 adapters (the "BLE" or "iOS-compatible" dongles).
  *
- * BLE adapters aren't paired in the system settings: find them with [BleScanner], then pass the
- * address to [connect]. On Android 12+ the app needs the BLUETOOTH_CONNECT runtime permission
+ * BLE adapters needn't be paired in the system settings first: find them with [BleScanner], then pass the
+ * address to [connect]. Some, such as the OBDLink CX, make Android ask for it while [connect] waits. On Android 12+ the app needs the BLUETOOTH_CONNECT runtime permission
  * (and BLUETOOTH_SCAN to scan). Classic "mini" adapters that pair with a PIN use
  * [BluetoothConnector] instead.
  *

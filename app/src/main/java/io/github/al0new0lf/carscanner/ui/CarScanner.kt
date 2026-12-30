@@ -156,7 +156,7 @@ data class PairedDevice(val name: String, val address: String) {
     val likelyObd: Boolean get() = looksLikeObdAdapter(name)
 }
 
-/** A Bluetooth LE device found by a scan (BLE adapters aren't paired in the settings). */
+/** A Bluetooth LE device found by a scan (BLE adapters needn't be paired first). */
 data class BleAdapter(val name: String, val address: String, val rssi: Int) {
     val likelyObd: Boolean get() = looksLikeObdAdapter(name)
 }
