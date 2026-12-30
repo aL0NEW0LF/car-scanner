@@ -140,7 +140,7 @@ class ModuleCodesTest {
         val permanent = TroubleCodes(stored = emptyList(), pending = emptyList(), permanent = listOf("P0301"))
         val result = check(permanent, module(0x7E0, "ENGINE", code("P0301", 0x08)))
 
-        assertTrue(result.finding("A fault was cleared but isn't fixed").detail.inEnglish().endsWith("P0301 Cylinder 1 misfire detected (ENGINE: Not failing now, Stored)"))
+        assertTrue(result.finding("1 fault may not be fixed").detail.inEnglish().endsWith("P0301 Cylinder 1 misfire detected (ENGINE: Not failing now, Stored)"))
         assertTrue("${result.titles()}", result.titles().none { it.startsWith("ENGINE") })
     }
 
