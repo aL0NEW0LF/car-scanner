@@ -241,8 +241,9 @@ fun DashboardScreen(
                 }
                 LiveChartCard(
                     label = selected.title.asString(),
-                    unit = units.symbol(state.live[selected.pid]?.unit.orEmpty()),
+                    unit = units.symbol(selected.unit),
                     samples = shownSamples,
+                    current = state.live[selected.pid]?.available == true,
                     window = chartWindow,
                     onWindowChange = { chartWindow = it },
                     onClose = { selectedPid = null },
@@ -584,6 +585,7 @@ private fun GaugeCard(
             }
             Sparkline(
                 samples = samples,
+                current = reading?.available == true,
                 windowMs = SPARKLINE_WINDOW_MS,
                 ringColor = containerColor,
                 modifier = Modifier
