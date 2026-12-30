@@ -1,9 +1,12 @@
 package io.github.al0new0lf.obd
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /**
  * An ELM327 with headers off (the client's state before connect: CAN 11-bit) in front of an engine
@@ -43,6 +46,7 @@ private class FakeEcu(
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class) // currentTime
 class ReadPidsTest {
 
     private val car = mapOf(
@@ -67,6 +71,46 @@ class ReadPidsTest {
         assertEquals("83", values.getValue(0x05).text)
         assertEquals("14.19", values.getValue(0x42).text) // from the multi-frame reply
         assertEquals("20", values.getValue(0x0F).text)
+    }
+
+    // ---- An adapter that doesn't finish its replies ----
+
+    private val six = listOf(0x0C, 0x0D, 0x05, 0x04, 0x11, 0x0B)
+
+    /** [replies], the first ones by command: null is silence. What was asked for, without the spaces that interrupt the adapter. */
+    private class Hanging(replies: Map<String, List<String>?>) {
+        private val silence = replies.filterValues { it == null }.mapValues { List<List<String>?>(9) { null } }
+        private val adapter = ScriptedAdapter(replies.mapNotNull { (command, lines) -> lines?.let { command to it } }.toMap(), firstReplies = silence)
+        val client = ObdClient(adapter)
+        val asked get() = adapter.sent.filter { it.isNotBlank() }
+    }
+
+    @Test
+    fun anAdapterThatHangsIsNotAskedForEveryValue() = runTest {
+        val hanging = Hanging((listOf("010C0D0504110B") + six.map { "01" + it.toHex2() }).associateWith { null })
+        val start = currentTime
+        assertFailsWith<ObdTimeoutException> { hanging.client.readPids(six) }
+        assertEquals(listOf("010C0D0504110B", "010C"), hanging.asked)
+        assertTrue(currentTime - start <= 13_000, "${currentTime - start} ms")
+
+        val one = Hanging(mapOf("010C" to null))
+        assertFailsWith<ObdTimeoutException> { one.client.readPids(listOf(0x0C)) }
+    }
+
+    @Test
+    fun whatCameBeforeItHungIsKept() = runTest {
+        val hanging = Hanging(mapOf("010C0D0504110B" to listOf("41 0C 0C 80 0D 00"), "0105" to null, "0104" to null))
+        assertEquals(setOf(0x0C, 0x0D), hanging.client.readPids(six).keys)
+        assertEquals(listOf("010C0D0504110B", "0105", "0104"), hanging.asked)
+    }
+
+    /** One slow reply is no reason to give up, and silence from the car (NO DATA) is another matter. */
+    @Test
+    fun oneUnfinishedReplyDoesNotEndTheRead() = runTest {
+        val slow = Hanging(mapOf("010C0D05" to null, "010C" to listOf("41 0C 0C 80"), "010D" to null, "0105" to listOf("41 05 7B")))
+        assertEquals(setOf(0x0C, 0x05), slow.client.readPids(listOf(0x0C, 0x0D, 0x05)).keys)
+        val silentCar = Hanging(mapOf("010C0D" to null))
+        assertEquals(emptyMap(), silentCar.client.readPids(listOf(0x0C, 0x0D)))
     }
 
     @Test

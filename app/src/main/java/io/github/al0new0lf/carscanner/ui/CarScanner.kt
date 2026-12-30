@@ -45,6 +45,7 @@ import io.github.al0new0lf.carscanner.obd.batteryVoltageValue
 import io.github.al0new0lf.carscanner.obd.connectWifiAdapter
 import io.github.al0new0lf.carscanner.obd.errorDetail
 import io.github.al0new0lf.carscanner.obd.isLocalNetworkAllowed
+import io.github.al0new0lf.carscanner.obd.readPidsOrNone
 import io.github.al0new0lf.carscanner.obd.readVins
 import io.github.al0new0lf.carscanner.obd.sessionLogFileName
 import io.github.al0new0lf.carscanner.obd.sessionLogText
@@ -846,7 +847,7 @@ class CarScanner(private val app: Application) {
                         val values: Map<Int, PidValue> = if (wanted.first().fromAdapter) {
                             readBatteryVoltage(session)
                         } else {
-                            session.readPids(wanted.map { it.pid })
+                            session.readPidsOrNone(wanted.map { it.pid })
                         }
                         ensureActive() // or this is from before a reconnection, maybe from another car
                         val now = SystemClock.elapsedRealtime()
@@ -937,7 +938,7 @@ class CarScanner(private val app: Application) {
     /** Whether the engine ECU answers a standard request; only a lost connection is thrown. */
     private suspend fun carAnswersStandardPid(session: ObdClient): Boolean {
         val pid = _state.value.dashboardPids.firstOrNull { it.signal == null && !it.fromAdapter } ?: return false
-        return session.readPids(listOf(pid.pid)).isNotEmpty()
+        return session.readPidsOrNone(listOf(pid.pid)).isNotEmpty()
     }
 
     private fun cancelPolling() {
