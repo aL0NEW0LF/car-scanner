@@ -242,13 +242,25 @@ public class DiagnosticModule internal constructor(
      */
     public suspend fun readIdentification(): ModuleIdentification {
         var answered = false
-        suspend fun text(identifier: Int): String? = try {
-            decodeIdentifierText(readIdentifier(identifier)).also { answered = true }
-        } catch (_: NegativeResponseException) {
-            answered = true
-            null
-        } catch (_: NoDataException) {
-            null // some modules stay silent instead of refusing
+        val errors = mutableListOf<ObdException>()
+        suspend fun text(identifier: Int): String? {
+            if (errors.size >= MAX_IDENTIFICATION_ERRORS) return null
+            try {
+                return decodeIdentifierText(readIdentifier(identifier)).also { answered = true }
+            } catch (_: NegativeResponseException) {
+                answered = true
+            } catch (_: LongReplyException) {
+                answered = true // a shorter one can still be read
+            } catch (_: NoDataException) {
+                // some modules stay silent instead of refusing
+            } catch (e: ConnectionLostException) {
+                throw e
+            } catch (e: ObdException) {
+                // Without the settings that point the adapter at this module, nothing can be asked.
+                if (e is AdapterErrorException && e.command.startsWith("AT")) throw e
+                errors += e // a bad reply to one is no reason to lose the others
+            }
+            return null
         }
 
         val identification = ModuleIdentification(
@@ -258,7 +270,7 @@ public class DiagnosticModule internal constructor(
             hardwareNumber = text(HARDWARE_NUMBER),
             serialNumber = text(SERIAL_NUMBER),
         )
-        if (!answered) throw NoDataException("22F197")
+        if (!answered) throw errors.firstOrNull() ?: NoDataException("22F197")
         return identification
     }
 
@@ -300,6 +312,9 @@ public class DiagnosticModule internal constructor(
         const val SERIAL_NUMBER = 0xF18C
         const val HARDWARE_NUMBER = 0xF191
         const val SYSTEM_NAME = 0xF197
+
+        /** Then the bus or the adapter has a problem, and each further request can take seconds to fail. */
+        const val MAX_IDENTIFICATION_ERRORS = 2
 
         /** All the status bits but the two for a test that hasn't completed. */
         const val FAILED = 0xAF
