@@ -91,18 +91,14 @@ public data class Transcript(
      * What arrived of an incomplete reply to such a request is masked too: all of its text, if a lost
      * part leaves it open which characters came first. Lengths and chunking are unchanged, so the copy
      * still replays; [ObdClient.connect] then reports the masked VIN.
+     *
+     * So is a VIN that was sent: in a command that writes one, as text, or as the one the car reported. The serial
+     * numbers of modules (UDS identifier F18C, KWP2000 identification 8C) and of the adapter (`STSN`, `AT@2`) are masked
+     * whole.
      */
     public fun withVinRedacted(): Transcript {
-        val received = VinRedaction.redact(events)
-        var offset = 0
-        var changed = false
-        val redacted = events.map { event ->
-            if (event.kind != TranscriptEvent.Kind.RECEIVED) return@map event
-            val data = received.substring(offset, offset + event.data.length)
-            offset += data.length
-            if (data == event.data) event else event.copy(data = data).also { changed = true }
-        }
-        return if (changed) copy(events = redacted) else this
+        val redacted = VinRedaction.redact(events)
+        return if (redacted == events) this else copy(events = redacted)
     }
 
     public companion object {
