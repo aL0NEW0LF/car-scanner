@@ -37,6 +37,11 @@
     <string name="live_recording_waiting">جارٍ التسجيل · بانتظار السيارة…</string>
     <string name="live_stop">إيقاف</string>
     <string name="live_gauge_description">%1$s: %2$s %3$s. اضغط لعرض الرسم البياني.</string>
+    <string name="live_move_earlier">نقل إلى موضع سابق</string>
+    <string name="live_move_later">نقل إلى موضع لاحق</string>
+    <string name="live_chart_is_open">الرسم البياني مفتوح</string>
+    <string name="live_action_open_chart">فتح رسمه البياني</string>
+    <string name="live_action_close_chart">إغلاق رسمه البياني</string>
 
     <!-- Live chart -->
     <string name="live_duration_seconds">%1$s ث</string>

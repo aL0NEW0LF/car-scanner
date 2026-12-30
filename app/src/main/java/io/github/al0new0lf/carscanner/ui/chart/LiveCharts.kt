@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.ltr
+import io.github.al0new0lf.carscanner.ui.screens.sectionTitle
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
@@ -143,7 +144,7 @@ fun LiveChartCard(
                 Text(
                     if (unit.isBlank()) label else stringResource(R.string.live_chart_title_with_unit, label, ltr(unit)),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).sectionTitle(),
                 )
                 TextButton(onClick = onClose) { Text(stringResource(R.string.live_chart_close)) }
             }

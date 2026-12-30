@@ -64,7 +64,7 @@ internal fun LivePinHint(values: List<CarDataValue>) {
 @Composable
 internal fun CarValuesHeader() {
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
-    Text(stringResource(R.string.live_car_header), style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.live_car_header), Modifier.sectionTitle(), style = MaterialTheme.typography.titleSmall)
     ObdbCredit(R.string.live_car_credit)
 }
 
