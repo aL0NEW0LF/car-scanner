@@ -1025,6 +1025,7 @@ class CarScanner(private val app: Application) {
             TripRecordingService.notifyStopped(app, text.resolve(app.resources))
         }
         _state.update { it.copy(recording = null, tripMessage = problem ?: it.tripMessage) }
+        refreshCarTiles() // some may only have stayed for the trip
         refreshTrips()
         // Recording was the only reason to stay connected (the app was closed meanwhile).
         if (attachedUis == 0) disconnect()
@@ -1432,11 +1433,18 @@ class CarScanner(private val app: Application) {
 
     // ---- Car data on the Live tab ----
 
-    /** The values the user put on the Live tab for the chosen car, as its definitions and model year allow. */
+    /**
+     * The values the user put on the Live tab for the chosen car, as its definitions and model year allow. Those that
+     * a trip records stay as they are until it ends, whatever becomes of the choice: its column would stay empty.
+     */
     private fun carTiles(): List<LivePid> {
         val carData = _state.value.carData
         val pins = carData.vehicle?.let(livePinPrefs::pins).orEmpty()
-        return liveSignals(pins, carData.signalSet, carData.modelYear, carData.includeUnverified).map(::LivePid)
+        val chosen = liveSignals(pins, carData.signalSet, carData.modelYear, carData.includeUnverified).map(::LivePid)
+        val recorded = _state.value.dashboardPids.filter { it.signal != null && it.pid in recordedPids }
+        if (recorded.isEmpty()) return chosen
+        // Keys are given in the order of the pins.
+        return (recorded + chosen.filter { tile -> recorded.none { it.pid == tile.pid } }).sortedBy { it.pid }
     }
 
     /** Puts [carTiles] on the dashboard in place of those there, without what was read for others. */
@@ -1461,7 +1469,12 @@ class CarScanner(private val app: Application) {
         val vehicle = _state.value.carData.vehicle ?: return LivePinResult.Done
         val pins = livePinPrefs.pins(vehicle)
         val pin = pins.firstOrNull { it.signalId == signalId }
-        if (onLive == (pin != null)) return LivePinResult.Done
+        if (pin == null && !onLive) {
+            // Not this car's any more, but its tile may have stayed for the trip.
+            val recorded = _state.value.dashboardPids.any { it.signal?.signal?.id == signalId && it.pid in recordedPids }
+            return if (recorded) LivePinResult.Recorded else LivePinResult.Done
+        }
+        if (pin != null && onLive) return LivePinResult.Done
         if (pin == null) {
             val shown = carTiles().map { it.pid }.toSet()
             val added = withPin(pins, LivePin(livePinPrefs.newKey(), signalId), shown) ?: return LivePinResult.TooMany
