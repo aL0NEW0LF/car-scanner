@@ -28,7 +28,10 @@ internal const val CLEAR_OBD_CODES = 0x04
 /** UDS and KWP2000: those of the modules it is sent to, the engine's maybe among them. */
 private const val CLEAR_MODULE_CODES = 0x14
 
-/** Sends [command], which the user confirmed if it changes the car. If the connection drops, calls [onConnectionLost]. */
+/** Whether [command] changes the car, or can't be told not to: the user is asked first. */
+internal fun ObdClient.mayChangeCar(command: String): Boolean = isWrite(command) || isUnknown(command)
+
+/** Sends [command], which the user confirmed if it [mayChangeCar]. If the connection drops, calls [onConnectionLost]. */
 internal suspend fun ObdClient.sendTyped(command: String, onConnectionLost: () -> Unit): TypedResult {
     val sent = command.filterNot { it.isWhitespace() }.uppercase()
     val clearing = clearingCommand(sent)
@@ -43,10 +46,10 @@ internal suspend fun ObdClient.sendTyped(command: String, onConnectionLost: () -
     } catch (_: ConnectionLostException) {
         onConnectionLost()
         // The car may have carried it out, with only its reply lost.
-        failed(uiText(if (isWrite(command)) R.string.msg_console_write_connection_lost else R.string.msg_connection_lost), unconfirmed)
+        failed(uiText(if (mayChangeCar(command)) R.string.msg_console_write_connection_lost else R.string.msg_connection_lost), unconfirmed)
     } catch (e: ObdTimeoutException) {
         // The same, unless it is a setting sent before the command that got no reply.
-        if (e.command == sent && isWrite(command)) {
+        if (e.command == sent && mayChangeCar(command)) {
             failed(uiText(R.string.msg_console_write_unconfirmed, failureReason(e)), unconfirmed)
         } else {
             failed(consoleFailedMessage(e))

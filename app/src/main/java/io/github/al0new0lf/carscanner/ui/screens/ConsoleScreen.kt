@@ -173,7 +173,8 @@ fun ConsoleScreen(
             title = { Text(stringResource(R.string.console_confirm_title)) },
             text = {
                 DialogText {
-                    Text(stringResource(R.string.console_confirm_text, ltr(confirming.command)))
+                    val text = if (confirming.known) R.string.console_confirm_text else R.string.console_confirm_unknown
+                    Text(stringResource(text, ltr(confirming.command)))
                     confirming.destination?.let { Text(it.asString()) }
                 }
             },
