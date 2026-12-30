@@ -19,8 +19,6 @@
         <item quantity="one">%1$s stored fault code</item>
         <item quantity="other">%1$s stored fault codes</item>
     </plurals>
-    <string name="check_permanent_title">A fault was cleared but isn\'t fixed</string>
-    <string name="check_permanent_detail">The car keeps a permanent code until it has checked that the fault is gone, and a scan tool can\'t erase it: %1$s</string>
     <plurals name="check_pending_codes">
         <item quantity="one">%1$s pending fault code</item>
         <item quantity="other">%1$s pending fault codes</item>
