@@ -3,8 +3,10 @@ package io.github.al0new0lf.carscanner.ui.screens
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
@@ -55,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -167,7 +170,20 @@ fun ConnectScreen(
     // A scan is only useful while this screen is visible.
     LifecycleResumeEffect(Unit) {
         onRefresh()
-        onPauseOrDispose { onStopBleScan() }
+        // Bluetooth can be turned off or on from the quick settings, which open over the app without pausing it.
+        val bluetoothSwitched = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = onRefresh()
+        }
+        ContextCompat.registerReceiver(
+            context,
+            bluetoothSwitched,
+            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        onPauseOrDispose {
+            context.unregisterReceiver(bluetoothSwitched)
+            onStopBleScan()
+        }
     }
 
     val connecting = state.connection is ConnectionState.Connecting

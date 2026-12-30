@@ -97,6 +97,7 @@
     <string name="msg_connect_local_network_blocked">Android blocks the connection to the Wi-Fi adapter. Allow \"Nearby devices\" for this app in the phone\'s settings and retry.</string>
     <string name="msg_connect_wifi_unreachable">No adapter answered at %1$s. Check that the phone is on the adapter\'s Wi-Fi network, the adapter is plugged in with the ignition ON, no other app is connected to it, and the address (usually 192.168.0.10, port 35000).</string>
     <string name="msg_connect_failed_device">Couldn\'t connect to %1$s. Check that it is plugged in, the ignition is ON, and no other app is connected to it.</string>
+    <string name="msg_connect_adapter_silent">%1$s doesn\'t answer. Check that it is the OBD adapter, unplug it, plug it back in and retry. If it keeps happening, try another adapter.</string>
     <string name="msg_connect_failed">Connection failed: %1$s</string>
     <string name="msg_reconnect_attempt_failed">Attempt %1$s failed: %2$s.</string>
     <string name="msg_reconnect_waiting">Trying again in %1$s s…</string>
@@ -110,6 +111,8 @@
     <string name="msg_reason_car_silent">the car didn\'t answer (ignition off?)</string>
     <string name="msg_reason_no_answer">no answer</string>
     <string name="msg_reason_adapter_unfinished">the adapter didn\'t finish its reply</string>
+    <string name="msg_reason_bluetooth_off">Bluetooth is off</string>
+    <string name="msg_reason_adapter_silent">the adapter doesn\'t answer</string>
     <!-- %1$s: the adapter's own words, such as CAN ERROR. -->
     <string name="msg_reason_adapter_replied">the adapter replied \"%1$s\"</string>
     <string name="msg_reason_adapter_empty">the adapter sent an empty reply</string>

@@ -141,6 +141,7 @@ public class ObdClient(
      *
      * @throws EcuNotRespondingException if the adapter works but the car doesn't answer; its
      *   [attempts][EcuNotRespondingException.attempts] say what happened on each protocol.
+     * @throws ObdTimeoutException if the adapter itself doesn't answer: it hangs, or isn't an ELM327.
      * @throws ConnectionLostException if the link fails.
      */
     public suspend fun connect(onStep: (String) -> Unit = {}): AdapterInfo {

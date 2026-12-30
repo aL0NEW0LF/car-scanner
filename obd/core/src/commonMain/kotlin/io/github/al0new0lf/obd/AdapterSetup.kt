@@ -51,6 +51,7 @@ internal class AdapterSetup(private val elm: Elm327, private val commandTimeout:
         restoreDefaults() // maybe a clone without a banner
     }
 
+    /** @throws ObdTimeoutException if the adapter hasn't answered anything by then. */
     suspend fun configure() {
         val wasSilent = !answers
         sendSettings()
@@ -70,6 +71,8 @@ internal class AdapterSetup(private val elm: Elm327, private val commandTimeout:
     /** False if the adapter turned out to be still resetting: the settings before this one are lost. */
     private suspend fun applySetting(command: String): Boolean {
         val reply = ask(command)
+        // Three commands without a reply, the reset among them: each of the many to come would take as long again.
+        if (!answers) throw ObdTimeoutException(command)
         if (reply != null && isBanner(reply)) {
             noteReset(reply)
             replyAfterBanner()
