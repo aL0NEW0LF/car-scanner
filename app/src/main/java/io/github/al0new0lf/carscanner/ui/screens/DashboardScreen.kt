@@ -83,6 +83,7 @@ import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.obd.LivePid
 import io.github.al0new0lf.carscanner.ui.gauge.GaugeSpec
 import io.github.al0new0lf.carscanner.ui.gauge.RoundGaugeCard
+import io.github.al0new0lf.carscanner.ui.ConnectionState
 import io.github.al0new0lf.carscanner.ui.RecordingState
 import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.formatDuration
@@ -185,7 +186,8 @@ fun DashboardScreen(
     val recordingBar = @Composable { barModifier: Modifier ->
         RecordingBar(
             state.recording,
-            canRecord = visible.isNotEmpty(),
+            // While it reconnects, there is no car to record. The banner above says so.
+            canRecord = visible.isNotEmpty() && state.connection is ConnectionState.Connected,
             onStart = startRecording,
             onStop = onStopRecording,
             compact = landscape,

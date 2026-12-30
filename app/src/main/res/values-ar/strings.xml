@@ -127,6 +127,7 @@
     <string name="msg_refusal_service_not_in_session">الخدمة غير مدعومة في الجلسة الحالية</string>
     <string name="msg_refusal_unknown">سبب غير معروف</string>
     <string name="msg_reason_dropped_again">انقطع الاتصال مرة أخرى</string>
+    <string name="msg_reason_connection_lost">انقطع الاتصال بالمحوّل</string>
     <string name="msg_reason_local_network_blocked">يحظر Android الاتصال (إذن «الأجهزة المجاورة» غير ممنوح)</string>
     <string name="msg_trip_start_failed">تعذّر بدء التسجيل: %1$s</string>
     <string name="msg_trip_write_failed">توقف التسجيل: %1$s</string>

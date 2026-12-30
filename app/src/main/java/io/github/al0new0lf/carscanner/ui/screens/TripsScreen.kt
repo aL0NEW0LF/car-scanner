@@ -3,7 +3,6 @@ package io.github.al0new0lf.carscanner.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -32,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,9 +38,7 @@ import androidx.core.content.FileProvider
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.trip.TripSummary
 import io.github.al0new0lf.carscanner.ui.RecordingState
-import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.formatDuration
-import io.github.al0new0lf.carscanner.ui.resolve
 import java.io.File
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -52,24 +48,15 @@ import java.util.Locale
 fun TripsScreen(
     trips: List<TripSummary>,
     recording: RecordingState?,
-    message: UiText?,
     onRefresh: () -> Unit,
     onView: (TripSummary) -> Unit,
     onDelete: (TripSummary) -> Unit,
     onExport: (File, Uri) -> Unit,
-    onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     LaunchedEffect(Unit) { onRefresh() }
-    LaunchedEffect(message) {
-        if (message != null) {
-            Toast.makeText(context, message.resolve(resources), Toast.LENGTH_LONG).show()
-            onMessageShown()
-        }
-    }
 
     // "Save as…": remember which trip by path so it survives process death while the picker is open.
     var pendingSavePath by rememberSaveable { mutableStateOf<String?>(null) }
