@@ -145,7 +145,10 @@ public data class FreezeFrame(
 public data class TroubleCodes(
     /** Mode 03: confirmed codes, the ones that light the check-engine lamp. There may be more: see [storedKnown]. */
     val stored: List<String>,
-    /** Mode 07: detected once, not confirmed yet. Empty, too, when they couldn't be read: see [pendingKnown]. */
+    /**
+     * Mode 07: detected during the current or the last driving cycle. Many cars list codes here that are confirmed
+     * and [stored] too. Empty, too, when they couldn't be read: see [pendingKnown].
+     */
     val pending: List<String>,
     /**
      * Mode 0A: can't be cleared with a scan tool. Null when they couldn't be read: usually because the

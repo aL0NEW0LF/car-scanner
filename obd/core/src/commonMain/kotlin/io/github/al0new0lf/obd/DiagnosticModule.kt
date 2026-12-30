@@ -129,7 +129,7 @@ public data class DtcStatus(val bits: Int) {
     /** A test failed during the current operation cycle. */
     public val testFailedThisCycle: Boolean get() = bits and 0x02 != 0
 
-    /** Failed during the current or last operation cycle, not confirmed yet. */
+    /** Failed during the current or last operation cycle. It can be [confirmed] too. */
     public val pending: Boolean get() = bits and 0x04 != 0
 
     /** Confirmed: stored in the module's fault memory. */

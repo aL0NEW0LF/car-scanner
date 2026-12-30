@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="check_confirmed_codes">
+        <item quantity="one">%1$s code défaut confirmé</item>
+        <item quantity="many">%1$s codes défaut confirmés</item>
+        <item quantity="other">%1$s codes défaut confirmés</item>
+    </plurals>
+    <string name="check_confirmed_codes_detail">Indiqué comme en attente, mais déjà confirmé par l’un des calculateurs\u00A0: %1$s</string>
+    <string name="check_pending_unsure_detail">Vu pendant ce trajet ou le précédent, et peut-être déjà confirmé, car les codes mémorisés n’ont pas tous pu être lus\u00A0: %1$s</string>
+</resources>
