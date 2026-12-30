@@ -2,5 +2,7 @@
 <resources>
     <!-- Reason in msg_trip_save_failed and msg_session_log_save_failed. -->
     <string name="msg_save_access_lost">the app no longer has access to that file</string>
+    <string name="msg_save_storage_full">there is no space left on the phone</string>
+    <string name="msg_save_not_written">the file couldn\'t be written</string>
     <string name="msg_session_log_gone">Couldn\'t save the session log: the app no longer has it, so the file is empty.</string>
 </resources>

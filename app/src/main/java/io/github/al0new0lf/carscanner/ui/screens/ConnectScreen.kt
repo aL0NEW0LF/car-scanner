@@ -492,7 +492,7 @@ private fun ConnectionStatusCard(
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                stringResource(R.string.connect_connecting_to, isolated(connection.deviceName)),
+                                stringResource(R.string.connect_connecting_to, isolated(connection.deviceName.asString())),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(connection.step.asString(), style = MaterialTheme.typography.bodyMedium)
@@ -507,7 +507,7 @@ private fun ConnectionStatusCard(
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                stringResource(R.string.connect_reconnecting_to, isolated(connection.deviceName)),
+                                stringResource(R.string.connect_reconnecting_to, isolated(connection.deviceName.asString())),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(connection.step.asString(), style = MaterialTheme.typography.bodyMedium)
@@ -524,7 +524,7 @@ private fun ConnectionStatusCard(
                     val info = connection.info
                     val unknown = stringResource(R.string.connect_value_unknown)
                     Text(
-                        stringResource(R.string.connect_connected_to, isolated(connection.deviceName)),
+                        stringResource(R.string.connect_connected_to, isolated(connection.deviceName.asString())),
                         Modifier.announced(),
                         style = MaterialTheme.typography.titleMedium,
                     )

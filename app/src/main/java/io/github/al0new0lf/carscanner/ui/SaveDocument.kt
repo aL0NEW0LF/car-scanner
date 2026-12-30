@@ -41,6 +41,14 @@ private fun openEmpty(open: (mode: String) -> OutputStream?): OutputStream? {
     }
 }
 
-/** Why it couldn't be written, as part of a sentence. */
-internal fun saveFailureReason(e: IOException): UiText =
-    if (e is DocumentAccessLostException) uiText(R.string.msg_save_access_lost) else rawText(e.message.orEmpty())
+/** Why a file couldn't be written, as part of a sentence: a document, or a trip. Android's own words are in English. */
+internal fun saveFailureReason(e: IOException): UiText = uiText(
+    when {
+        e is DocumentAccessLostException -> R.string.msg_save_access_lost
+        generateSequence<Throwable>(e) { it.cause }.any { NO_SPACE.containsMatchIn(it.message.orEmpty()) } -> R.string.msg_save_storage_full
+        else -> R.string.msg_save_not_written
+    },
+)
+
+/** "write failed: ENOSPC (No space left on device)", or EDQUOT for a quota. */
+private val NO_SPACE = Regex("ENOSPC|EDQUOT|No space left")
