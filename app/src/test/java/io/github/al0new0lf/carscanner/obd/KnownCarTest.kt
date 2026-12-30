@@ -40,6 +40,18 @@ class KnownCarTest {
     }
 
     @Test
+    fun repliesLostWhileReconnectingTakeNothingAway() = runTest {
+        val car = KnownCar(info(pids = setOf(0x0C, 0x33)).copy(batteryVoltage = 12.4))
+        val found = car.recognise(info(pids = setOf(0x0C))).info
+        assertEquals(setOf(0x0C, 0x33), found.supportedPids)
+        assertEquals(12.4, found.batteryVoltage)
+        // Nor does what was lost in the first connection stay lost.
+        assertEquals(setOf(0x0C, 0x33, 0x46), car.recognise(info(pids = setOf(0x0C, 0x46))).info.supportedPids)
+        // Another car has its own.
+        assertEquals(setOf(0x0C), car.recognise(info(vin = other, pids = setOf(0x0C)), listOf(other)).info.supportedPids)
+    }
+
+    @Test
     fun anotherVinCountsOnceItWasReadTwice() = runTest {
         val found = KnownCar(info()).recognise(info(vin = other), listOf(other))
         assertEquals(SameCar.No, found.same)
