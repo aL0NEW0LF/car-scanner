@@ -51,7 +51,7 @@ public class ObdClient(
     public val elm: Elm327 = Elm327(
         transport,
         guard = ::checkWriteAllowed,
-        announcesAnswer = { lines -> !isCan && FrameParser.announcesAnswer(lines, bus, headers) },
+        announcesAnswer = { lines -> FrameParser.announcesAnswer(lines, bus, headers) },
     )
 
     private var bus = Bus.CAN_11

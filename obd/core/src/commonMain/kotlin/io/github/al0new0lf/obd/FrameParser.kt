@@ -118,6 +118,7 @@ internal object FrameParser {
     /** Whether an ECU said in [lines], the start of a reply, that its answer may take longer. */
     fun announcesAnswer(lines: List<String>, bus: Bus, headers: Boolean): Boolean {
         val compact = compact(lines)
+        if (headers && bus.isCan && compact.any { isCanResponsePending(it, bus) }) return true
         val messages = if (headers && !bus.isCan) parseLegacy(compact, mutableSetOf()) else emptyList()
         return messages.ifEmpty { parseWithoutHeaders(compact, mutableSetOf()) }.any { isResponsePending(it.data) }
     }
@@ -134,6 +135,14 @@ internal object FrameParser {
     /** `7F xx 78`: "request received, response pending". The real answer follows. */
     private fun isResponsePending(data: List<Int>): Boolean =
         data.size >= 3 && data[0] == REFUSAL && data[2] == 0x78
+
+    /** The same in one frame, `7E8 03 7F 22 78`, or with an extended address before the length: `612 F1 03 7F 22 78`. */
+    private fun isCanResponsePending(line: String, bus: Bus): Boolean {
+        val bytes = canFrame(line, bus, extended = null)?.second ?: return false
+        // Up to 3F, the first byte is a length or a frame number, not an address.
+        val frame = if (bytes[0] > 0x3F) bytes.drop(1) else bytes
+        return frame.firstOrNull() == 0x03 && isResponsePending(frame.drop(1))
+    }
 
     /** Whether [lines] hold the first frame of a longer message. */
     fun hasFirstFrame(lines: List<String>, bus: Bus, headers: Boolean, extended: Int?): Boolean =
