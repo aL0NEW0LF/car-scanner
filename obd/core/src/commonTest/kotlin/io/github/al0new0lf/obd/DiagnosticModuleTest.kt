@@ -236,6 +236,17 @@ class DiagnosticModuleTest {
         assertFailsWith<AdapterErrorException> { ObdClient(another).module(abs).request(0x10, 0xC0) }
     }
 
+    /** "Tester present" keeps a session open. KWP2000 answers with the service byte alone, UDS repeats the 00. */
+    @Test
+    fun testerPresentIsConfirmedWithOrWithoutItsParameter() = runTest {
+        val adapter = ScriptedAdapter(mapOf("3E01" to listOf("7E"), "3E02" to listOf("7E 01")), firstReplies = mapOf("3E00" to listOf(listOf("7E 00"), listOf("7E"))))
+        val module = ObdClient(adapter).module(abs)
+        assertEquals(listOf(0x7E), module.request(0x3E, 0x01))
+        module.testerPresent()
+        module.testerPresent()
+        assertFailsWith<AdapterErrorException> { module.request(0x3E, 0x02) }
+    }
+
     @Test
     fun replyToAnotherSubFunctionIsNotTakenAsTheAnswer() = runTest {
         val adapter = ScriptedAdapter(mapOf("1902AF" to listOf("59 01 FF 00 00 02")))

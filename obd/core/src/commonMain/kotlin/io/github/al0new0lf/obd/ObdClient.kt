@@ -1218,7 +1218,9 @@ public class ObdClient(
                 0x22 -> request.size < 3 || (data.getOrNull(1) == request[1] && data.getOrNull(2) == request[2])
                 // UDS sub-functions are echoed without bit 80, which only asks for no reply. In KWP2000 it is part of the
                 // number, also of the makers' own sessions: C0, 92.
-                0x10, 0x19, 0x3E -> request.size < 2 || data.getOrNull(1).let { it == request[1] || it == (request[1] and 0x7F) }
+                0x10, 0x19 -> request.size < 2 || data.getOrNull(1).let { it == request[1] || it == (request[1] and 0x7F) }
+                // KWP2000's tester present, 3E 01, has nothing to repeat: its answer is 7E alone.
+                0x3E -> request.size < 2 || data.size == 1 || data[1] == request[1] || data[1] == (request[1] and 0x7F)
                 else -> true
             }
         }
