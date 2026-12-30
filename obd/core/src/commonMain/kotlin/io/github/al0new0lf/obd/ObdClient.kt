@@ -545,7 +545,7 @@ public class ObdClient(
      * it again.
      *
      * @throws IllegalArgumentException for adapter commands that would change settings this client
-     *   relies on (reset, headers off, protocol): reconnect instead. Also for those after which a
+     *   relies on (reset, headers off, the protocol or its speed): reconnect instead. Also for those after which a
      *   harmless request could change the car's state (raw frames, several commands per line, CAN
      *   extended addresses 01 to 07), and for characters that no command contains, such as control
      *   characters.
@@ -555,7 +555,8 @@ public class ObdClient(
         val command = normalise(text)
         require(command.isNotEmpty()) { "Empty command" }
         requirePlainAscii(command)
-        val unsafe = command in UNSAFE_COMMANDS || UNSAFE_PREFIXES.any { command.startsWith(it) }
+        val unsafe = command in UNSAFE_COMMANDS || UNSAFE_PREFIXES.any { command.startsWith(it) } ||
+            CHANGES_PROTOCOL.matches(command)
         require(!unsafe) { "$command changes adapter settings this session relies on; reconnect instead" }
         require(!HIDES_WRITES.matches(command)) { "After $command, a harmless request could change the car's state" }
         checkWriteAllowed(command)
@@ -1114,6 +1115,13 @@ public class ObdClient(
          */
         val UNSAFE_COMMANDS = setOf("ATZ", "ATWS", "ATD", "ATD1", "ATH0", "ATR0", "ATLP")
         val UNSAFE_PREFIXES = listOf("ATSP", "ATTP", "ATPP", "ATBRD", "STBR", "STSBR", "STSLEEP")
+
+        /**
+         * Beyond ATSP and ATTP: OBDLink's presets (STP and a number), another speed for the protocol in use (STPBR,
+         * while STPBRR only reports it), and that of K-line (ATIB). The client reads replies as those of the protocol
+         * that [connect] found. STPR and STPRS only report it too.
+         */
+        val CHANGES_PROTOCOL = Regex("STP[0-9].*|STPBR[^R].*|ATIB.*")
 
         /**
          * Adapter settings after which the write guard would misread requests: several commands on one line
