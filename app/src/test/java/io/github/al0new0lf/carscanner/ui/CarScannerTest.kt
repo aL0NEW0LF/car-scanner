@@ -34,6 +34,23 @@ class CarScannerTest {
     }
 
     @Test
+    fun `a reply lost while reconnecting empties no column of the trip`() {
+        // Its values above 20, which come after the engine speed: without this reply they aren't known.
+        val second = car(DemoScenario.IBIZA_RUNNING).apply { replies["0120"] = "NO DATA" }
+        val cars = listOf(car(DemoScenario.IBIZA_RUNNING), second)
+        var calls = 0
+        harness.connect { cars[calls++] }
+        val before = state.dashboardPids.map { it.pid }
+        assertTrue(0x33 in before)
+        startTrip()
+        cars[0].close()
+        harness.until("drop") { state.connection is ConnectionState.Reconnecting }
+        harness.until("the car again") { harness.isConnected }
+        assertEquals(before, state.dashboardPids.map { it.pid })
+        harness.until("its value again") { state.live[0x33]?.available == true }
+    }
+
+    @Test
     fun `disconnecting while it reconnects stops that for good`() {
         val first = car(DemoScenario.IBIZA_RUNNING)
         var calls = 0

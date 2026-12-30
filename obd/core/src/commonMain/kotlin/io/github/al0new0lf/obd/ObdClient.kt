@@ -387,9 +387,21 @@ public class ObdClient(
         }
     }
 
-    /** The VIN (mode 09 PID 02), or null if the car doesn't report it. */
+    /**
+     * The VIN (mode 09 PID 02), or null if the car doesn't report it. Asked for again if the engine's answer
+     * didn't come or was cut short.
+     */
     public suspend fun readVin(): String? {
-        return decodeVin(dataOrNull(0x09, 0x02) ?: return null)
+        var vin: String? = null
+        repeat(2) {
+            val answers = exchangeOrNull(0x09, 0x02)
+            val reply = answers?.positive?.minByOrNull { it.ecu }
+            vin = reply?.let { decodeVin(it.data) } ?: vin
+            if (vin != null && (reply?.ecu == known.main || known.main == null)) return vin
+            // It has understood the request, and has none.
+            if (answers != null && answers.positive.isEmpty() && answers.refused.any { it.data[2] in NO_SUCH_SERVICE }) return null
+        }
+        return vin
     }
 
     /**
@@ -504,7 +516,16 @@ public class ObdClient(
         return answers.healedBy(again)
     }
 
-    /** The same; null if the adapter didn't finish its reply. */
+    /** Asks every ECU once; null if the adapter didn't finish its reply. */
+    private suspend fun exchangeOrNull(vararg bytes: Int): Answers? = try {
+        exchange(Target.AllEcus, bytes)
+    } catch (e: ConnectionLostException) {
+        throw e
+    } catch (_: ObdException) {
+        null
+    }
+
+    /** As [askEveryEcu]; null if the adapter didn't finish its reply. */
     internal suspend fun askOrNull(vararg bytes: Int): Answers? = try {
         askEveryEcu(*bytes)
     } catch (e: ConnectionLostException) {
@@ -612,14 +633,10 @@ public class ObdClient(
         val result = first.flatMap { SupportedPids.decode(it.data.drop(2), 0x00) }.toMutableSet()
         var base = 0x20
         while (base <= 0xE0 && base in result) {
-            val responses = try {
-                request(0x01, base)
-            } catch (e: ConnectionLostException) {
-                throw e
-            } catch (_: ObdException) {
-                break
-            }
-            responses.forEach { result += SupportedPids.decode(it.data.drop(2), base) }
+            // One lost reply would hide up to 32 values, or more, for the whole connection.
+            val answers = askOrNull(0x01, base) ?: askOrNull(0x01, base)
+            if (answers == null || answers.failure != null) break
+            answers.positive.forEach { result += SupportedPids.decode(it.data.drop(2), base) }
             base += 0x20
         }
         return result
@@ -805,10 +822,6 @@ public class ObdClient(
 
     /** The data of the engine's reply, asked for again if it got lost; null if it didn't come. */
     private suspend fun enginesData(pid: Int): List<Int>? = askOrNull(0x01, pid)?.let { enginesReply(pid, it.positive) }?.data
-
-    /** The data of the main ECU's positive reply, or null on any error except a lost connection. */
-    private suspend fun dataOrNull(vararg bytes: Int): List<Int>? =
-        responsesOrEmpty(*bytes).takeIf { it.isNotEmpty() }?.let { primary(it).data }
 
     /** Every ECU's positive reply, or none on any error except a lost connection. */
     private suspend fun responsesOrEmpty(vararg bytes: Int): List<EcuResponse> = try {
@@ -1120,9 +1133,6 @@ public class ObdClient(
             "ATFCSH" to "ATFCSM0", "ATFCSD" to "ATFCSM0", "ATFCSM" to "ATFCSM0",
             "ATCEA" to "ATCEA", "STCAF" to "STCAF0",
         )
-
-        /** The main ECU's response: the engine has the lowest address (7E8, 18DAF110, 10). */
-        fun primary(responses: List<EcuResponse>): EcuResponse = responses.minBy { it.ecu }
 
         /** Turns a reply without any ECU data into the right exception. */
         fun errorFor(command: String, lines: List<String>): ObdException = when {

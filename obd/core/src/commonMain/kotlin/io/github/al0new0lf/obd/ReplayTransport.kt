@@ -31,7 +31,8 @@ public class TranscriptMismatchException(message: String) : IllegalStateExceptio
  * [TranscriptMismatchException], except what older versions didn't send. The single space that [Elm327]
  * sends to interrupt a busy adapter is ignored where the recording has none. The commands that
  * [ObdClient.connect] adds or repeats if it isn't sure that the adapter was reset get an answer from the
- * replay itself. Each recorded reply becomes readable once the client has sent
+ * replay itself. So does a request sent again at once, because its answer was missing something, where the
+ * recorded client went on: it gets the recorded answer once more. Each recorded reply becomes readable once the client has sent
  * everything that came before it in the recording. A recorded `LOST` makes reads and writes throw
  * [ConnectionLostException] from that point. After the last recorded reply, reads wait until
  * cancelled, like a silent adapter.
@@ -82,7 +83,7 @@ public class ReplayTransport(
     override suspend fun write(bytes: ByteArray) {
         checkOpen()
         if (isUnrecordedInterrupt(bytes)) return
-        unrecordedSetUpReply(bytes)?.let { reply ->
+        (unrecordedSetUpReply(bytes) ?: unrecordedRepeatReply(bytes))?.let { reply ->
             ownReplies.update { it + reply }
             changes.update { it + 1 }
             return
@@ -121,6 +122,16 @@ public class ReplayTransport(
         val previous = events.subList(0, txCursor)
             .lastOrNull { it.kind == TranscriptEvent.Kind.SENT && it.data.isNotBlank() }?.data?.trim()
         return reply.takeIf { previous == "ATI" || previous in AdapterSetup.REPLAY_REPLIES }
+    }
+
+    /** The recorded reply to the request before, if this is the same one again and the recording has it once; or null. */
+    private fun unrecordedRepeatReply(bytes: ByteArray): String? {
+        val request = bytes.decodeToString()
+        if (txOffset != 0 || !REQUEST.matches(request) || events.getOrNull(txCursor)?.data == request) return null
+        if (events.getOrNull(txCursor)?.kind == TranscriptEvent.Kind.CONNECTION_LOST) return null
+        val previous = events.subList(0, txCursor).indexOfLast { it.kind == TranscriptEvent.Kind.SENT && it.data.isNotEmpty() }
+        if (previous < 0 || events[previous].data != request) return null
+        return events.subList(previous + 1, txCursor).filter { it.kind == TranscriptEvent.Kind.RECEIVED }.joinToString("") { it.data }
     }
 
     override suspend fun read(buffer: ByteArray): Int {
@@ -194,4 +205,9 @@ public class ReplayTransport(
     )
 
     private fun quote(data: String) = "\"" + Transcript.escape(data, bytes = true) + "\""
+
+    private companion object {
+        /** Reading services only: a clear must never be repeated. */
+        val REQUEST = Regex("0[1-35-79A][0-9A-F]*\r")
+    }
 }
