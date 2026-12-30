@@ -19,8 +19,6 @@
         <item quantity="many">%1$s codes défaut mémorisés</item>
         <item quantity="other">%1$s codes défaut mémorisés</item>
     </plurals>
-    <string name="check_permanent_title">Un défaut a été effacé mais n’est pas réparé</string>
-    <string name="check_permanent_detail">La voiture garde un code permanent jusqu’à avoir vérifié que le défaut a disparu, et un outil de diagnostic ne peut pas l’effacer : %1$s</string>
     <plurals name="check_pending_codes">
         <item quantity="one">%1$s code défaut en attente</item>
         <item quantity="many">%1$s codes défaut en attente</item>

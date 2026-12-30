@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Used-car check: permanent codes that aren't among the stored ones (check/PermanentCodes.kt). %1$s of the details: the codes. -->
+    <plurals name="check_permanent_codes">
+        <item quantity="one">%1$s fault may not be fixed</item>
+        <item quantity="other">%1$s faults may not be fixed</item>
+    </plurals>
+    <string name="check_permanent_not_stored_detail">Confirmed by the car earlier, but no longer among the stored codes, usually because they were cleared. It may be repaired: the car hasn\'t confirmed yet that the fault is gone. Ask the seller, and check again after a few days of driving. Only the car can erase this code, once its self-tests find the fault gone: %1$s</string>
+    <!-- Not known whether the code is still stored. -->
+    <string name="check_permanent_codes_detail">Confirmed by the car, which hasn\'t confirmed yet that the fault is gone. It may be repaired or not. Ask the seller, and check again after a few days of driving. Only the car can erase this code, once its self-tests find the fault gone: %1$s</string>
+    <!-- Pending too, or a module says that it is failing now or lights a warning lamp. -->
+    <plurals name="check_permanent_still_seen">
+        <item quantity="one">%1$s fault probably isn\'t fixed</item>
+        <item quantity="other">%1$s faults probably aren\'t fixed</item>
+    </plurals>
+    <string name="check_permanent_still_seen_detail">Confirmed by the car earlier, and still reported as pending or active. Ask the seller, and have it looked at before buying: %1$s</string>
+</resources>
