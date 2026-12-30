@@ -31,7 +31,7 @@ class CarScannerTest {
         harness.until("more rows") { (state.recording?.rows ?: 0) > rows + 2 }
         harness.main { scanner.stopRecording() }
         assertNull(state.recording)
-        harness.until("the trip in the list") { state.trips.size == 1 && state.trips[0].rows > rows }
+        harness.until("the trip in the list") { state.trips?.singleOrNull()?.let { it.rows > rows } == true }
     }
 
     @Test

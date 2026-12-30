@@ -71,7 +71,6 @@
     <string name="connect_report_on_github">الإبلاغ على GitHub</string>
     <string name="connect_share">مشاركة…</string>
     <string name="connect_cancel">إلغاء</string>
-    <string name="connect_no_browser">لم يُعثر على متصفح لفتح نموذج الإبلاغ.</string>
 
     <!-- How the connection went -->
     <string name="connect_result_unfinished">لم يكتمل الاتصال</string>

@@ -2,6 +2,7 @@
 <resources>
     <string name="trips_intro">الرحلات المسجَّلة ملفات CSV: صف لكل تحديث، وعمود لكل قيمة. افتحها في Excel أو Google Sheets أو Python.</string>
     <string name="trips_empty">لا توجد رحلات بعد. اتصل بالمحوّل، وافتح تبويب «مباشر»، ثم اضغط «تسجيل الرحلة».</string>
+    <string name="trips_loading">جارٍ تحميل الرحلات…</string>
 
     <string name="trips_delete_title">حذف هذه الرحلة؟</string>
     <string name="trips_delete_message">ستُحذف رحلة %1$s نهائيًا من الهاتف.</string>

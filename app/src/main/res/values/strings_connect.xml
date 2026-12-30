@@ -82,7 +82,6 @@
     <string name="connect_report_on_github">Report on GitHub</string>
     <string name="connect_share">Share…</string>
     <string name="connect_cancel">Cancel</string>
-    <string name="connect_no_browser">No browser found to open the report form.</string>
 
     <!-- How the connection went, inside connect_diagnostics_item_result. -->
     <string name="connect_result_unfinished">didn\'t finish connecting</string>

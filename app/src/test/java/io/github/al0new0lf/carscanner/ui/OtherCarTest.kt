@@ -77,9 +77,9 @@ class OtherCarTest {
         harness.until("live values") { state.live[0x0C]?.available == true }
         Thread.sleep(500)
         harness.main { scanner.refreshTrips() }
-        harness.until("the trip in the list") { state.trips.isNotEmpty() }
+        harness.until("the trip in the list") { !state.trips.isNullOrEmpty() }
         // A row being written at the drop isn't counted yet.
-        assertTrue("${state.trips[0].rows} rows, $rows at the drop", state.trips[0].rows in rows..rows + 1)
+        assertTrue("${state.trips!![0].rows} rows, $rows at the drop", state.trips!![0].rows in rows..rows + 1)
         harness.main { scanner.startRecording() }
         harness.until("a trip of its own") { (state.recording?.rows ?: 0) > 1 }
     }

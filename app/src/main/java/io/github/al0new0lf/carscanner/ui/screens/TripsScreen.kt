@@ -47,7 +47,8 @@ import java.time.format.FormatStyle
 
 @Composable
 fun TripsScreen(
-    trips: List<TripSummary>,
+    /** Null until they have been listed. */
+    trips: List<TripSummary>?,
     recording: RecordingState?,
     onRefresh: () -> Unit,
     onView: (TripSummary) -> Unit,
@@ -82,10 +83,10 @@ fun TripsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (trips.isEmpty()) {
-            item { Text(stringResource(R.string.trips_empty)) }
+        if (trips.isNullOrEmpty()) {
+            item { Text(stringResource(if (trips == null) R.string.trips_loading else R.string.trips_empty)) }
         }
-        items(trips, key = { it.file.path }) { trip ->
+        items(trips.orEmpty(), key = { it.file.path }) { trip ->
             TripCard(
                 trip = trip,
                 isRecording = trip.file.name == recording?.fileName,
@@ -171,11 +172,13 @@ internal fun tripTitle(trip: TripSummary): String {
 
 /** Opens the share sheet (Gmail, Drive, Files…) with the CSV attached. */
 private fun shareTrip(context: Context, trip: TripSummary) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", trip.file)
-    val send = Intent(Intent.ACTION_SEND)
-        .setType("text/csv")
-        .putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.trips_share_subject, trip.file.nameWithoutExtension))
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(send, context.getString(R.string.trips_share_chooser)))
+    context.open(R.string.open_share_failed) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", trip.file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/csv")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.trips_share_subject, trip.file.nameWithoutExtension))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        Intent.createChooser(send, context.getString(R.string.trips_share_chooser))
+    }
 }

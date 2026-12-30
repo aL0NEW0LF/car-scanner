@@ -319,7 +319,9 @@ private fun LiveLineChart(
         timeLabels.forEach { (ago, text) ->
             val layout = textMeasurer.measure(text, axisStyle)
             val xx = x(end - ago)
-            val left = (xx - layout.size.width / 2f).coerceIn(plot.left, size.width - layout.size.width)
+            // In a very narrow window, a label can be wider than the plot.
+            val farthest = (size.width - layout.size.width).coerceAtLeast(plot.left)
+            val left = (xx - layout.size.width / 2f).coerceIn(plot.left, farthest)
             drawText(layout, topLeft = Offset(left, plot.bottom + gap / 2))
         }
 

@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,12 +34,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -55,6 +57,7 @@ import io.github.al0new0lf.carscanner.ui.screens.ConsoleScreen
 import io.github.al0new0lf.carscanner.ui.screens.DashboardScreen
 import io.github.al0new0lf.carscanner.ui.screens.DtcScreen
 import io.github.al0new0lf.carscanner.ui.screens.ModulesScreen
+import io.github.al0new0lf.carscanner.ui.screens.SafeUriHandler
 import io.github.al0new0lf.carscanner.ui.screens.SettingsScreen
 import io.github.al0new0lf.carscanner.ui.screens.TripViewScreen
 import io.github.al0new0lf.carscanner.ui.screens.TripsScreen
@@ -122,9 +125,16 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
         onDispose { view.keepScreenOn = false }
     }
 
+    // A finished check is there to be read, or shared, after unplugging the adapter too.
+    fun canOpen(item: AppTab) =
+        inSession || !item.needsConnection || (item == AppTab.Check && state.check.result != null)
+
     val lowWindow = LandscapeLayout.isLow(LocalWindowInfo.current.containerDpSize.height.value)
 
-    CompositionLocalProvider(LocalUnits provides state.settings.units) {
+    CompositionLocalProvider(
+        LocalUnits provides state.settings.units,
+        LocalUriHandler provides remember(context) { SafeUriHandler(context) },
+    ) {
         Scaffold(
             topBar = {
                 if (showSettings || openTrip != null) {
@@ -148,7 +158,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
                                 .padding(end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AppTabs(tab, inSession, onSelect = { tab = it }, modifier = Modifier.weight(1f), divider = {})
+                            AppTabs(tab, ::canOpen, onSelect = { tab = it }, modifier = Modifier.weight(1f), divider = {})
                             SettingsButton(onClick = { showSettings = true })
                         }
                         HorizontalDivider()
@@ -157,7 +167,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
                             title = { Text(stringResource(R.string.app_title)) },
                             actions = { SettingsButton(onClick = { showSettings = true }) },
                         )
-                        AppTabs(tab, inSession, onSelect = { tab = it })
+                        AppTabs(tab, ::canOpen, onSelect = { tab = it })
                     }
                     // The Connect tab shows this in its status card.
                     if (reconnecting != null && tab != AppTab.Connect) {
@@ -188,7 +198,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
             openTrip?.let { path ->
                 TripViewScreen(
                     path = path,
-                    summary = state.trips.firstOrNull { it.file.path == path },
+                    summary = state.trips?.firstOrNull { it.file.path == path },
                     viewModel = tripViewModel,
                     modifier = contentModifier,
                 )
@@ -299,7 +309,7 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
 @Composable
 private fun AppTabs(
     selected: AppTab,
-    inSession: Boolean,
+    canOpen: (AppTab) -> Boolean,
     onSelect: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
     divider: @Composable () -> Unit = { HorizontalDivider() },
@@ -315,7 +325,7 @@ private fun AppTabs(
             Tab(
                 selected = selected == item,
                 onClick = { onSelect(item) },
-                enabled = inSession || !item.needsConnection,
+                enabled = canOpen(item),
                 text = { Text(stringResource(item.title)) },
             )
         }

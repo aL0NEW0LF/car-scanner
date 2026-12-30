@@ -2,6 +2,7 @@
 <resources>
     <string name="trips_intro">Recorded trips are CSV files: one row per refresh, one column per value. Open them in Excel, Google Sheets or Python.</string>
     <string name="trips_empty">No trips yet. Connect, open the Live tab and tap \"Record trip\".</string>
+    <string name="trips_loading">Loading the trips…</string>
 
     <string name="trips_delete_title">Delete this trip?</string>
     <!-- %1$s: the trip's start date and time (or its file name) -->

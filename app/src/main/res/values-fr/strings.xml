@@ -12,6 +12,9 @@
     <string name="unit_distance_mi">%1$s mi</string>
 
     <string name="vehicle_any_model">%1$s (tous modèles)</string>
+    <string name="open_page_failed">Aucun navigateur trouvé pour ouvrir cette page.</string>
+    <string name="open_settings_failed">Votre téléphone n’a pas pu ouvrir cet écran. Cherchez-le dans ses paramètres.</string>
+    <string name="open_share_failed">Votre téléphone n’a pas pu ouvrir le menu de partage.</string>
     <string name="car_data_other_category">Autre</string>
 
     <!-- Dashboard values (LivePid.label). The trip CSV keeps the English names. -->

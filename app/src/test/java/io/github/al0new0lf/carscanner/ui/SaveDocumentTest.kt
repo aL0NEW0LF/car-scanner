@@ -68,6 +68,17 @@ class SaveDocumentTest {
         )
     }
 
+    /** The document is another app's, a cloud drive's for example. */
+    @Test
+    fun anyErrorOfTheOtherAppIsAFailureLikeAnother() {
+        assertEquals("Couldn't save the trip: Unknown document", failureOf { throw IllegalArgumentException("Unknown document") })
+        assertEquals("Couldn't save the trip: IllegalStateException", failureOf { throw IllegalStateException() })
+        val failsLater = object : ByteArrayOutputStream() {
+            override fun write(b: Int): Unit = throw IllegalStateException("Drive is gone")
+        }
+        assertEquals("Couldn't save the trip: Drive is gone", failureOf { failsLater })
+    }
+
     @Test
     fun otherFailuresKeepTheirReason() {
         assertEquals("Couldn't save the trip: No space left", failureOf { throw IOException("No space left") })

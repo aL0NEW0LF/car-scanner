@@ -2,6 +2,7 @@
 <resources>
     <string name="trips_intro">Les trajets enregistrés sont des fichiers CSV\u00A0: une ligne par actualisation, une colonne par valeur. Ouvrez-les dans Excel, Google Sheets ou Python.</string>
     <string name="trips_empty">Aucun trajet pour l’instant. Connectez-vous, ouvrez l’onglet En direct et appuyez sur «\u00A0Enregistrer le trajet\u00A0».</string>
+    <string name="trips_loading">Chargement des trajets…</string>
 
     <string name="trips_delete_title">Supprimer ce trajet\u00A0?</string>
     <string name="trips_delete_message">Le trajet %1$s sera définitivement supprimé du téléphone.</string>

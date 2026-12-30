@@ -2,7 +2,6 @@ package io.github.al0new0lf.carscanner.ui.screens
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
-import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -53,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -101,12 +101,13 @@ fun ConnectScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
+    val uriHandler = LocalUriHandler.current
     // "Report on GitHub" saves the log first, so it can be attached to the form it then opens.
     var reportUrlAfterSave by rememberSaveable { mutableStateOf<String?>(null) }
     val saveLogLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
             onSaveSessionLog(uri)
-            reportUrlAfterSave?.let { openUrl(context, it) }
+            reportUrlAfterSave?.let(uriHandler::openUri)
         }
         reportUrlAfterSave = null
     }
@@ -204,7 +205,7 @@ fun ConnectScreen(
                     reportUrlAfterSave = report.issueUrl()
                     saveLogLauncher.launch(sessionLogFileName(LocalDateTime.now()))
                 } else {
-                    openUrl(context, report.issueUrl())
+                    uriHandler.openUri(report.issueUrl())
                 }
             },
             onDismiss = { showDiagnosticsDialog = false },
@@ -272,7 +273,7 @@ fun ConnectScreen(
                             modifier = Modifier.weight(1f),
                         )
                         OutlinedButton(onClick = {
-                            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                            context.open(R.string.open_settings_failed) { Intent(Settings.ACTION_BLUETOOTH_SETTINGS) }
                         }) { Text(stringResource(R.string.connect_pair_new)) }
                     }
                 }
@@ -404,7 +405,7 @@ private fun WifiSection(
                 modifier = Modifier.weight(1f),
             )
             OutlinedButton(onClick = {
-                context.startActivity(Intent(Settings.Panel.ACTION_WIFI))
+                context.open(R.string.open_settings_failed) { Intent(Settings.Panel.ACTION_WIFI) }
             }) { Text(stringResource(R.string.connect_wifi_settings)) }
         }
         Text(
@@ -453,8 +454,9 @@ private fun OpenAppSettings() {
     val context = LocalContext.current
     Text(stringResource(R.string.connect_allow_in_settings))
     OutlinedButton(onClick = {
-        val app = "package:${context.packageName}".toUri()
-        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
+        context.open(R.string.open_settings_failed) {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
+        }
     }) { Text(stringResource(R.string.connect_open_app_settings)) }
 }
 
@@ -624,22 +626,16 @@ private fun outcomeLabel(outcome: SessionOutcome): String = stringResource(
 
 /** Opens the share sheet (mail, chat, Drive…) with the report as text and the session log attached. */
 private fun shareDiagnostics(context: Context, report: DiagnosticsReport, log: File?) {
-    val send = Intent(Intent.ACTION_SEND)
-        .setType("text/plain")
-        .putExtra(Intent.EXTRA_SUBJECT, report.subject)
-        .putExtra(Intent.EXTRA_TEXT, report.text())
-    if (log != null) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", log)
-        send.putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(send, context.getString(R.string.connect_send_diagnostics)))
-}
-
-private fun openUrl(context: Context, url: String) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, context.getString(R.string.connect_no_browser), Toast.LENGTH_LONG).show()
+    context.open(R.string.open_share_failed) {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, report.subject)
+            .putExtra(Intent.EXTRA_TEXT, report.text())
+        if (log != null) {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", log)
+            send.putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        Intent.createChooser(send, context.getString(R.string.connect_send_diagnostics))
     }
 }
 

@@ -71,7 +71,6 @@
     <string name="connect_report_on_github">Signaler sur GitHub</string>
     <string name="connect_share">Partager…</string>
     <string name="connect_cancel">Annuler</string>
-    <string name="connect_no_browser">Aucun navigateur trouvé pour ouvrir le formulaire de rapport.</string>
 
     <!-- How the connection went -->
     <string name="connect_result_unfinished">connexion non terminée</string>

@@ -58,10 +58,10 @@ class CarScannerTabsTest {
         assertFalse("Vehicle speed (km/h)" in lines[0])
         assertTrue(lines[0].toString(), rpm > 0)
         assertNotEquals("still read, off the screen", "", lines.last()[rpm])
-        harness.until("the trip in the list") { state.trips.map { it.file } == listOf(file) }
+        harness.until("the trip in the list") { state.trips?.map { it.file } == listOf(file) }
 
-        harness.main { scanner.deleteTrip(state.trips.single()) }
-        harness.until("an empty list") { state.trips.isEmpty() }
+        harness.main { scanner.deleteTrip(state.trips!!.single()) }
+        harness.until("an empty list") { state.trips?.isEmpty() == true }
         assertFalse(file.exists())
     }
 
