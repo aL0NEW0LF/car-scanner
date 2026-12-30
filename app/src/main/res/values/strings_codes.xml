@@ -12,7 +12,6 @@
     <string name="codes_none">No codes</string>
     <string name="codes_pending_unknown">Pending codes: they couldn\'t be read, so there may be some.</string>
     <string name="codes_permanent_unknown">Permanent codes: they couldn\'t be read. Older cars often don\'t report them.</string>
-    <string name="codes_readiness_unknown">Readiness monitors: they couldn\'t be read.</string>
 
     <!-- Confirmation before a write to the car: the codes, freeze frame and readiness are erased. -->
     <string name="codes_clear_confirm_title">Clear fault codes?</string>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="light_dashboard_hint">Regardez le tableau de bord\u00A0: le voyant doit s’allumer quand on met le contact et s’éteindre une fois le moteur en marche.</string>
+    <string name="light_unread_title">Le voyant moteur et les autotests n’ont pas pu être lus</string>
+    <string name="light_unread_detail">Le voyant est peut-être allumé. Relancez le contrôle.</string>
+    <string name="light_not_reported_title">La voiture n’indique ni l’état de son voyant moteur ni ses autotests</string>
+    <string name="light_not_reported_detail">Le voyant est peut-être allumé sans que ce contrôle le voie.</string>
+    <string name="light_maybe_on_title">Le voyant moteur est peut-être allumé</string>
+    <string name="light_maybe_on_detail">La voiture a roulé %1$s avec le voyant allumé, et ce contrôle n’a pas pu déterminer s’il l’est encore. S’il est éteint, demandez au vendeur ce que c’était.</string>
+    <string name="light_distance_unread_detail">Le voyant a pu être allumé pendant un certain temps.</string>
+    <string name="light_self_tests_partial_title">Tous les autotests n’ont pas pu être lus</string>
+    <string name="light_self_tests_partial_detail">Des autotests sont peut-être inachevés\u00A0: %1$s.</string>
+    <string name="light_codes_self_tests_partial">Des autotests sont peut-être inachevés\u00A0: %1$s. Laissez le contact mis et appuyez de nouveau sur «\u00A0Lire\u00A0».</string>
+    <string name="light_codes_unread">Voyant moteur et moniteurs de préparation\u00A0: ils n’ont pas pu être lus, le voyant est donc peut-être allumé. Laissez le contact mis et appuyez de nouveau sur «\u00A0Lire\u00A0».</string>
+    <string name="light_codes_not_reported">Voyant moteur et moniteurs de préparation\u00A0: la voiture ne les indique pas, le voyant est donc peut-être allumé.</string>
+</resources>
