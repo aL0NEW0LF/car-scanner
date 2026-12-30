@@ -346,7 +346,8 @@ The library never sends anything anywhere. Be careful with logs: the VIN is pers
 When reporting adapter problems, please redact your VIN. `Transcript.withVinRedacted()` does this for
 transcripts: it finds the VIN the car reported (mode 09, UDS identifier F190 or KWP2000
 identification 90) and masks it everywhere except the manufacturer code (`VSSXXXXXXXXXXXXXX`),
-keeping the transcript replayable. What is left of an incomplete reply with the VIN is masked too.
+keeping the transcript replayable. What is left of an incomplete reply with the VIN is masked too, and so
+are a VIN that you sent and the serial numbers of the modules and the adapter.
 
 ## Standards
 
