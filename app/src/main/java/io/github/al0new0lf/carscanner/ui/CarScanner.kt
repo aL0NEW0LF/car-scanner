@@ -1169,7 +1169,14 @@ class CarScanner(private val app: Application) {
     // ---- Diagnostics: fault codes, freeze frame, readiness ----
 
     fun readTroubleCodes() {
-        launchDtcAction { session -> session.readDiagnostics(message = null) }
+        launchDtcAction { session ->
+            try {
+                session.readDiagnostics(message = null)
+            } catch (e: ObdException) {
+                // Without the codes read before: under this message, they could pass for the car's answer.
+                DtcState(message = session.awakeMessage(e) ?: throw e)
+            }
+        }
     }
 
     /** Asks the user to confirm [clearTroubleCodes]. */
@@ -1531,7 +1538,13 @@ class CarScanner(private val app: Application) {
         checkJob = scope.launch {
             updateCheck { CheckState(running = true, step = uiText(R.string.msg_check_step_codes), vin = vin) }
             try {
-                val codes = session.readTroubleCodes()
+                val codes = try {
+                    session.readTroubleCodes()
+                } catch (e: ObdException) {
+                    val message = session.awakeMessage(e) ?: throw e
+                    updateCheck { copy(message = message) }
+                    return@launch
+                }
                 updateCheck { copy(step = uiText(R.string.msg_check_step_self_tests)) }
                 val readiness = session.readReadiness()
                 val counters = session.readCounters(readiness)

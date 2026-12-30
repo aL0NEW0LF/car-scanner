@@ -6,6 +6,7 @@ import io.github.al0new0lf.carscanner.check.reportsStatus
 import io.github.al0new0lf.obd.AdapterErrorException
 import io.github.al0new0lf.obd.ConnectionLostException
 import io.github.al0new0lf.obd.IncompleteClearException
+import io.github.al0new0lf.obd.NegativeResponseException
 import io.github.al0new0lf.obd.NoDataException
 import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdException
@@ -27,6 +28,23 @@ internal suspend fun ObdClient.readDiagnostics(message: UiText?) = DtcState(
     statusReported = reportsStatus(supportedPids),
     message = message,
 )
+
+/**
+ * What to say about the fault codes after [e] if the car still answers something else: turning the ignition on, the
+ * usual advice for silence, wouldn't help. Null if it doesn't, or if [e] isn't silence.
+ */
+internal suspend fun ObdClient.awakeMessage(e: ObdException): UiText? =
+    if (e.carMayBeAsleep && carAnswers()) uiText(R.string.codes_car_answers_others, failureReason(e)) else null
+
+private suspend fun ObdClient.carAnswers(): Boolean = try {
+    request(0x01, 0x00).isNotEmpty()
+} catch (_: NegativeResponseException) {
+    true
+} catch (e: ConnectionLostException) {
+    throw e
+} catch (_: ObdException) {
+    false
+}
 
 /**
  * Clears the codes and reads what is left. Never returns the codes read before, which may be gone.
@@ -105,8 +123,7 @@ private suspend fun ObdClient.readAfterSilence(message: UiText): DtcState {
     return try {
         readDiagnostics(message)
     } catch (e: ObdException) {
-        // A car that still says how many codes it has isn't asleep.
-        if (!e.carMayBeAsleep || readReadiness() != null) throw e
+        if (!e.carMayBeAsleep || carAnswers()) throw e
         DtcState(message = uiText(R.string.clear_car_silent))
     }
 }
