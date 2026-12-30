@@ -58,6 +58,7 @@ import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.obdb.CarDataValue
 import io.github.al0new0lf.carscanner.obdb.OTHER_CATEGORY
 import io.github.al0new0lf.carscanner.obdb.ObdbVehicle
+import io.github.al0new0lf.carscanner.obdb.SignalRef
 import io.github.al0new0lf.carscanner.obdb.matches
 import io.github.al0new0lf.carscanner.obdb.pathLabel
 import io.github.al0new0lf.carscanner.obdb.readableCategories
@@ -93,7 +94,7 @@ fun CarDataScreen(
     onSetCategoryIncluded: (String, Boolean) -> Unit,
     onRead: () -> Unit,
     onStop: () -> Unit,
-    onSetOnLive: (signalId: String, onLive: Boolean) -> LivePinResult,
+    onSetOnLive: (signal: SignalRef, onLive: Boolean) -> LivePinResult,
     modifier: Modifier = Modifier,
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -147,7 +148,7 @@ fun CarDataScreen(
             item { LivePinHint(carData.values) }
         }
         groups.forEach { (label, values) ->
-            item(key = label) { ValueGroupCard(label, values, carData.liveIds, onSetOnLive) }
+            item(key = label) { ValueGroupCard(label, values, carData.onLive, onSetOnLive) }
         }
 
         item { ObdbCredit(R.string.car_data_credit) }
@@ -310,13 +311,13 @@ private fun ReadCard(
 private fun ValueGroupCard(
     label: String,
     values: List<CarDataValue>,
-    liveIds: Set<String>,
-    onSetOnLive: (signalId: String, onLive: Boolean) -> LivePinResult,
+    pinned: Set<SignalRef>,
+    onSetOnLive: (signal: SignalRef, onLive: Boolean) -> LivePinResult,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(categoryName(label), style = MaterialTheme.typography.titleSmall)
-            val pins = values.any { it.hasLivePin(liveIds) }
+            val pins = values.any { it.hasLivePin(pinned) }
             values.forEach { value ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -334,8 +335,8 @@ private fun ValueGroupCard(
                             style = MaterialTheme.typography.bodyLarge,
                         )
                     }
-                    if (value.hasLivePin(liveIds)) {
-                        LivePinButton(value, onLive = value.signalId in liveIds, onSetOnLive)
+                    if (value.hasLivePin(pinned)) {
+                        LivePinButton(value, onLive = value.isPinned(pinned), onSetOnLive)
                     } else if (pins) {
                         Spacer(Modifier.width(48.dp)) // keeps the values in a column
                     }

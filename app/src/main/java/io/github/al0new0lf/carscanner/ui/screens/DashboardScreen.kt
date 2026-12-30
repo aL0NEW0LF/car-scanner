@@ -40,6 +40,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import io.github.al0new0lf.carscanner.obdb.SignalRef
 import io.github.al0new0lf.carscanner.ui.LandscapeLayout
 import io.github.al0new0lf.carscanner.ui.LivePinResult
 import io.github.al0new0lf.carscanner.ui.LiveReading
@@ -109,7 +110,7 @@ fun DashboardScreen(
     onShowAllPids: () -> Unit,
     onSetRoundGauges: (Boolean) -> Unit,
     onMovePid: (fromPid: Int, toPid: Int) -> Unit,
-    onRemoveCarValue: (signalId: String) -> LivePinResult,
+    onRemoveCarValue: (SignalRef) -> LivePinResult,
     modifier: Modifier = Modifier,
 ) {
     // Poll while this screen is visible and the app is in the foreground. A recording trip keeps
@@ -385,7 +386,7 @@ private fun ChooseValuesDialog(
     onSetPidVisible: (Int, Boolean) -> Unit,
     onShowAll: () -> Unit,
     onSetRoundGauges: (Boolean) -> Unit,
-    onRemoveCarValue: (signalId: String) -> LivePinResult,
+    onRemoveCarValue: (SignalRef) -> LivePinResult,
     onDismiss: () -> Unit,
 ) {
     val units = LocalUnits.current
