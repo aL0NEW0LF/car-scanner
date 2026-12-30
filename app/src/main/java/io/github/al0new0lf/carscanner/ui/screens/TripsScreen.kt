@@ -39,6 +39,7 @@ import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.trip.TripSummary
 import io.github.al0new0lf.carscanner.ui.RecordingState
 import io.github.al0new0lf.carscanner.ui.formatDuration
+import io.github.al0new0lf.carscanner.ui.ltr
 import java.io.File
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -135,7 +136,7 @@ private fun TripCard(
             val details = buildList {
                 trip.durationSec?.let { add(formatDuration(it)) }
                 add(rows)
-                add(formatFileSize(trip.sizeBytes))
+                add(ltr(formatFileSize(trip.sizeBytes)))
             }.joinToString(" · ")
             Text(
                 if (isRecording) stringResource(R.string.trips_recording_details, details) else details,

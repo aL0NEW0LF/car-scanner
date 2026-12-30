@@ -59,11 +59,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
+import io.github.al0new0lf.carscanner.ui.ltr
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import androidx.compose.foundation.layout.Spacer
@@ -437,7 +437,7 @@ private fun ChooseValuesDialog(
                             Text(
                                 "${reading.value} ${reading.unit}".trim(),
                                 // A value with its unit reads "12.5 %" in every language, like the gauges.
-                                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                                style = MaterialTheme.typography.bodySmall.ltr(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

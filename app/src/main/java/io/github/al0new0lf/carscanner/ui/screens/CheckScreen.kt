@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.check.Finding
@@ -36,6 +35,7 @@ import io.github.al0new0lf.carscanner.check.Verdict
 import io.github.al0new0lf.carscanner.check.coverage
 import io.github.al0new0lf.carscanner.ui.CheckState
 import io.github.al0new0lf.carscanner.ui.asString
+import io.github.al0new0lf.carscanner.ui.ltr
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -99,7 +99,7 @@ fun CheckScreen(
                             Text(
                                 vin,
                                 fontFamily = FontFamily.Monospace,
-                                style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
+                                style = MaterialTheme.typography.titleMedium.ltr(),
                             )
                             Muted(stringResource(R.string.check_screen_vin_note))
                         }

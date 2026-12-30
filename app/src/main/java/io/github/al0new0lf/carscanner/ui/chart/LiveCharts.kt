@@ -52,7 +52,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
-import io.github.al0new0lf.carscanner.ui.screens.ltr
+import io.github.al0new0lf.carscanner.ui.ltr
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
@@ -190,7 +190,7 @@ private fun StatsRow(samples: List<Sample>, current: Boolean, unit: String) {
                 Text(
                     value?.let { "${ChartMath.formatStat(it)} $unit".trim() } ?: NO_VALUE,
                     // "12.5 %" stays in that order in right-to-left languages.
-                    style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Ltr),
+                    style = MaterialTheme.typography.titleSmall.ltr(),
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -215,7 +215,8 @@ private fun LiveLineChart(
     val gridColor = colors.outlineVariant
     val crosshairColor = colors.outline
     val tooltipBackground = colors.inverseSurface
-    val axisStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
+    val emptyStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
+    val axisStyle = emptyStyle.ltr() // "-5", "−30 s"
     val tooltipValueStyle = MaterialTheme.typography.labelLarge.copy(
         color = colors.inverseOnSurface,
         fontWeight = FontWeight.SemiBold,
@@ -268,7 +269,7 @@ private fun LiveLineChart(
             },
     ) {
         if (samples.size < 2) {
-            val text = textMeasurer.measure(collectingText, axisStyle)
+            val text = textMeasurer.measure(collectingText, emptyStyle)
             drawText(text, topLeft = Offset((size.width - text.size.width) / 2, (size.height - text.size.height) / 2))
             return@Canvas
         }

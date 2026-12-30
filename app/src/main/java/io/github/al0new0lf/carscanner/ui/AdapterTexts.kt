@@ -1,7 +1,6 @@
 package io.github.al0new0lf.carscanner.ui
 
 import io.github.al0new0lf.carscanner.R
-import io.github.al0new0lf.carscanner.ui.screens.ltr
 import io.github.al0new0lf.obd.AdapterCapability
 import io.github.al0new0lf.obd.AdapterFamily
 import io.github.al0new0lf.obd.AdapterIdentity

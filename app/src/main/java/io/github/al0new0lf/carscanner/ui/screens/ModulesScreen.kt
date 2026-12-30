@@ -33,7 +33,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.ModulesState
@@ -43,6 +42,7 @@ import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.dtcStatusLabels
 import io.github.al0new0lf.carscanner.ui.formatModuleAddress
 import io.github.al0new0lf.carscanner.ui.groupByReason
+import io.github.al0new0lf.carscanner.ui.ltr
 import io.github.al0new0lf.carscanner.ui.moduleScanFeatures
 import io.github.al0new0lf.carscanner.ui.parseModuleAddress
 import io.github.al0new0lf.obd.AdapterIdentity
@@ -273,4 +273,3 @@ private fun Muted(text: String) {
 }
 
 // Addresses, part numbers and the car's own names read left to right, also in Arabic.
-private fun TextStyle.ltr(): TextStyle = copy(textDirection = TextDirection.Ltr)

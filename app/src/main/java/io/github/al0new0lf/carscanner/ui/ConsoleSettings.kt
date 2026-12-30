@@ -1,7 +1,6 @@
 package io.github.al0new0lf.carscanner.ui
 
 import io.github.al0new0lf.carscanner.R
-import io.github.al0new0lf.carscanner.ui.screens.ltr
 
 /**
  * The adapter settings typed on the Console that say where its requests go and which replies are shown. The
