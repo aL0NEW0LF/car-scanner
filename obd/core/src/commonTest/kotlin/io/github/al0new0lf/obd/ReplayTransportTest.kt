@@ -100,6 +100,24 @@ class ReplayTransportTest {
     }
 
     /** 010C never gets its prompt, recorded by a version that [interrupts] the adapter after that or not. */
+    @Test
+    fun aRequestRepeatedAtOnceGetsTheRecordedAnswerAgain() = runTest {
+        // An older version asked for the VIN once and went on.
+        val events = listOf(
+            event(0, TranscriptEvent.Kind.SENT, "0902\r"),
+            event(50, TranscriptEvent.Kind.RECEIVED, "NO DATA\r"),
+            event(60, TranscriptEvent.Kind.RECEIVED, "\r>"),
+            event(100, TranscriptEvent.Kind.SENT, "04\r"),
+            event(150, TranscriptEvent.Kind.RECEIVED, "44\r\r>"),
+            event(200, TranscriptEvent.Kind.SENT, "010C\r"),
+        )
+        val replay = ReplayTransport(Transcript(events))
+        val elm = Elm327(replay)
+        repeat(2) { assertEquals(listOf("NO DATA"), elm.send("0902")) }
+        assertEquals(listOf("44"), elm.send("04"))
+        assertFailsWith<TranscriptMismatchException> { elm.send("04") }
+    }
+
     private fun timedOutSession(interrupts: Boolean) = Transcript(
         buildList {
             add(event(0, SENT, "010C\r"))
