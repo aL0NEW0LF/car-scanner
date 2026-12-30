@@ -31,7 +31,7 @@ public class ObdOptions(
      * do this by accident.
      */
     public val allowWrites: Boolean = false,
-    /** How long to wait for a reply to a normal request. On K-line, an ECU can ask for more time (`7F xx 78`). */
+    /** How long to wait for a reply to a normal request. An ECU can ask for more time (`7F xx 78`). */
     public val commandTimeout: Duration = 5.seconds,
     /** How long the adapter's automatic protocol search may take (it tries each protocol in turn). */
     public val searchTimeout: Duration = 20.seconds,

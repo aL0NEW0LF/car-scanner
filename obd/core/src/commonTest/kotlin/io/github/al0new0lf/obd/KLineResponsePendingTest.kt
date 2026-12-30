@@ -15,7 +15,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * On K-line (KWP2000), an ECU that needs time first answers `7F xx 78`, "response pending". The frames and the times
+ * An ECU that needs time, mostly on K-line (KWP2000), first answers `7F xx 78`, "response pending". The frames and the times
  * are made up from the standard and the ELM327 datasheet: no real car has been recorded doing this.
  */
 @OptIn(ExperimentalCoroutinesApi::class) // currentTime
@@ -228,10 +228,41 @@ class KLineResponsePendingTest {
         }
     }
 
+    /** The same on CAN, where it is mostly the other modules that need time: reading their codes takes some of them long. */
+    @Test
+    fun aSlowModuleOnCanIsWaitedForToo() = runTest {
+        val (client, adapter) = slowCar(
+            "190209" to listOf(100.milliseconds to "768 03 7F 19 78\r", 4_900.milliseconds to "768 03 7F 19 78\r", 9.seconds to "768 07 59 02 09 C0 03 51 08\r\r>"),
+            "04" to listOf(100.milliseconds to "7E8 03 7F 04 78\r", 14.seconds to "7E8 01 44\r\r>"),
+            "03" to listOf(100.milliseconds to "7E8 03 7F 03 78\r"),
+            protocol = "6",
+        )
+        assertEquals(listOf(0x59, 0x02, 0x09, 0xC0, 0x03, 0x51, 0x08), client.module(ModuleAddress(0x760, 0x768)).request(0x19, 0x02, 0x09))
+        client.clearTroubleCodes()
+        assertEquals(1, adapter.sent.count { it == "04" })
+
+        val start = currentTime
+        assertFailsWith<ObdTimeoutException> { client.request(0x03) }
+        assertTrue(currentTime - start <= 12_000, "${currentTime - start} ms")
+    }
+
+    @Test
+    fun itIsRecognisedInEveryLayout() {
+        fun announced(bus: Bus, vararg lines: String, headers: Boolean = true) = FrameParser.announcesAnswer(lines.toList(), bus, headers)
+        assertTrue(announced(Bus.CAN_11, "7E9 06 41 00 98 18 00 01", "7E8 03 7F 22 78 AA AA AA AA"))
+        assertTrue(announced(Bus.CAN_29, "18 DA F1 10 03 7F 22 78"))
+        assertTrue(announced(Bus.CAN_11, "612 F1 03 7F 22 78"), "extended address")
+        assertTrue(announced(Bus.CAN_11, "7F 22 78", headers = false))
+        assertTrue(announced(Bus.CAN_11, "7F 22 78"), "a clone without the headers it promised")
+        for (other in listOf("7E8 03 7F 22 31", "7E8 07 62 F1 03 7F 22 78 01", "7E8 21 03 7F 22 78 00 00 00", "NO DATA")) {
+            assertEquals(false, announced(Bus.CAN_11, other), other)
+        }
+    }
+
     @Test
     fun othersAreNotWaitedForAnyLonger() = runTest {
         val (kLine, _) = slowCar("010C" to listOf(100.milliseconds to "84 F1 10 41 0C 1A F8 E4\r", 7.seconds to "\r>"))
-        val (can, _) = slowCar("03" to listOf(100.milliseconds to "7E8 03 7F 03 78\r", 7.seconds to "\r>"), protocol = "6")
+        val (can, _) = slowCar("03" to listOf(100.milliseconds to "7E8 02 43 00\r", 7.seconds to "\r>"), protocol = "6")
         for (request in listOf<suspend () -> Unit>({ kLine.request(0x01, 0x0C) }, { can.request(0x03) })) {
             val start = currentTime
             assertFailsWith<ObdTimeoutException> { request() }

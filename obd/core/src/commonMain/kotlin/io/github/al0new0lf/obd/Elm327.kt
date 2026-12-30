@@ -50,7 +50,7 @@ public class Elm327 internal constructor(
      * are returned as lines: interpreting them is up to the caller (see [ObdClient]).
      *
      * @throws ObdTimeoutException if the reply isn't complete within [timeout]. The driver of an [ObdClient] waits
-     *   longer if an ECU on K-line says in time that its answer will take longer (`7F xx 78`).
+     *   longer if an ECU says in time that its answer will take longer (`7F xx 78`).
      * @throws ConnectionLostException if the link is gone.
      * @throws WriteNotAllowedException from [ObdClient.elm], for a command that can change the car's
      *   state, unless [ObdOptions.allowWrites] is set.
