@@ -191,7 +191,8 @@ replied) can be told from a timeout (the adapter didn't finish its reply) or a b
 doesn't prove the module is missing: it may use another address or sit behind a gateway.
 
 In the same way, when `connect()` gets no answer from the car, `EcuNotRespondingException.attempts`
-lists each protocol tried and its error, such as `BUS INIT: ...ERROR`.
+lists each protocol tried and its error, such as `BUS INIT: ...ERROR`. An adapter that doesn't answer
+at all is an `ObdTimeoutException` instead, after about 18 seconds.
 
 Module requests can run while live data is polled: the client points the adapter at the module
 (`AT SH`, `AT CRA`, and custom flow control for address pairs that aren't the standard's) and back at all
