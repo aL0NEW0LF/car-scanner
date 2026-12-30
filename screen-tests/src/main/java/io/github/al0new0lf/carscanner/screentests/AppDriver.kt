@@ -3,6 +3,7 @@ package io.github.al0new0lf.carscanner.screentests
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -134,6 +135,30 @@ class AppDriver {
             null
         }
     }
+
+    /** What has one of the actions [labels] for screen readers, by its first text. */
+    fun withAction(vararg labels: String): List<String> = nodes().filter { it.actionNamed(*labels) != null }.mapNotNull { it.firstText() }
+
+    /** Carries out the action [label] that the app offers to screen readers on what has the text [name]. */
+    fun screenReaderAction(name: String, label: String) {
+        waitFor("action \"$label\" on \"$name\"") {
+            val node = nodes().firstOrNull { it.actionNamed(label) != null && it.firstText() == name }
+            if (node?.performAction(node.actionNamed(label)!!.id) == true) Unit else null
+        }
+    }
+
+    /** The titles that a screen reader can jump to. */
+    fun headings(): List<String> = nodes().filter { it.isHeading }.mapNotNull { it.firstText() }
+
+    private fun nodes(): List<AccessibilityNodeInfo> =
+        instrumentation.uiAutomation.rootInActiveWindow?.takeIf { it.packageName == APP }?.withChildren().orEmpty()
+
+    private fun AccessibilityNodeInfo.withChildren(): List<AccessibilityNodeInfo> =
+        listOf(this) + (0 until childCount).mapNotNull { getChild(it) }.flatMap { it.withChildren() }
+
+    private fun AccessibilityNodeInfo.actionNamed(vararg labels: String) = actionList.firstOrNull { it.label?.toString() in labels }
+
+    private fun AccessibilityNodeInfo.firstText() = withChildren().firstNotNullOfOrNull { it.text?.toString()?.ifEmpty { null } }
 
     private fun text(regex: String) = By.text(Pattern.compile(regex, Pattern.DOTALL))
 
