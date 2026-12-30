@@ -3,6 +3,7 @@ package io.github.al0new0lf.carscanner.trip
 import java.io.BufferedWriter
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.io.Writer
 import java.time.OffsetDateTime
 
@@ -25,9 +26,14 @@ class TripRecorder(writer: Writer, private val columns: List<TripColumn>) : Clos
         private set
 
     init {
-        out.write(TripCsv.headerLine(columns))
-        out.write(LINE_END)
-        out.flush()
+        try {
+            out.write(TripCsv.headerLine(columns))
+            out.write(LINE_END)
+            out.flush()
+        } catch (e: IOException) {
+            close() // nobody else can
+            throw e
+        }
     }
 
     @Synchronized

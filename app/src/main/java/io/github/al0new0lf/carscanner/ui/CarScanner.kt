@@ -308,7 +308,7 @@ data class UiState(
     /** Non-null while a trip is being recorded. */
     val recording: RecordingState? = null,
     val trips: List<TripSummary> = emptyList(),
-    /** One-shot message for the Trips screen (export done/failed…). */
+    /** One-shot message about a trip, for whichever tab is open (not started, ended by itself, saved…). */
     val tripMessage: UiText? = null,
     /** Dashboard PIDs the user switched off (persisted). */
     val hiddenPids: Set<Int> = emptySet(),
@@ -936,19 +936,26 @@ class CarScanner(private val app: Application) {
 
     /** Call from a user action (the foreground service can only be started from the foreground). */
     fun startRecording() {
-        if (session == null || recorder != null || startingRecording) return
+        if (recorder != null || startingRecording) return
+        val started = session
+        if (started == null) {
+            // The connection dropped as the user tapped.
+            _state.update { it.copy(tripMessage = tripNotStarted(uiText(R.string.msg_reason_connection_lost))) }
+            return
+        }
         // The trip records what is on screen when it starts.
         val pids = _state.value.visiblePids
         if (pids.isEmpty()) return
         startingRecording = true
 
         scope.launch {
+            var file: File? = null
             try {
-                val file = withContext(Dispatchers.IO) { tripStore.newTripFile() }
+                file = withContext(Dispatchers.IO) { tripStore.newTripFile() }
                 val newRecorder = withContext(Dispatchers.IO) { TripRecorder(file, TripCsv.columnsFor(pids)) }
-                if (session == null) { // disconnected meanwhile
+                if (session !== started) { // the connection dropped meanwhile; the next one may be to another car
                     newRecorder.close()
-                    return@launch
+                    throw IOException()
                 }
                 recorder = newRecorder
                 recordedPids = pids.map { it.pid }.toSet()
@@ -961,12 +968,17 @@ class CarScanner(private val app: Application) {
                 TripRecordingService.start(app)
                 ensurePolling()
             } catch (e: IOException) {
-                _state.update { it.copy(tripMessage = uiText(R.string.msg_trip_start_failed, e.message.orEmpty())) }
+                // Or a trip without a row would be listed.
+                file?.let { empty -> withContext(Dispatchers.IO) { tripStore.delete(empty) } }
+                val reason = if (session !== started) uiText(R.string.msg_reason_connection_lost) else rawText(e.message.orEmpty())
+                _state.update { it.copy(tripMessage = tripNotStarted(reason)) }
             } finally {
                 startingRecording = false
             }
         }
     }
+
+    private fun tripNotStarted(reason: UiText) = uiText(R.string.msg_trip_start_failed, reason)
 
     fun stopRecording() {
         finishRecording()

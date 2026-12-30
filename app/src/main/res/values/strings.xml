@@ -129,6 +129,7 @@
     <string name="msg_refusal_service_not_in_session">service not supported in the active session</string>
     <string name="msg_refusal_unknown">unknown reason</string>
     <string name="msg_reason_dropped_again">the connection dropped again</string>
+    <string name="msg_reason_connection_lost">the connection to the adapter was lost</string>
     <string name="msg_reason_local_network_blocked">Android blocks the connection (\"Nearby devices\" isn\'t allowed)</string>
     <string name="msg_trip_start_failed">Couldn\'t start recording: %1$s</string>
     <string name="msg_trip_write_failed">Recording stopped: %1$s</string>

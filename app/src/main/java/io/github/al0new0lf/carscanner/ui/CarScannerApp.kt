@@ -1,5 +1,6 @@
 package io.github.al0new0lf.carscanner.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -96,6 +99,16 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
         if (inSession != wasInSession) {
             tab = if (inSession) AppTab.Live else AppTab.Connect
             wasInSession = inSession
+        }
+    }
+
+    // Here, not on the Trips tab: a trip starts on the Live tab, and can end by itself on any.
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    LaunchedEffect(state.tripMessage) {
+        state.tripMessage?.let {
+            Toast.makeText(context, it.resolve(resources), Toast.LENGTH_LONG).show()
+            scanner.consumeTripMessage()
         }
     }
 
@@ -262,12 +275,10 @@ fun CarScannerApp(viewModel: CarScannerViewModel = viewModel(), tripViewModel: T
                 AppTab.Trips -> TripsScreen(
                     trips = state.trips,
                     recording = state.recording,
-                    message = state.tripMessage,
                     onRefresh = scanner::refreshTrips,
                     onView = { openTrip = it.file.path },
                     onDelete = scanner::deleteTrip,
                     onExport = scanner::exportTrip,
-                    onMessageShown = scanner::consumeTripMessage,
                     modifier = contentModifier,
                     listState = tripsList,
                 )
