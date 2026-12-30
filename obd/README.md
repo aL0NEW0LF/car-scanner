@@ -282,6 +282,8 @@ run in virtual time.
   a timeout, an adapter that is still busy is interrupted first, because it would cut the next command
   short. `connect()` doesn't count on a quiet adapter either: it may still be at work for a connection that
   was cancelled or lost, or be pointed at one module, so its reset is checked and repeated if needed.
+  `readPids` gives up after two unfinished replies in a row: it returns the values that came before them, or
+  throws `ObdTimeoutException` if there are none.
 - **Several ECUs.** Headers are on (`ATH1`), so replies from the engine, gearbox, ABS… are kept apart
   per ECU address, and CAN multi-frame (ISO-TP) messages are reassembled per ECU. Padding bytes and
   "response pending" (`7F xx 78`) replies are handled: the answer that follows is the one that counts. ELM327
