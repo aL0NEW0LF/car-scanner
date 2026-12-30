@@ -1,0 +1,134 @@
+package io.github.al0new0lf.carscanner.ui
+
+import io.github.al0new0lf.carscanner.obd.SessionOutcome
+import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Companion.car
+import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Spy
+import io.github.al0new0lf.obd.simulator.DemoScenario
+import kotlinx.coroutines.awaitCancellation
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.IOException
+
+/** Connecting, and what is read while the Live tab is open. */
+class CarScannerConnectionTest {
+
+    @get:Rule
+    internal val harness = CarScannerHarness()
+
+    private val scanner get() = harness.scanner
+    private val state get() = harness.state
+
+    @Test
+    fun `an adapter that can't be reached is said, and the next one can be tried`() {
+        harness.main { scanner.connect("OBDII", "Bluetooth Classic") { throw IOException("read failed") } }
+        harness.until("failure") { state.connection is ConnectionState.Failed }
+
+        assertTrue((state.connection as ConnectionState.Failed).message.inEnglish().contains("OBDII"))
+        assertNotNull("to report", state.diagnostics)
+        assertFalse("nothing was exchanged", state.sessionLogAvailable)
+        harness.connect { car(DemoScenario.IBIZA_RUNNING) }
+    }
+
+    @Test
+    fun `a car with the ignition off is not a connection`() {
+        harness.main { scanner.connect("OBDII", "Bluetooth Classic") { car(DemoScenario.IGNITION_OFF) } }
+        harness.until("failure", seconds = 90) { state.connection is ConnectionState.Failed }
+
+        assertTrue("the log shows why", state.sessionLogAvailable)
+        assertTrue(state.dashboardPids.isEmpty())
+        harness.connect { car(DemoScenario.IBIZA_RUNNING) }
+    }
+
+    @Test
+    fun `cancelling while it connects lets the user try another adapter at once`() {
+        harness.main {
+            scanner.connect("Asleep", "Bluetooth Classic") { awaitCancellation() }
+            assertTrue(state.connection is ConnectionState.Connecting)
+            scanner.disconnect()
+        }
+        assertEquals(ConnectionState.Disconnected, state.connection)
+        harness.connect("OBDII") { car(DemoScenario.IBIZA_RUNNING) }
+        assertEquals("OBDII", (state.connection as ConnectionState.Connected).deviceName)
+    }
+
+    @Test
+    fun `a second tap on an adapter doesn't open a second connection`() {
+        var opened = 0
+        harness.connect { opened++; car(DemoScenario.IBIZA_RUNNING) }
+        harness.main { scanner.connect("Other", "Bluetooth Classic") { opened++; car(DemoScenario.IBIZA_RUNNING) } }
+        Thread.sleep(300)
+        assertEquals(1, opened)
+        assertEquals("OBDII", (state.connection as ConnectionState.Connected).deviceName)
+    }
+
+    @Test
+    fun `only what is on screen is asked, and nothing once the Live tab is left`() {
+        val adapter = Spy(car(DemoScenario.IBIZA_RUNNING))
+        harness.connect { adapter }
+        harness.main { scanner.startPolling() }
+        harness.until("live values") { state.live[RPM]?.available == true && state.adapter != null }
+        assertTrue(RPM in adapter.pidsAsked())
+
+        harness.main { scanner.setPidVisible(RPM, false) }
+        assertFalse("no old number when it is shown again", RPM in state.live)
+        Thread.sleep(300) // the request on its way
+        adapter.sent.clear()
+        harness.until("more requests") { adapter.pidsAsked().size > 10 }
+        assertFalse(RPM in adapter.pidsAsked())
+
+        harness.main { scanner.stopPolling() }
+        Thread.sleep(500)
+        adapter.sent.clear()
+        Thread.sleep(500)
+        assertEquals(emptyList<String>(), adapter.sent.toList())
+
+        harness.main { scanner.showAllPids(); scanner.startPolling() }
+        harness.until("the value again") { state.live[RPM]?.available == true }
+    }
+
+    @Test
+    fun `the user's order and hidden values are kept for the next time`() {
+        harness.connect { car(DemoScenario.IBIZA_RUNNING) }
+        val last = state.dashboardPids.last().pid
+        val first = state.dashboardPids.first().pid
+        harness.main {
+            scanner.movePid(last, first)
+            scanner.setPidVisible(first, false)
+            scanner.setRoundGauges(false)
+        }
+        val order = state.dashboardPids.map { it.pid }
+        assertEquals(last, order.first())
+
+        harness.restart()
+        harness.connect { car(DemoScenario.IBIZA_RUNNING) }
+
+        assertEquals(order, state.dashboardPids.map { it.pid })
+        assertEquals(setOf(first), state.hiddenPids)
+        assertFalse(first in state.visiblePids.map { it.pid })
+        assertFalse(state.roundGauges)
+    }
+
+    @Test
+    fun `what the adapter can do is asked once`() {
+        val adapter = Spy(car(DemoScenario.IBIZA_RUNNING))
+        harness.connect { adapter }
+        assertNull("after connecting, not before", state.adapter)
+        harness.until("the adapter's identity") { state.adapter != null }
+        assertEquals(state.adapter, (state.diagnostics!!.outcome as SessionOutcome.Connected).identity)
+    }
+
+    /** The mode 01 PIDs in the requests sent: `010C0D05` asks for three. */
+    private fun Spy.pidsAsked(): List<Int> = synchronized(sent) { sent.toList() }
+        .filter { it.startsWith("01") && it.length % 2 == 0 }
+        .flatMap { it.drop(2).chunked(2) }
+        .mapNotNull { it.toIntOrNull(16) }
+
+    private companion object {
+        const val RPM = 0x0C
+    }
+}
