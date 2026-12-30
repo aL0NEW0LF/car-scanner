@@ -184,7 +184,7 @@ public class ObdClient(
         if (!setup.atDefaults) distrustSettings()
         if (firstReply == null) throw EcuNotRespondingException(attempts)
 
-        val firstResponses = FrameParser.parse(firstReply, bus, headers).filter { it.isPositiveFor(0x01, 0x00) }
+        val firstResponses = withTheEngine(FrameParser.parse(firstReply, bus, headers).filter { it.isPositiveFor(0x01, 0x00) })
         known = KnownEcus().connected(firstResponses)
         supportedPids = readSupportedPids(firstResponses)
         if (supportedPids.isEmpty()) {
@@ -646,6 +646,25 @@ public class ObdClient(
         if (number != null) return Bus.fromProtocolNumber(number)
         val line = firstReply.map { line -> line.filterNot { it == ' ' } }.firstOrNull { it.isHex() } ?: return Bus.CAN_11
         return if (headers) Bus.guess(line) else Bus.CAN_11
+    }
+
+    /**
+     * The answers to the [first] 01 00, asked again once if the engine's isn't among them. Taken for absent, it would
+     * give its place to the gearbox, and its values would stay hidden for the whole connection.
+     */
+    private suspend fun withTheEngine(first: List<EcuResponse>): List<EcuResponse> {
+        if (first.isEmpty() || first.any(::looksLikeEngine)) return first
+        val again = responsesOrEmpty(0x01, 0x00)
+        // Without addresses, nobody knows whose answers these are.
+        if (again.any { it.ecu.isEmpty() }) return if (again.size > first.size) again else first
+        return (first + again).distinctBy { it.ecu }.sortedBy { it.ecu }
+    }
+
+    private fun looksLikeEngine(reply: EcuResponse): Boolean = when {
+        reply.ecu.isNotEmpty() && bus == Bus.CAN_11 -> reply.ecu == "7E8"
+        reply.ecu.isNotEmpty() && bus == Bus.CAN_29 -> reply.ecu.endsWith("10")
+        // Every engine has its speed. A gearbox may have it too, but most of these cars have one ECU.
+        else -> 0x0C in SupportedPids.decode(reply.data.drop(2), 0x00)
     }
 
     /** Queries PIDs 00, 20, 40…; the last bit of each range says whether the next range exists. */

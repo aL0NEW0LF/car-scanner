@@ -129,9 +129,13 @@ public class ReplayTransport(
         val request = bytes.decodeToString()
         if (txOffset != 0 || !REQUEST.matches(request) || events.getOrNull(txCursor)?.data == request) return null
         if (events.getOrNull(txCursor)?.kind == TranscriptEvent.Kind.CONNECTION_LOST) return null
-        val previous = events.subList(0, txCursor).indexOfLast { it.kind == TranscriptEvent.Kind.SENT && it.data.isNotEmpty() }
+        // The client asks for the protocol before it can tell that the engine's answer to its first request is missing.
+        val between = if (request == "0100\r") "ATDPN\r" else null
+        val previous = events.subList(0, txCursor)
+            .indexOfLast { it.kind == TranscriptEvent.Kind.SENT && it.data.isNotEmpty() && it.data != between }
         if (previous < 0 || events[previous].data != request) return null
-        return events.subList(previous + 1, txCursor).filter { it.kind == TranscriptEvent.Kind.RECEIVED }.joinToString("") { it.data }
+        return events.subList(previous + 1, txCursor).takeWhile { it.kind != TranscriptEvent.Kind.SENT }
+            .filter { it.kind == TranscriptEvent.Kind.RECEIVED }.joinToString("") { it.data }
     }
 
     override suspend fun read(buffer: ByteArray): Int {
