@@ -129,6 +129,26 @@ class MissingAnswersTest {
     }
 
     @Test
+    fun aStatusThatNobodyGaveIsToldFromOneTheCarDoesNotHave() = runTest {
+        val client = connected(DemoScenario.IBIZA_RUNNING)
+        for (reply in listOf("NO DATA", "CAN ERROR", "7E8037F0122", "7E80241")) {
+            adapter.replies["0101"] = reply
+            val state = client.readDiagnostics(message = null)
+            assertNotNull(reply, state.report)
+            assertNull(reply, state.readiness)
+            assertTrue(reply, state.statusReported)
+        }
+
+        // Only 0C and 0D, on a connection of its own.
+        adapter.replies["0100"] = "7E806410000180000"
+        val without = ObdClient(adapter, ObdOptions(allowWrites = true)).also { it.connect() }
+        adapter.replies["0101"] = "NO DATA"
+        val state = without.readDiagnostics(message = null)
+        assertNull(state.readiness)
+        assertFalse(state.statusReported)
+    }
+
+    @Test
     fun pendingAndPermanentCodesCanBeMissingToo() = runTest {
         val client = connected(DemoScenario.IBIZA_RUNNING)
         client.clearTroubleCodes()

@@ -215,7 +215,7 @@ class UsedCarCheckTest {
         val unanswered = UnansweredModule(ModuleAddress(0x7E2, 0x7EA), listOf(ObdTimeoutException("3E00")))
         val causes = mapOf(
             "Pending fault codes couldn't be read" to complete.copy(codes = noCodes.copy(pendingKnown = false)),
-            "The car's self-tests couldn't be read" to complete.copy(readiness = null),
+            "The check-engine light and the self-tests couldn't be read" to complete.copy(readiness = null),
             "Some modules' fault codes couldn't be read" to complete.copy(modules = listOf(gearbox.copy(faultCodes = null))),
             "Some addresses couldn't be checked" to complete.copy(uncheckedModules = listOf(unanswered)),
             "Other modules weren't checked" to complete.copy(modules = null),
