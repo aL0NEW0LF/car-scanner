@@ -16,6 +16,8 @@ class WriteGuardTest {
         "34 00 44", "35 00 44", "36 01", "37", "38 02", "3B 01", "3D 14", "85 02",
         // A secured request, whatever it carries, and another speed for the bus.
         "84 00 11 01", "84", "87 01 12", "87 03",
+        // Rights given or taken, and messages that a module goes on sending by itself.
+        "29 00", "29 01 00", "86 05", "86 01 02",
         // Only in KWP2000.
         "30 01 07", "32 01", "39 01",
         // Only on GM cars: device control and programming mode.
@@ -34,6 +36,12 @@ class WriteGuardTest {
         "1A 90", "21 01", "22 F1 90", "33 01", "3A 01", "3E 00", "A9 81 12", "AA 01 01", "ATRV", "AT SH 7E0",
         "AT FC SD 30 00 00", "AT FC SD 12 30 08 00", "AT FC SD 00 30 00 00", // the last two with an address
         "AT CEA", "AT CEA 12", "AT CEA F1", "STDI", "STPRS", "STP 53", "STCAF 0", "STCAF 1, 12", "STCAF 2, F1",
+        "STCAFCP 7E0, 7E8", "STCAFCP 6F1 12, 612 F1", "STCAFCP 18DA10F1, 18DAF110", "STCCFCP", "AT D0", "AT DP", "STP 33",
+    )
+
+    /** The next replies would not be understood, or not come. */
+    private val settingsThatEndTheSession = listOf(
+        "AT Z", "AT D", "AT D1", "AT H0", "AT LP", "AT BRD 23", "STBR 115200", "STSBR 115200", "STSLEEP", "STSLEEP 5",
     )
 
     /**
@@ -42,7 +50,8 @@ class WriteGuardTest {
      */
     private val settingsThatHideWrites = listOf(
         "AT CAF0", "AT SP B", "AT SP AC", "AT TP A", "AT PP 2C SV 81", "AT PP FF ON",
-        "STBC 1", "STP 21", "STP 31", "STP 41", "STP 52", "STP 61",
+        "STBC 1", "STP 21", "STP 31", "STP 41", "STP 52", "STP 61", "STP 031",
+        "STCAFCP 7E0 07, 7E8 F1", "STCFCPA 7E0 01, 7E8 F1", "STCAFCP 18DA10F1 04, 18DAF110 F1",
         "AT CEA 01", "AT CEA 04", "STCAF 1, 04", "STCAF 2, 07",
         "AT CEA 7", "AT CEA 004", "STCAF 1, 7", "STCAF 01 04", // not as documented, in case an adapter takes them
     )
@@ -103,6 +112,16 @@ class WriteGuardTest {
             val client = ObdClient(adapter, ObdOptions(allowWrites = true))
 
             assertFailsWith<IllegalArgumentException>(command) { client.sendRaw(command) }
+            assertEquals(emptyList(), adapter.sent, command)
+        }
+    }
+
+    @Test
+    fun settingsThatEndTheSessionAreRefused() = runTest {
+        for (command in settingsThatEndTheSession) {
+            val adapter = ScriptedAdapter()
+            val error = assertFailsWith<IllegalArgumentException>(command) { ObdClient(adapter).sendRaw(command) }
+            assertTrue("reconnect instead" in error.message.orEmpty(), command)
             assertEquals(emptyList(), adapter.sent, command)
         }
     }
