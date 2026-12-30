@@ -38,14 +38,23 @@ jobs:
       - name: Build the library API docs
         run: ./gradlew :dokkaGenerate
 
-      # Leaving it out would delete every released version from the site.
+      # Leaving it out would delete every released version from the site: without it, nothing is deployed.
       - name: Add the Maven repository
         run: |
-          if git fetch --depth=1 origin maven-repo; then
-            mkdir -p build/dokka/html/maven
-            git archive FETCH_HEAD | tar -x -C build/dokka/html/maven
-          else
-            echo "::warning::No maven-repo branch yet (nothing released): deploying the docs only."
+          for attempt in 1 2 3; do
+            git fetch --depth=1 origin maven-repo && break
+            if [ "$attempt" = 3 ]; then
+              echo "::error::Could not fetch the maven-repo branch. The site stays as it is; run this workflow again."
+              exit 1
+            fi
+            sleep "${RETRY_SECONDS:-10}"
+          done
+          mkdir -p build/dokka/html/maven
+          git archive -o "$RUNNER_TEMP/maven-repo.tar" FETCH_HEAD
+          tar -xf "$RUNNER_TEMP/maven-repo.tar" -C build/dokka/html/maven
+          if [ ! -s build/dokka/html/maven/io/github/al0new0lf/obd/obd-core/maven-metadata.xml ]; then
+            echo "::error::The maven-repo branch holds no released version. The site stays as it is."
+            exit 1
           fi
 
       - uses: actions/configure-pages@v6
