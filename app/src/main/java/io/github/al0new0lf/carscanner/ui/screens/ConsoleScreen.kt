@@ -43,6 +43,7 @@ import io.github.al0new0lf.carscanner.ui.PendingWrite
 import io.github.al0new0lf.carscanner.ui.SendResult
 import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.asString
+import io.github.al0new0lf.carscanner.ui.ltr
 
 private val QUICK_COMMANDS = listOf("ATRV", "ATDP", "ATI", "0100", "0101", "0902")
 

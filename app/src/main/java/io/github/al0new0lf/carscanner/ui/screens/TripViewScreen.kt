@@ -32,7 +32,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +49,7 @@ import io.github.al0new0lf.carscanner.ui.Units
 import io.github.al0new0lf.carscanner.ui.chart.ChartMath
 import io.github.al0new0lf.carscanner.ui.chart.TripLineChart
 import io.github.al0new0lf.carscanner.ui.formatDuration
+import io.github.al0new0lf.carscanner.ui.ltr
 import java.io.File
 
 /** A saved trip: what the file holds, and a chart of each value over the whole trip. */
@@ -232,7 +232,7 @@ private fun StatsRow(stats: TripStats, unit: String) {
                 Text(
                     measure(value, unit),
                     // "12.5 %" stays in that order in right-to-left languages.
-                    style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Ltr),
+                    style = MaterialTheme.typography.titleSmall.ltr(),
                     fontWeight = FontWeight.SemiBold,
                 )
             }

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.check.withDashboardHint
+import io.github.al0new0lf.carscanner.ui.ltr
 import io.github.al0new0lf.obd.DtcDescriptions
 import io.github.al0new0lf.obd.DtcInfo
 import io.github.al0new0lf.obd.FreezeFrame
@@ -189,7 +190,7 @@ private fun FreezeFrameCard(freezeFrame: FreezeFrame?) {
                             )
                             Text(
                                 "${reading.value} ${reading.unit}".trim(),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium.ltr(),
                                 textAlign = TextAlign.End,
                                 modifier = Modifier.weight(1f),
                             )

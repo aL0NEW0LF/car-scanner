@@ -70,6 +70,7 @@ import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.adapterWarning
 import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.carDataFeatures
+import io.github.al0new0lf.carscanner.ui.ltr
 import io.github.al0new0lf.obd.AdapterIdentity
 import java.time.Instant
 import java.time.Year
@@ -332,7 +333,7 @@ private fun ValueGroupCard(
                         val (shown, unit) = LocalUnits.current.show(text, value.unit)
                         Text(
                             if (unit.isEmpty()) shown else "$shown $unit",
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyLarge.ltr(),
                         )
                     }
                     if (value.hasLivePin(pinned)) {

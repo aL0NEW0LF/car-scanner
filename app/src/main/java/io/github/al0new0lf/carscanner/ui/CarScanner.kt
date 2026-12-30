@@ -71,7 +71,6 @@ import io.github.al0new0lf.carscanner.trip.TripRecordingService
 import io.github.al0new0lf.carscanner.trip.TripStore
 import io.github.al0new0lf.carscanner.trip.TripSummary
 import io.github.al0new0lf.carscanner.ui.chart.Sample
-import io.github.al0new0lf.carscanner.ui.screens.ltr
 import io.github.al0new0lf.obd.AdapterIdentity
 import io.github.al0new0lf.obd.AdapterInfo
 import io.github.al0new0lf.obd.ConnectionLostException

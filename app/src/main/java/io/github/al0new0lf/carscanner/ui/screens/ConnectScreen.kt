@@ -53,11 +53,11 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.al0new0lf.carscanner.ui.ltr
 import io.github.al0new0lf.obd.AdapterIdentity
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.carscanner.R
@@ -395,7 +395,7 @@ private fun WifiSection(
             style = MaterialTheme.typography.bodySmall,
         )
         // An address and port read left to right in every language.
-        val technical = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
+        val technical = LocalTextStyle.current.ltr()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = host,
@@ -640,10 +640,6 @@ private fun SetupInstructions() {
         }
     }
 }
-
-// Bidi isolates: an address, version or protocol keeps its left-to-right order inside an Arabic
-// sentence without changing the direction of the sentence around it.
-internal fun ltr(text: String): String = "\u2066$text\u2069"
 
 // A device name takes its direction from its own letters, isolated from the sentence around it.
 private fun isolated(text: String): String = "\u2068$text\u2069"

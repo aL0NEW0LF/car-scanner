@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.formatDuration
+import io.github.al0new0lf.carscanner.ui.ltr
 import kotlin.math.roundToLong
 
 /**
@@ -43,7 +44,7 @@ fun TripLineChart(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val axisStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
+    val axisStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant).ltr()
     val tooltipValueStyle = MaterialTheme.typography.labelLarge.copy(
         color = colors.inverseOnSurface,
         fontWeight = FontWeight.SemiBold,
