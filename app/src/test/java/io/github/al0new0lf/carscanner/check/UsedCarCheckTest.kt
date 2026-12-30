@@ -2,6 +2,7 @@ package io.github.al0new0lf.carscanner.check
 
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.DistanceUnit
+import io.github.al0new0lf.carscanner.ui.DtcActionsTest.FaultyAdapter
 import io.github.al0new0lf.carscanner.ui.English
 import io.github.al0new0lf.carscanner.ui.XmlStrings
 import io.github.al0new0lf.carscanner.ui.inEnglish
@@ -9,14 +10,19 @@ import io.github.al0new0lf.obd.DtcStatus
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.ModuleIdentification
 import io.github.al0new0lf.obd.ModuleScanResult
+import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdTimeoutException
 import io.github.al0new0lf.obd.Readiness
 import io.github.al0new0lf.obd.TroubleCodes
 import io.github.al0new0lf.obd.UdsTroubleCode
 import io.github.al0new0lf.obd.UnansweredModule
 import io.github.al0new0lf.obd.UnsupportedAddressException
+import io.github.al0new0lf.obd.simulator.DemoScenario
+import io.github.al0new0lf.obd.simulator.SimulatedElm327
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
@@ -259,6 +265,25 @@ class UsedCarCheckTest {
         val light = check(none.copy(readiness = readiness(), supportedPids = setOf(KM_WITH_MIL_ON_PID)))
         assertEquals(Verdict.Incomplete, light.verdict)
         light.finding("The distance driven with the check-engine light on couldn't be read")
+    }
+
+    /** Distance and warm-ups come with the car's status, but a status that doesn't come says nothing about them. */
+    @Test
+    fun countersAreReadWithoutTheStatus() = runBlocking {
+        val adapter = FaultyAdapter(SimulatedElm327(DemoScenario.CODES_CLEARED))
+        val client = ObdClient(adapter).also { it.connect() }
+        val whole = client.readReadiness()!!
+        assertFalse(client.readCounters(whole).keys.any { it == KM_SINCE_CLEAR_PID || it == WARM_UPS_SINCE_CLEAR_PID })
+
+        adapter.replies["0101"] = "NO DATA"
+        assertNull(client.readReadiness())
+        val counters = client.readCounters(null)
+        assertEquals(whole.kmSinceClear, counters[KM_SINCE_CLEAR_PID])
+        assertEquals(whole.warmUpsSinceClear, counters[WARM_UPS_SINCE_CLEAR_PID])
+
+        val readings = UsedCarReadings(noCodes, readiness = null, kmReadAlone = 12, warmUpsReadAlone = 3)
+        assertEquals(Severity.Caution, check(readings).finding("The codes were cleared recently").severity)
+        assertTrue(usedCarReportText(check(readings), "0.1.0", English).contains("12 km, 3 warm-ups"))
     }
 
     /** One counter is enough, as on the many cars that only have one; so is a distance of 0 km. */
