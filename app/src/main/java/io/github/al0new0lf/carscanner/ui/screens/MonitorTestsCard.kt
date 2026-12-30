@@ -67,7 +67,7 @@ internal fun MonitorTestsCard(tests: MonitorTestsState, canRead: Boolean, onRead
             } else {
                 OutlinedButton(onClick = onRead, enabled = canRead) { Text(stringResource(R.string.detailed_tests_read)) }
             }
-            tests.message?.let { Text(it.asString(), style = MaterialTheme.typography.bodyMedium) }
+            tests.message?.let { Text(it.asString(), Modifier.announced(), style = MaterialTheme.typography.bodyMedium) }
             tests.results?.let { Results(it) }
         }
     }
@@ -89,6 +89,7 @@ private fun Results(tests: MonitorTests) {
     if (groups.failed.isEmpty() && groups.close.isEmpty()) {
         Text(
             stringResource(if (groups.withinLimits > 0) R.string.detailed_tests_none_outside else R.string.detailed_tests_no_result),
+            Modifier.announced(),
             style = MaterialTheme.typography.bodyMedium,
         )
     }
@@ -114,7 +115,7 @@ private fun Results(tests: MonitorTests) {
 @Composable
 private fun Heading(symbol: String, title: String, color: Color) {
     HorizontalDivider()
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.announced(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(symbol, style = MaterialTheme.typography.titleSmall, color = color)
         Text(title, style = MaterialTheme.typography.titleSmall)
     }

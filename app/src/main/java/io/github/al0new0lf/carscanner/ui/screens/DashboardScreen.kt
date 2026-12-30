@@ -355,24 +355,42 @@ private fun DashboardHeader(
     onChooseValues: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        val text = if (roundMs == null) {
-            pluralStringResource(R.plurals.live_header, total, shown, total)
-        } else {
-            val seconds = String.format(Locale.ROOT, "%.1f", roundMs / 1000f)
-            pluralStringResource(R.plurals.live_header_with_refresh, total, shown, total, seconds)
-        }
-        if (hintLines > 0) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = hintLines,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
+    val text = if (roundMs == null) {
+        pluralStringResource(R.plurals.live_header, total, shown, total)
+    } else {
+        val seconds = String.format(Locale.ROOT, "%.1f", roundMs / 1000f)
+        pluralStringResource(R.plurals.live_header_with_refresh, total, shown, total, seconds)
+    }
+
+    @Composable
+    fun Hint(modifier: Modifier) {
+        if (hintLines == 0) return
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = hintLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier,
+        )
+    }
+
+    @Composable
+    fun ChooseValues() {
         TextButton(onClick = onChooseValues) { Text(stringResource(R.string.live_choose_values)) }
+    }
+
+    // With a large font, the button would leave the hint a column of single words.
+    if (hintLines == Int.MAX_VALUE && LocalDensity.current.fontScale > 1.3f) {
+        Column(modifier) {
+            Hint(Modifier)
+            ChooseValues()
+        }
+    } else {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Hint(Modifier.weight(1f))
+            ChooseValues()
+        }
     }
 }
 

@@ -105,7 +105,10 @@ fun ConsoleScreen(
                     CompositionLocalProvider(LocalLayoutDirection provides direction) {
                         Text(
                             line.text.asString(),
-                            modifier = Modifier.fillMaxWidth(),
+                            // The reply, not the command that the user has just typed.
+                            modifier = Modifier.fillMaxWidth().then(
+                                if (line === lines.last() && line.kind != ConsoleLine.Kind.Sent) Modifier.announced() else Modifier,
+                            ),
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.bodyMedium,
                             color = when (line.kind) {

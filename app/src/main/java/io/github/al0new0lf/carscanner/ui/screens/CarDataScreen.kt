@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -143,7 +145,9 @@ fun CarDataScreen(
                 )
             }
         }
-        carData.message?.let { message -> item { Text(message.asString(), style = MaterialTheme.typography.bodyMedium) } }
+        carData.message?.let { message ->
+            item { Text(message.asString(), Modifier.announced(), style = MaterialTheme.typography.bodyMedium) }
+        }
 
         if (carData.values.any { it.text != null }) {
             item { LivePinHint(carData.values) }
@@ -272,16 +276,20 @@ private fun ReadCard(
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.toggleable(
+                    value = carData.includeUnverified,
+                    enabled = !carData.reading,
+                    role = Role.Switch,
+                    onValueChange = onSetIncludeUnverified,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.car_data_include_unverified), style = MaterialTheme.typography.bodyMedium)
                     Muted(stringResource(R.string.car_data_unverified_note))
                 }
-                Switch(
-                    checked = carData.includeUnverified,
-                    onCheckedChange = onSetIncludeUnverified,
-                    enabled = !carData.reading,
-                )
+                Switch(checked = carData.includeUnverified, onCheckedChange = null, enabled = !carData.reading)
             }
             HorizontalDivider()
             if (carData.reading) {

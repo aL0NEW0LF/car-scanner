@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,12 +21,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -57,9 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import io.github.al0new0lf.carscanner.ui.ltr
-import io.github.al0new0lf.obd.AdapterIdentity
-import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.obd.DiagnosticsReport
 import io.github.al0new0lf.carscanner.obd.SessionOutcome
@@ -73,7 +71,10 @@ import io.github.al0new0lf.carscanner.ui.adapterTypeText
 import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.demoDescription
 import io.github.al0new0lf.carscanner.ui.demoName
+import io.github.al0new0lf.carscanner.ui.ltr
 import io.github.al0new0lf.carscanner.ui.resolve
+import io.github.al0new0lf.obd.AdapterIdentity
+import io.github.al0new0lf.obd.simulator.DemoScenario
 import java.io.File
 import java.time.LocalDateTime
 import java.util.Locale
@@ -506,6 +507,7 @@ private fun ConnectionStatusCard(
                     val unknown = stringResource(R.string.connect_value_unknown)
                     Text(
                         stringResource(R.string.connect_connected_to, isolated(connection.deviceName)),
+                        Modifier.announced(),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(stringResource(R.string.connect_adapter_version, ltr(info.adapterVersion)))
@@ -523,7 +525,7 @@ private fun ConnectionStatusCard(
 
                 is ConnectionState.Failed -> {
                     Text(stringResource(R.string.connect_failed), style = MaterialTheme.typography.titleMedium)
-                    Text(connection.message.asString())
+                    Text(connection.message.asString(), Modifier.announced())
                     if (canSendDiagnostics) {
                         Text(
                             stringResource(R.string.connect_send_diagnostics_hint),
@@ -535,7 +537,8 @@ private fun ConnectionStatusCard(
             if (connection !is ConnectionState.Connecting && connection !is ConnectionState.Reconnecting &&
                 (canSendDiagnostics || canSaveLog)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // On two lines where both don't fit, as in French.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (canSendDiagnostics) {
                         OutlinedButton(onClick = onSendDiagnostics) {
                             Text(stringResource(R.string.connect_send_diagnostics))
@@ -583,7 +586,7 @@ private fun SendDiagnosticsDialog(
             }
         },
         confirmButton = {
-            Row {
+            FlowRow(horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onReportOnGitHub) { Text(stringResource(R.string.connect_report_on_github)) }
                 TextButton(onClick = onShare) { Text(stringResource(R.string.connect_share)) }
             }
