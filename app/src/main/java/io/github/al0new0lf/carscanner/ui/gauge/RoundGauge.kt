@@ -163,7 +163,6 @@ private fun GaugeDial(
     val trackColor = MaterialTheme.colorScheme.outlineVariant
     val tickColor = MaterialTheme.colorScheme.outline
     val valueColor = MaterialTheme.colorScheme.primary
-    val redColor = MaterialTheme.colorScheme.error
     val labelStyle = scaleStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val hintStyle = scaleStyle.copy(color = MaterialTheme.colorScheme.outline)
 
@@ -175,7 +174,7 @@ private fun GaugeDial(
         val arcTopLeft = Offset(center.x - radius, center.y - radius)
         val arcSize = Size(radius * 2, radius * 2)
 
-        fun arc(color: Color, fromFraction: Float, toFraction: Float, cap: StrokeCap) {
+        fun arc(color: Color, fromFraction: Float, toFraction: Float) {
             drawArc(
                 color = color,
                 startAngle = DialLayout.angle(fromFraction),
@@ -183,13 +182,11 @@ private fun GaugeDial(
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,
-                style = Stroke(width = track, cap = cap),
+                style = Stroke(width = track, cap = StrokeCap.Round),
             )
         }
 
-        // Track, then the red zone on top of it (butt cap on the inner end so it starts exactly at redFrom).
-        arc(trackColor, 0f, 1f, StrokeCap.Round)
-        spec.redFrom?.let { arc(redColor.copy(alpha = 0.45f), spec.fraction(it), 1f, StrokeCap.Butt) }
+        arc(trackColor, 0f, 1f)
 
         // Ticks and labels inside the track.
         val tickOuter = DialLayout.tickRadius(dial).dp.toPx()
@@ -220,9 +217,8 @@ private fun GaugeDial(
 
         // Value arc + end marker (accent dot with a ring in the card colour, like the charts).
         if (value != null) {
-            val color = if (spec.isInRedZone(value)) redColor else valueColor
-            if (fraction > 0f) arc(color, 0f, fraction, StrokeCap.Round)
-            drawMarker(center, radius, fraction, color, ringColor)
+            if (fraction > 0f) arc(valueColor, 0f, fraction)
+            drawMarker(center, radius, fraction, valueColor, ringColor)
         }
     }
 }

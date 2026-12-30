@@ -3,9 +3,7 @@ package io.github.al0new0lf.carscanner.ui.gauge
 import io.github.al0new0lf.carscanner.ui.DistanceUnit
 import io.github.al0new0lf.carscanner.ui.Units
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GaugeSpecTest {
@@ -44,12 +42,5 @@ class GaugeSpecTest {
         assertEquals(0.5f, rpm.fraction(3500f), 1e-6f)
         assertEquals(0f, rpm.fraction(-10f), 0f)
         assertEquals(1f, speed.fraction(260f), 0f)
-    }
-
-    @Test
-    fun redZoneStartsAtSixThousand() {
-        assertFalse(rpm.isInRedZone(5999f))
-        assertTrue(rpm.isInRedZone(6000f))
-        assertFalse(speed.isInRedZone(200f)) // no red zone on the speedo
     }
 }

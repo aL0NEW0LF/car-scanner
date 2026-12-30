@@ -9,7 +9,6 @@ data class GaugeTick(val value: Float, val fraction: Float, val label: String?)
 /**
  * Scale of a round gauge: 0..[max], a major (labelled) tick every [majorStep], a minor tick every [minorStep].
  * Labels are `value / labelDivisor`, so an RPM dial reads "0 1 2 … 7" with a "×1000" hint.
- * From [redFrom] on, the track is drawn as the red zone.
  */
 data class GaugeSpec(
     val max: Float,
@@ -18,7 +17,6 @@ data class GaugeSpec(
     val unit: String,
     val labelDivisor: Float = 1f,
     val scaleHint: String? = null,
-    val redFrom: Float? = null,
 ) {
     init {
         require(max > 0f && majorStep > 0f && minorStep > 0f)
@@ -26,8 +24,6 @@ data class GaugeSpec(
 
     /** Position of [value] on the dial, clamped to 0..1. */
     fun fraction(value: Float): Float = (value / max).coerceIn(0f, 1f)
-
-    fun isInRedZone(value: Float): Boolean = redFrom != null && value >= redFrom
 
     fun ticks(): List<GaugeTick> {
         val count = Math.round(max / minorStep)
@@ -49,13 +45,13 @@ data class GaugeSpec(
 
     companion object {
         /**
-         * Round gauges, keyed by mode 01 PID. The 1.2 12V (CGPA) cuts fuel a little above 6000 rpm,
-         * so the dial goes to 7000 with the red zone from 6000.
+         * Round gauges, keyed by mode 01 PID. The RPM dial has no red zone: OBD doesn't tell where the engine's
+         * starts, and a diesel's is far below a petrol engine's.
          */
         val BY_PID: Map<Int, GaugeSpec> = mapOf(
             0x0C to GaugeSpec(
                 max = 7000f, majorStep = 1000f, minorStep = 500f, unit = "rpm",
-                labelDivisor = 1000f, scaleHint = "×1000", redFrom = 6000f,
+                labelDivisor = 1000f, scaleHint = "×1000",
             ),
             // The 70 hp Ibiza tops out around 170 km/h.
             0x0D to GaugeSpec(max = 200f, majorStep = 40f, minorStep = 20f, unit = "km/h"),
