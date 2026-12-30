@@ -28,6 +28,9 @@
     <string name="car_data_read_values">Lire des valeurs</string>
     <string name="car_data_no_values">L’OBDb n’a pas encore de valeurs que cette application peut lire pour cette voiture.</string>
     <string name="car_data_no_verified_values">L’OBDb n’a pas encore de valeurs vérifiées que cette application peut lire pour cette voiture. Essayez d’inclure les valeurs non vérifiées.</string>
+    <string name="car_data_no_values_without_year">L’OBDb n’a des valeurs que pour certaines années-modèles de cette voiture. Indiquez la vôtre ci-dessus.</string>
+    <string name="car_data_no_values_this_year">L’OBDb a des valeurs pour cette voiture, mais aucune pour l’année-modèle %1$s. Vérifiez l’année ci-dessus.</string>
+    <string name="car_data_no_values_try_make">L’OBDb n’a pas encore de valeurs que cette application peut lire pour cette voiture. Sa marque a peut-être des définitions partagées\u00A0: touchez Changer et cherchez la marque seule («\u00A0tous modèles\u00A0»).</string>
     <string name="car_data_include_unverified">Inclure les définitions non vérifiées</string>
     <string name="car_data_unverified_note">Encore en cours de mise au point dans l’OBDb\u00A0: leurs valeurs peuvent être fausses.</string>
     <string name="car_data_progress">Requête %1$s sur %2$s…</string>

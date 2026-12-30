@@ -73,6 +73,7 @@ import io.github.al0new0lf.carscanner.ui.adapterWarning
 import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.carDataFeatures
 import io.github.al0new0lf.carscanner.ui.ltr
+import io.github.al0new0lf.carscanner.ui.nothingToReadAdvice
 import io.github.al0new0lf.obd.AdapterIdentity
 import java.time.Instant
 import java.time.Year
@@ -258,11 +259,10 @@ private fun ReadCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.car_data_read_values), style = MaterialTheme.typography.titleMedium)
             if (categories.isEmpty()) {
-                Muted(
-                    stringResource(
-                        if (carData.includeUnverified) R.string.car_data_no_values else R.string.car_data_no_verified_values,
-                    ),
-                )
+                val advice = remember(carData.signalSet, carData.modelYear, carData.includeUnverified, carData.vehicles) {
+                    nothingToReadAdvice(carData, FIRST_MODEL_YEAR..Year.now().value + 1)
+                }
+                advice?.let { Muted(it.asString()) }
             } else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     categories.forEach { (category, count) ->
