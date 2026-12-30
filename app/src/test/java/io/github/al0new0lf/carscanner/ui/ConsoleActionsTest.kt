@@ -255,6 +255,8 @@ class ConsoleActionsTest {
         val cleared = listOf(
             "7E80144", "7E8 01 44", "7E8 01 44 AA AA AA AA AA AA", // CAN, 11-bit
             "18DAF1100144", "18 DA F1 10 01 44 00 00 00 00 00 00", // 29-bit
+            "17FE007B0144", "17 FE 00 7B 01 44 55 55 55 55 55 55", // 29-bit, the maker's own header
+            "612F10144", // with an address after the header
             "486B10440D", "83 F1 11 44 C9", // J1850 or ISO 9141, KWP2000
             "44", // without headers
             "7E8037F0478\n7E80144", // after "response pending"
@@ -275,5 +277,8 @@ class ConsoleActionsTest {
         assertEquals(true, outcome(0x14, "7E90154"))
         // The reply address starts with 54, which isn't the positive answer.
         assertNull(outcome(0x14, "54A037F1422"))
+        for (reply in listOf("17FE007B037F1422", "17FE0054037F1422AAAAAAAA", "612F1037F1422")) assertNull(reply, outcome(0x14, reply))
+        // K-line, though its data could be a length.
+        assertEquals(true, outcome(0x14, "82F1105401D8"))
     }
 }

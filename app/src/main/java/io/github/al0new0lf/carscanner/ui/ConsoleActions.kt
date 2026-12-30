@@ -91,17 +91,31 @@ internal fun clearFromReply(service: Int, reply: String, ecus: List<String> = em
 private fun replyData(line: String): String? {
     if (line.any { it !in '0'..'9' && it !in 'A'..'F' }) return null
     return when {
-        line.length % 2 == 1 -> singleFrameData(line.drop(3)) // CAN, 11-bit header
-        line.startsWith("18DA") -> singleFrameData(line.drop(8)) // CAN, 29-bit header
+        // CAN, 11-bit header, then maybe an address (BMW): F1, which can't be a length.
+        line.length % 2 == 1 -> singleFrameData(line.drop(3)) ?: singleFrameData(line.drop(5))
+        line.startsWith("18DA") || hasMakersCanHeader(line) -> singleFrameData(line.drop(8)) // CAN, 29-bit header
         line.length >= 10 -> line.drop(6).dropLast(2) // K-line and J1850: 3 bytes of header, a checksum
         else -> line // an adapter that can't show headers
     }
 }
 
+/**
+ * Whether [line] starts with a 29-bit CAN header that isn't the standard's: some makers have their own, such as
+ * 17FE007B. It looks like the header and data of a K-line reply, but a length follows that fits the rest.
+ */
+private fun hasMakersCanHeader(line: String): Boolean {
+    val data = singleFrameData(line.drop(8)) ?: return false
+    val unpadded = line.length == 10 + data.length
+    return data.length == line.substring(8, 10).toInt(16) * 2 && (unpadded || line.length == 24) &&
+        ANSWER_TO_CLEAR.any(data::startsWith)
+}
+
+private val ANSWER_TO_CLEAR = listOf("44", "54", "7F04", "7F14")
+
 /** The address of the ECU that sent [line], as in [ObdClient.ecusWithFaultCodes]; empty if it isn't shown. */
 private fun replyAddress(line: String): String = when {
     line.length % 2 == 1 -> line.take(3)
-    line.startsWith("18DA") -> line.take(8)
+    line.startsWith("18DA") || hasMakersCanHeader(line) -> line.take(8)
     line.length >= 10 -> line.substring(4, 6)
     else -> ""
 }

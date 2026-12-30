@@ -65,7 +65,8 @@ fun ConsoleScreen(
     val canSend = connected && !busy
     val listState = rememberLazyListState()
 
-    LaunchedEffect(lines.size) {
+    // Not on their number, which stays the same once the oldest are dropped.
+    LaunchedEffect(lines) {
         if (lines.isNotEmpty()) listState.animateScrollToItem(lines.lastIndex)
     }
 

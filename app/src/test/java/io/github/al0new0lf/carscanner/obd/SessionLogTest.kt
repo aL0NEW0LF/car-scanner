@@ -61,7 +61,7 @@ class SessionLogTest {
     @Test
     fun truncatedLogsSaySo() {
         val text = sessionLogText(Transcript(emptyList()), info, truncated = true)
-        assertTrue(text.contains("meta truncated \"only the first $SESSION_LOG_MAX_EVENTS events were kept\""))
+        assertTrue(text.contains("meta truncated \"the first 10000 and the last 40000 events were kept\""))
         assertFalse(sessionLogText(Transcript(emptyList()), info, truncated = false).contains("truncated"))
     }
 

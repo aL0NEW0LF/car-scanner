@@ -5,11 +5,14 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-/**
- * Keeps this many events of a session's adapter traffic: about 20 minutes of live polling, and
- * always the connection itself, which is what adapter reports and regression tests need.
- */
+/** Keeps this many events of a session's adapter traffic: about 20 minutes of live polling. */
 const val SESSION_LOG_MAX_EVENTS = 50_000
+
+/**
+ * Of those, the most recent: what happened just before the user saved the log. The others are the start of the
+ * session: the connection, which adapter reports and regression tests need.
+ */
+const val SESSION_LOG_LATEST_EVENTS = 40_000
 
 /**
  * Where a session log comes from, written into its header. Deliberately no VIN and no Bluetooth
@@ -35,7 +38,7 @@ fun sessionLogText(transcript: Transcript, info: SessionLogInfo, truncated: Bool
         put("adapter", info.adapter)
         put("link", info.link)
         put("date", info.date.toString())
-        if (truncated) put("truncated", "only the first $SESSION_LOG_MAX_EVENTS events were kept")
+        if (truncated) put("truncated", "the first ${SESSION_LOG_MAX_EVENTS - SESSION_LOG_LATEST_EVENTS} and the last $SESSION_LOG_LATEST_EVENTS events were kept")
     }
     return transcript.copy(metadata = metadata).withVinRedacted().encode()
 }

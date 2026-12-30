@@ -78,6 +78,34 @@ class ReplayTransportTest {
         assertEquals(session.events.take(3), recorder.transcript().events)
     }
 
+    /** Answers "OK" in two reads, so that an exchange is three events. */
+    private class TwoPieces : ObdTransport {
+        private val pieces = ArrayDeque<String>()
+        override suspend fun write(bytes: ByteArray) {
+            pieces += listOf("O", "K\r\r>")
+        }
+        override suspend fun read(buffer: ByteArray): Int =
+            pieces.removeFirst().encodeToByteArray().also { it.copyInto(buffer) }.size
+        override fun close() = Unit
+    }
+
+    @Test
+    fun aLongRecordingKeepsItsStartAndItsEnd() = runTest {
+        val recorder = RecordingTransport(TwoPieces(), testScheduler.timeSource, maxEvents = 12, latestEvents = 7)
+        val elm = Elm327(recorder)
+        suspend fun recorded() = recorder.transcript().events.map { it.data }
+        fun exchange(i: Int) = listOf("ATSH$i\r", "O", "K\r\r>")
+
+        for (i in 1..4) elm.send("ATSH$i")
+        assertFalse(recorder.isTruncated)
+        assertEquals((1..4).flatMap(::exchange), recorded())
+
+        for (i in 5..9) elm.send("ATSH$i")
+        assertTrue(recorder.isTruncated)
+        // The second and the seventh are only there in part.
+        assertEquals(listOf(1, 8, 9).flatMap(::exchange), recorded())
+    }
+
     @Test
     fun withoutRecordedTimingTheLateReplyIsImmediate() = runTest {
         val elm = Elm327(ReplayTransport(session))
