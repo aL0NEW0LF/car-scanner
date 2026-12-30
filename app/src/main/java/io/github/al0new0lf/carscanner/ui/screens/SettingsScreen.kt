@@ -202,7 +202,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmingDelete = false },
             title = { Text(stringResource(R.string.settings_delete_car_data_title)) },
-            text = { Text(stringResource(R.string.settings_delete_car_data_text)) },
+            text = { DialogText { Text(stringResource(R.string.settings_delete_car_data_text)) } },
             confirmButton = {
                 TextButton(onClick = {
                     confirmingDelete = false

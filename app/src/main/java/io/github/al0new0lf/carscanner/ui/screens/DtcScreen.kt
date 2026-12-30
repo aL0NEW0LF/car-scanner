@@ -118,9 +118,7 @@ fun DtcScreen(
         AlertDialog(
             onDismissRequest = onCancelClear,
             title = { Text(stringResource(R.string.codes_clear_confirm_title)) },
-            text = {
-                Text(stringResource(R.string.codes_clear_confirm_text))
-            },
+            text = { DialogText { Text(stringResource(R.string.codes_clear_confirm_text)) } },
             confirmButton = {
                 // Stays open if nothing was sent: closing would look as if the codes were being cleared.
                 TextButton(onClick = onClear, enabled = connected) {

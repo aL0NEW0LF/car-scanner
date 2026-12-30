@@ -563,7 +563,7 @@ private fun SendDiagnosticsDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.connect_send_diagnostics)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DialogText {
                 Text(stringResource(R.string.connect_diagnostics_intro))
                 if (report.hasLog) {
                     Text(stringResource(R.string.connect_diagnostics_item_log))

@@ -103,7 +103,7 @@ fun TripsScreen(
         AlertDialog(
             onDismissRequest = { tripToDelete = null },
             title = { Text(stringResource(R.string.trips_delete_title)) },
-            text = { Text(stringResource(R.string.trips_delete_message, tripTitle(trip))) },
+            text = { DialogText { Text(stringResource(R.string.trips_delete_message, tripTitle(trip))) } },
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(trip)
