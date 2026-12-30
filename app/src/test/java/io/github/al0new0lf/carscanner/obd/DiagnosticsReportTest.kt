@@ -107,6 +107,13 @@ class DiagnosticsReportTest {
     }
 
     @Test
+    fun anAdapterWithoutANameKeepsItsAddressToItself() {
+        assertEquals("(no name)", adapterNameToShare("00:1D:A5:68:98:8B"))
+        assertEquals("OBD XX:XX:XX:XX:XX:XX", adapterNameToShare("OBD 00-1d-a5-68-98-8b"))
+        assertEquals("OBDII", adapterNameToShare("OBDII"))
+    }
+
+    @Test
     fun errorDetailFollowsCausesAndMasksBluetoothAddresses() {
         val e = IOException("Couldn't open GATT", IllegalStateException("Device 00:1D:A5:68:98:8B disconnected (status 133)"))
 
