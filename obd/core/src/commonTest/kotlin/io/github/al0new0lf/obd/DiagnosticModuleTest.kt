@@ -222,6 +222,20 @@ class DiagnosticModuleTest {
         assertFailsWith<NoDataException> { ObdClient(ScriptedAdapter()).module(abs).readIdentification() }
     }
 
+    /** Renault and Nissan's, Mitsubishi's and KWP2000's standard one: the module repeats the whole number. */
+    @Test
+    fun sessionsOfKwp2000AreConfirmed() = runTest {
+        for (session in listOf("C0", "92", "81", "89")) {
+            val adapter = ScriptedAdapter(mapOf("10$session" to listOf("50 $session")))
+            assertEquals(listOf(0x50, session.toInt(16)), ObdClient(adapter).module(abs).request(0x10, session.toInt(16)))
+        }
+        // UDS leaves out bit 80.
+        val uds = ScriptedAdapter(mapOf("1081" to listOf("50 01 00 32 01 F4")))
+        assertEquals(0x01, ObdClient(uds).module(abs).request(0x10, 0x81)[1])
+        val another = ScriptedAdapter(mapOf("10C0" to listOf("50 81")))
+        assertFailsWith<AdapterErrorException> { ObdClient(another).module(abs).request(0x10, 0xC0) }
+    }
+
     @Test
     fun replyToAnotherSubFunctionIsNotTakenAsTheAnswer() = runTest {
         val adapter = ScriptedAdapter(mapOf("1902AF" to listOf("59 01 FF 00 00 02")))
