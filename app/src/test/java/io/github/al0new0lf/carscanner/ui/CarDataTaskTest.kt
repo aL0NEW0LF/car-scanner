@@ -6,6 +6,7 @@ import io.github.al0new0lf.carscanner.obdb.HttpGet
 import io.github.al0new0lf.carscanner.obdb.HttpStatusException
 import io.github.al0new0lf.carscanner.obdb.ObdbStore
 import io.github.al0new0lf.carscanner.obdb.ObdbVehicle
+import io.github.al0new0lf.carscanner.obdb.SignalRef
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -141,7 +142,7 @@ class CarDataTaskTest {
         assertEquals(CarDataState(vehicle = ibiza, message = uiText(R.string.msg_obdb_no_definitions)), state)
     }
 
-    private val value = CarDataValue(path = "Engine", name = "X", text = "1", unit = "", unverified = false)
+    private val value = CarDataValue(path = "Engine", name = "X", text = "1", unit = "", unverified = false, signal = SignalRef("X", "7E0 220001"))
 
     /** Like a read of the car's values: a request already sent gets its reply, whatever happens. */
     private suspend fun read(reply: CompletableDeferred<Unit>, update: UpdateCarData) {

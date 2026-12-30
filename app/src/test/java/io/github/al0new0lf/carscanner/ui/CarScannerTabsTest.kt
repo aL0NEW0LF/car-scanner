@@ -1,5 +1,6 @@
 package io.github.al0new0lf.carscanner.ui
 
+import io.github.al0new0lf.carscanner.obdb.SignalRef
 import io.github.al0new0lf.carscanner.obdb.vehicleFromRepo
 import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Companion.car
 import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Spy
@@ -191,6 +192,7 @@ class CarScannerTabsTest {
     // ---- Car data ----
 
     private val ibiza = vehicleFromRepo("SEAT-Ibiza")!!
+    private val part = SignalRef("PART", "7E0 22F187")
 
     /** As if downloaded before: a test must not use the network. */
     private fun definitions(json: String) {
@@ -222,18 +224,18 @@ class CarScannerTabsTest {
     fun `a car value on the Live tab is read there and stays while a trip records it`() {
         chooseCar()
         connect()
-        assertEquals(LivePinResult.Done, harness.main { scanner.setCarValueOnLive("PART", onLive = true) })
+        assertEquals(LivePinResult.Done, harness.main { scanner.setCarValueOnLive(part, onLive = true) })
         val tile = state.dashboardPids.single { it.signal != null }.pid
         openLive()
         harness.until("the car's value") { state.live[tile]?.value == "SIM0ENG0001" }
 
         harness.main { scanner.startRecording() }
         harness.until("rows") { (state.recording?.rows ?: 0) > 1 }
-        assertEquals(LivePinResult.Recorded, harness.main { scanner.setCarValueOnLive("PART", onLive = false) })
-        assertEquals(setOf("PART"), state.carData.liveIds)
+        assertEquals(LivePinResult.Recorded, harness.main { scanner.setCarValueOnLive(part, onLive = false) })
+        assertEquals(setOf(part), state.carData.onLive)
         harness.main { scanner.stopRecording() }
 
-        assertEquals(LivePinResult.Done, harness.main { scanner.setCarValueOnLive("PART", onLive = false) })
+        assertEquals(LivePinResult.Done, harness.main { scanner.setCarValueOnLive(part, onLive = false) })
         assertTrue(state.dashboardPids.none { it.signal != null })
         assertFalse(tile in state.live)
     }
@@ -242,7 +244,7 @@ class CarScannerTabsTest {
     fun `whatever changes on the Car data tab, a recorded value keeps its column`() {
         chooseCar()
         connect()
-        harness.main { scanner.setCarValueOnLive("PART", onLive = true) }
+        harness.main { scanner.setCarValueOnLive(part, onLive = true) }
         val tile = state.dashboardPids.single { it.signal != null }
         openLive()
         harness.main { scanner.startRecording() }
@@ -256,7 +258,7 @@ class CarScannerTabsTest {
         harness.main { scanner.chooseVehicle(other) }
         harness.until("the other car's definitions") { state.carData.signalSet != null }
         assertEquals("another car chosen", listOf(tile.signal), state.dashboardPids.mapNotNull { it.signal })
-        assertEquals(LivePinResult.Recorded, harness.main { scanner.setCarValueOnLive("PART", onLive = false) })
+        assertEquals(LivePinResult.Recorded, harness.main { scanner.setCarValueOnLive(part, onLive = false) })
         val rows = state.recording!!.rows
         harness.until("more rows") { (state.recording?.rows ?: 0) > rows + 5 }
 

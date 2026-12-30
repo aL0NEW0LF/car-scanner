@@ -23,16 +23,19 @@ import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.obdb.CarDataValue
 import io.github.al0new0lf.carscanner.obdb.LiveSignal
 import io.github.al0new0lf.carscanner.obdb.MAX_LIVE_SIGNALS
+import io.github.al0new0lf.carscanner.obdb.SignalRef
 import io.github.al0new0lf.carscanner.ui.LivePinResult
 
 /** Offered for what the car answered and may be asked while driving; one put on Live before can always go. */
-internal fun CarDataValue.hasLivePin(liveIds: Set<String>): Boolean = (live && text != null) || signalId in liveIds
+internal fun CarDataValue.hasLivePin(pinned: Set<SignalRef>): Boolean = (live && text != null) || isPinned(pinned)
+
+internal fun CarDataValue.isPinned(pinned: Set<SignalRef>): Boolean = pinned.any { it.standsFor(signal) }
 
 /** Puts [value] on the Live tab, or takes it off. */
 @Composable
-internal fun LivePinButton(value: CarDataValue, onLive: Boolean, onSet: (signalId: String, onLive: Boolean) -> LivePinResult) {
+internal fun LivePinButton(value: CarDataValue, onLive: Boolean, onSet: (signal: SignalRef, onLive: Boolean) -> LivePinResult) {
     var refusal by rememberSaveable { mutableStateOf<LivePinResult?>(null) }
-    IconToggleButton(checked = onLive, onCheckedChange = { refusal = onSet(value.signalId, it) }) {
+    IconToggleButton(checked = onLive, onCheckedChange = { refusal = onSet(value.signal, it) }) {
         Icon(
             painterResource(if (onLive) R.drawable.ic_pin_filled else R.drawable.ic_pin),
             contentDescription = stringResource(R.string.live_car_pin, value.name),
@@ -66,9 +69,9 @@ internal fun CarValuesHeader() {
 }
 
 @Composable
-internal fun RemoveCarValueButton(signal: LiveSignal, onRemove: (signalId: String) -> LivePinResult) {
+internal fun RemoveCarValueButton(signal: LiveSignal, onRemove: (SignalRef) -> LivePinResult) {
     var refusal by rememberSaveable { mutableStateOf<LivePinResult?>(null) }
-    IconButton(onClick = { refusal = onRemove(signal.signal.id) }) {
+    IconButton(onClick = { refusal = onRemove(signal.ref) }) {
         Icon(
             painterResource(R.drawable.ic_pin_filled),
             contentDescription = stringResource(R.string.live_car_remove, signal.signal.name),

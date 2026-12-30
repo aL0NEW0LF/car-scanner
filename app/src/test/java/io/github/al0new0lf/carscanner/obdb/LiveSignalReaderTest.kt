@@ -46,7 +46,7 @@ class LiveSignalReaderTest {
     private val keys = listOf("A", "A2", "E", "C", "S").withIndex().associate { (i, id) -> id to 0x2000 + i }
 
     private fun signals(vararg ids: String) =
-        liveSignals(ids.map { LivePin(keys.getValue(it), it) }, set, modelYear = null, includeUnverified = false)
+        liveSignals(ids.map { LivePin(keys.getValue(it), SignalRef(it, null)) }, set, modelYear = null, includeUnverified = false)
 
     /** A clock that only the requests and [wait] move, and a car that answers as [replies] says. */
     private var now = 1_000_000L
@@ -306,7 +306,7 @@ class LiveSignalReaderTest {
         val client = ObdClient(adapter, ObdOptions()).also { it.connect() }
         val origin = System.nanoTime()
         val reader = LiveSignalReader({ (System.nanoTime() - origin) / 1_000_000 }) { client.readSignals(it) }
-        val pins = listOf("OIL", "CLUTCH", "NOBODY", "ABS").mapIndexed { i, id -> LivePin(0x2000 + i, id) }
+        val pins = listOf("OIL", "CLUTCH", "NOBODY", "ABS").mapIndexed { i, id -> LivePin(0x2000 + i, SignalRef(id, null)) }
         val signals = liveSignals(pins, demoSet, modelYear = 2012, includeUnverified = false)
         commands.clear()
 
