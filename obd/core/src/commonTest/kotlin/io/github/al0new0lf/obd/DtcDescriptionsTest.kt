@@ -48,6 +48,20 @@ class DtcDescriptionsTest {
     }
 
     @Test
+    fun systemsOfPowertrainCodes() {
+        fun system(code: String) = DtcDescriptions.describe(code).system
+        assertEquals("Ignition system or misfire", system("P2300"))
+        assertEquals("Powertrain · fuel, air or emissions", system("P2463"))
+        assertEquals("Auxiliary inputs", system("P2563"))
+        assertEquals("Computer and output circuits", system("P2610"))
+        assertEquals("Transmission", system("P2711"))
+        assertEquals("Powertrain · fuel, air or emissions", system("P2A00"))
+        for (code in listOf("P0A80", "P0B24", "P0C73", "P0D4F")) assertEquals("Hybrid propulsion", system(code))
+        assertEquals("Powertrain · cylinder deactivation", system("P3401"))
+        assertEquals("Powertrain", system("P3900"))
+    }
+
+    @Test
     fun otherDomains() {
         assertEquals("Chassis (ABS, steering, suspension)", DtcDescriptions.describe("C0035").system)
         assertEquals("Network communication", DtcDescriptions.describe("U0100").system)

@@ -9,9 +9,9 @@ import io.github.al0new0lf.carscanner.ui.STORED_CODES
 import io.github.al0new0lf.carscanner.ui.StringSource
 import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.Units
-import io.github.al0new0lf.carscanner.ui.dtcStatusLabels
 import io.github.al0new0lf.carscanner.ui.formatModuleAddress
 import io.github.al0new0lf.carscanner.ui.missingReasons
+import io.github.al0new0lf.carscanner.ui.moduleCodeDetails
 import io.github.al0new0lf.carscanner.ui.monitorLabel
 import io.github.al0new0lf.carscanner.ui.rawText
 import io.github.al0new0lf.carscanner.ui.resolve
@@ -26,6 +26,7 @@ import io.github.al0new0lf.obd.Readiness
 import io.github.al0new0lf.obd.TroubleCodes
 import io.github.al0new0lf.obd.UdsTroubleCode
 import io.github.al0new0lf.obd.UnansweredModule
+import io.github.al0new0lf.obd.UnsupportedAddressException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -231,15 +232,12 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
         ),
     )
     // The engine too: its OBD codes were read, but it may have others that only the scan would have shown.
-    val unchecked = r.uncheckedModules.map { it.address }
-    val uncheckedFinding = if (unchecked.isEmpty()) {
-        null
-    } else {
-        notRead(
-            uiText(R.string.check_modules_unchecked_title),
-            uiText(R.string.check_modules_unchecked_detail, list(unchecked.map { rawText(formatModuleAddress(it)) })),
-        )
-    }
+    val (unsupported, failed) = r.uncheckedModules.partition { module -> module.attempts.any { it is UnsupportedAddressException } }
+    val uncheckedDetails = listOfNotNull(
+        failed.addressesIn(R.string.check_modules_unchecked_detail),
+        // Running the check again wouldn't change it.
+        unsupported.addressesIn(R.string.check_modules_unsupported_detail),
+    )
     val others = modules.filter { it.address != r.engine }
     val clean = others.filter { it.faultCodes?.isEmpty() == true }
     // The engine has a finding of its own: many only know the OBD requests, which is no reason to say anything.
@@ -267,9 +265,14 @@ private fun moduleFindings(r: UsedCarReadings): List<Finding> {
             )
         }
         engineCodesFinding(r)?.let(::add)
-        uncheckedFinding?.let(::add)
+        if (uncheckedDetails.isNotEmpty()) {
+            add(notRead(uiText(R.string.check_modules_unchecked_title), UiText.Joined(uncheckedDetails)))
+        }
     }
 }
+
+private fun List<UnansweredModule>.addressesIn(@StringRes detail: Int): UiText? =
+    if (isEmpty()) null else uiText(detail, list(map { rawText(formatModuleAddress(it.address)) }))
 
 internal fun moduleName(module: ModuleScanResult): UiText =
     module.identification?.systemName?.let(::rawText) ?: uiText(R.string.check_module_at, formatModuleAddress(module.address))
@@ -287,9 +290,9 @@ internal fun describeCode(code: String): String {
 }
 
 internal fun describeModuleCode(code: UdsTroubleCode): UiText {
-    val labels = dtcStatusLabels(code.status)
-    if (labels.isEmpty()) return rawText(describeCode(code.code))
-    return uiText(R.string.check_code_with_status, describeCode(code.code), list(labels.map { uiText(it) }))
+    val details = moduleCodeDetails(code)
+    if (details.isEmpty()) return rawText(describeCode(code.code))
+    return uiText(R.string.check_code_with_status, describeCode(code.code), list(details))
 }
 
 /**

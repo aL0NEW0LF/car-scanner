@@ -79,6 +79,13 @@ fun DistanceUnit.text(km: Int): UiText = when (this) {
     DistanceUnit.Miles -> uiText(R.string.unit_distance_mi, (km / KM_PER_MILE).roundToInt())
 }
 
+/** A speed the car's self-tests need for a while, in round numbers. */
+val DistanceUnit.steadySpeed: String
+    get() = when (this) {
+        DistanceUnit.Kilometers -> ltr("80–100 km/h")
+        DistanceUnit.Miles -> ltr("50–60 mph")
+    }
+
 private const val KM_PER_MILE = 1.609344
 
 private enum class Quantity { Distance, Speed, Temperature, Pressure }

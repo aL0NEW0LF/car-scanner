@@ -2,4 +2,6 @@
 <resources>
     <!-- Status of a module fault code (dtcStatusLabels) that failed since the codes were last cleared, but isn't failing, stored or pending now. -->
     <string name="dtc_status_failed_earlier">ظهر العطل سابقًا</string>
+    <string name="dtc_status_not_retested">لم يُختبر مجددًا بعد</string>
+    <string name="dtc_failure_type">نوع العطل %1$s</string>
 </resources>

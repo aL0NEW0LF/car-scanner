@@ -2,7 +2,9 @@ package io.github.al0new0lf.carscanner.ui
 
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.obd.AdapterLink
+import io.github.al0new0lf.obd.DtcDescriptions
 import io.github.al0new0lf.obd.ObdOptions
+import io.github.al0new0lf.obd.Pids
 import io.github.al0new0lf.obd.Readiness
 import io.github.al0new0lf.obd.simulator.DemoScenario
 import io.github.al0new0lf.obd.simulator.SimulatedElm327
@@ -92,6 +94,44 @@ class TranslationsTest {
         assertTrue(names.size > 10)
         for (name in names) assertTrue("\"$name\" isn't translated", monitorLabel(name) !is UiText.Raw)
         assertEquals("Catalyst", monitorLabel("Catalyst").inEnglish())
+    }
+
+    @Test
+    fun everyCodeSystemOfTheLibraryIsTranslated() {
+        val digits = "0123456789ABCDEF"
+        val codes = "PCBUX".flatMap { letter -> "0123".flatMap { first -> digits.map { "$letter$first${it}00" } } } + "P1"
+        val systems = codes.map { DtcDescriptions.describe(it).system }.toSet()
+        assertTrue(systems.size > 14)
+        for (system in systems) {
+            assertTrue("\"$system\" isn't translated", codeSystemLabel(system) !is UiText.Raw)
+            assertEquals(system, codeSystemLabel(system).inEnglish())
+        }
+    }
+
+    /** A freeze frame can hold any value that the library decodes. */
+    @Test
+    fun everyValueOfAFreezeFrameIsTranslated() {
+        for (spec in Pids.all) assertTrue("\"${spec.name}\" isn't translated", pidLabel(spec.pid, spec.name) !is UiText.Raw)
+        assertEquals("Régime moteur", pidLabel(0x0C, "Engine speed").resolve(XmlStrings("fr")))
+        for (status in listOf(0x00, 0x01, 0x02, 0x04, 0x08, 0x10)) {
+            val text = Pids.fuelSystemStatus(status)
+            assertTrue("\"$text\" isn't translated", stateText(text) !is UiText.Raw)
+            assertEquals(text, stateText(text).inEnglish())
+        }
+    }
+
+    @Test
+    fun whyABluetoothLeAdapterCantBeUsed() {
+        assertEquals("erreur Bluetooth 133", bleFailureReason("Service discovery failed (status 133)").resolve(XmlStrings("fr")))
+        assertEquals(
+            "it doesn't look like an ELM327 adapter",
+            bleFailureReason("This Bluetooth LE device doesn't look like an ELM327 adapter (no serial service)").inEnglish(),
+        )
+        assertEquals(
+            "it has to be paired with the phone first",
+            bleFailureReason("The adapter has to be paired with the phone first (status 5)").inEnglish(),
+        )
+        assertEquals("the adapter can't be reached", bleFailureReason("Couldn't start service discovery").inEnglish())
     }
 
     /** Same for the steps the library reports while connecting. */

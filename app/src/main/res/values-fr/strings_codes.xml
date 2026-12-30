@@ -48,16 +48,16 @@
     <string name="codes_no_self_tests_detail">Le voyant moteur est éteint, mais sans autotests, rien ici n’indique si la voiture est prête pour le contrôle technique.</string>
     <string name="codes_since_clear">Depuis le dernier effacement des codes\u00A0: %1$s</string>
     <plurals name="codes_warm_ups">
-        <item quantity="one">%1$s montée en température</item>
-        <item quantity="many">%1$s montées en température</item>
-        <item quantity="other">%1$s montées en température</item>
+        <item quantity="one">%1$s cycle de chauffe</item>
+        <item quantity="many">%1$s cycles de chauffe</item>
+        <item quantity="other">%1$s cycles de chauffe</item>
     </plurals>
     <string name="codes_monitor_complete">✓ Terminé</string>
     <string name="codes_monitor_incomplete">… Incomplet</string>
     <string name="codes_not_fitted">Absents sur ce moteur\u00A0: %1$s</string>
     <string name="codes_list_separator">", "</string>
-    <string name="codes_drive_hint">Les moniteurs se réinitialisent quand les codes sont effacés ou la batterie débranchée. Pour les terminer, démarrez à froid et roulez 20 à 30 min en alternant ville, un tronçon stable à 80–100 km/h et un peu de ralenti, puis relisez. L’EVAP demande souvent un démarrage à froid avec un réservoir partiellement rempli et peut prendre plusieurs jours.</string>
+    <string name="codes_drive_hint">Les moniteurs se réinitialisent quand les codes sont effacés ou la batterie débranchée. Pour les terminer, démarrez à froid et roulez 20 à 30 min en alternant ville, un tronçon à vitesse stable (%1$s) et un peu de ralenti, puis relisez. L’EVAP demande souvent un démarrage à froid avec un réservoir partiellement rempli et peut prendre plusieurs jours.</string>
 
-    <string name="codes_manufacturer_specific">Code propre au constructeur\u00A0: sa signification dépend de la marque (SEAT/VW).</string>
+    <string name="codes_manufacturer_specific">Code propre au constructeur\u00A0: sa signification dépend de la marque.</string>
     <string name="codes_no_description">Pas de description dans la liste hors ligne.</string>
 </resources>

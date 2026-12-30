@@ -2,4 +2,6 @@
 <resources>
     <!-- Status of a module fault code (dtcStatusLabels) that failed since the codes were last cleared, but isn't failing, stored or pending now. -->
     <string name="dtc_status_failed_earlier">En défaut auparavant</string>
+    <string name="dtc_status_not_retested">Pas encore retesté</string>
+    <string name="dtc_failure_type">Type de défaut %1$s</string>
 </resources>

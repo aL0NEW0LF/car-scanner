@@ -2,6 +2,7 @@ package io.github.al0new0lf.carscanner.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UnitsTest {
@@ -79,6 +80,7 @@ class UnitsTest {
     fun distancesInSentencesAreWholeUnits() {
         assertEquals("1873 km", DistanceUnit.Kilometers.text(1873).inEnglish())
         assertEquals("1164 mi", DistanceUnit.Miles.text(1873).inEnglish())
+        assertTrue("50–60 mph" in DistanceUnit.Miles.steadySpeed)
         assertEquals("1164 ميل", DistanceUnit.Miles.text(1873).resolve(XmlStrings("ar")))
     }
 }

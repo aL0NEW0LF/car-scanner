@@ -19,6 +19,13 @@ class ReadinessVerdictTest {
     }
 
     @Test
+    fun oneIncompleteMonitorIsSingular() {
+        val headline = readinessVerdict(Readiness.parse(listOf(0x00, 0x07, 0x65, 0x04))).headline
+        assertEquals("Not ready: 1 of 7 monitors incomplete", headline.inEnglish())
+        assertEquals("Pas prêt\u00A0: 1 moniteur sur 7 incomplet", headline.resolve(XmlStrings("fr")))
+    }
+
+    @Test
     fun aCarWithoutSelfTestsIsNotReady() {
         assertEquals("i The car reports no self-tests", verdict(0x00, 0x00, 0x00, 0x00))
     }

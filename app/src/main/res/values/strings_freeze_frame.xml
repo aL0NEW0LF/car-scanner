@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Values of a freeze frame that the Live tab doesn't have. Short, as they stand beside the value. -->
+    <string name="frame_fuel_system">Fuel system</string>
+    <string name="frame_short_fuel_trim_b2">Short fuel trim B2</string>
+    <string name="frame_long_fuel_trim_b2">Long fuel trim B2</string>
+    <string name="frame_fuel_pressure">Fuel pressure</string>
+    <string name="frame_distance_light_on">Distance with the check-engine light on</string>
+    <string name="frame_rail_pressure_relative">Fuel rail pressure (relative)</string>
+    <string name="frame_rail_pressure">Fuel rail pressure</string>
+    <string name="frame_commanded_egr">Commanded EGR</string>
+    <string name="frame_warm_ups">Warm-ups since codes cleared</string>
+    <string name="frame_distance_since_clear">Distance since codes cleared</string>
+    <string name="frame_catalyst_temp">Catalyst temp B1S1</string>
+    <string name="frame_absolute_load">Absolute load</string>
+    <string name="frame_commanded_lambda">Commanded lambda</string>
+    <string name="frame_relative_throttle">Relative throttle</string>
+    <string name="frame_throttle_b">Throttle position B</string>
+    <string name="frame_pedal_d">Accelerator pedal D</string>
+    <string name="frame_pedal_e">Accelerator pedal E</string>
+    <string name="frame_commanded_throttle">Commanded throttle</string>
+    <string name="frame_time_light_on">Time with the check-engine light on</string>
+    <string name="frame_time_since_clear">Time since codes cleared</string>
+    <string name="frame_ethanol">Ethanol</string>
+    <string name="frame_relative_pedal">Relative accelerator pedal</string>
+    <string name="frame_fuel_rate">Fuel rate</string>
+    <!-- How the engine mixed fuel and air: by its oxygen sensor (closed loop) or without it. -->
+    <string name="fuel_system_not_reported">Not reported</string>
+    <string name="fuel_system_open_cold">Open loop: engine still cold</string>
+    <string name="fuel_system_closed">Closed loop (normal, using O2 sensor)</string>
+    <string name="fuel_system_open_load">Open loop: load or deceleration</string>
+    <string name="fuel_system_open_fault">Open loop: system fault</string>
+    <string name="fuel_system_closed_fault">Closed loop with a fault in the feedback (O2 sensor)</string>
+</resources>

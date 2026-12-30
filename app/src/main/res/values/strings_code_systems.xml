@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The part of the car a fault code is about: the OBD library's names, matched in LibraryText.kt. -->
+    <string name="code_system_manufacturer">Powertrain · manufacturer-specific</string>
+    <string name="code_system_cylinder_deactivation">Powertrain · cylinder deactivation</string>
+    <string name="code_system_fuel_air_emissions">Powertrain · fuel, air or emissions</string>
+    <string name="code_system_fuel_air">Fuel and air metering</string>
+    <string name="code_system_ignition">Ignition system or misfire</string>
+    <string name="code_system_emissions">Auxiliary emission controls</string>
+    <string name="code_system_speed_idle">Vehicle speed, idle control and auxiliary inputs</string>
+    <string name="code_system_auxiliary_inputs">Auxiliary inputs</string>
+    <string name="code_system_computer">Computer and output circuits</string>
+    <string name="code_system_transmission">Transmission</string>
+    <string name="code_system_hybrid">Hybrid propulsion</string>
+    <string name="code_system_powertrain">Powertrain</string>
+    <string name="code_system_chassis">Chassis (ABS, steering, suspension)</string>
+    <string name="code_system_body">Body (airbag, comfort, lighting)</string>
+    <string name="code_system_network">Network communication</string>
+    <string name="code_system_unknown">Unknown</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="code_system_manufacturer">Groupe motopropulseur · propre au constructeur</string>
+    <string name="code_system_cylinder_deactivation">Groupe motopropulseur · désactivation de cylindres</string>
+    <string name="code_system_fuel_air_emissions">Groupe motopropulseur · carburant, air ou antipollution</string>
+    <string name="code_system_fuel_air">Dosage du carburant et de l’air</string>
+    <string name="code_system_ignition">Allumage ou ratés de combustion</string>
+    <string name="code_system_emissions">Systèmes antipollution auxiliaires</string>
+    <string name="code_system_speed_idle">Vitesse du véhicule, ralenti et entrées auxiliaires</string>
+    <string name="code_system_auxiliary_inputs">Entrées auxiliaires</string>
+    <string name="code_system_computer">Calculateur et circuits de sortie</string>
+    <string name="code_system_transmission">Transmission</string>
+    <string name="code_system_hybrid">Propulsion hybride</string>
+    <string name="code_system_powertrain">Groupe motopropulseur</string>
+    <string name="code_system_chassis">Châssis (ABS, direction, suspension)</string>
+    <string name="code_system_body">Carrosserie (airbag, confort, éclairage)</string>
+    <string name="code_system_network">Communication entre calculateurs</string>
+    <string name="code_system_unknown">Inconnu</string>
+</resources>

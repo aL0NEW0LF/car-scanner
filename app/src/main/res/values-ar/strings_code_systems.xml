@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="code_system_manufacturer">منظومة الدفع · خاص بالشركة المصنّعة</string>
+    <string name="code_system_cylinder_deactivation">منظومة الدفع · إيقاف الأسطوانات</string>
+    <string name="code_system_fuel_air_emissions">منظومة الدفع · الوقود أو الهواء أو الانبعاثات</string>
+    <string name="code_system_fuel_air">قياس الوقود والهواء</string>
+    <string name="code_system_ignition">نظام الإشعال أو فشل الاحتراق</string>
+    <string name="code_system_emissions">أنظمة الانبعاثات المساعدة</string>
+    <string name="code_system_speed_idle">سرعة السيارة والخمول والمداخل المساعدة</string>
+    <string name="code_system_auxiliary_inputs">المداخل المساعدة</string>
+    <string name="code_system_computer">وحدة التحكم ودوائر الخرج</string>
+    <string name="code_system_transmission">ناقل الحركة</string>
+    <string name="code_system_hybrid">الدفع الهجين</string>
+    <string name="code_system_powertrain">منظومة الدفع</string>
+    <string name="code_system_chassis">الهيكل السفلي (ABS والتوجيه والتعليق)</string>
+    <string name="code_system_body">الهيكل (الوسائد الهوائية والراحة والإضاءة)</string>
+    <string name="code_system_network">الاتصال بين وحدات التحكم</string>
+    <string name="code_system_unknown">غير معروف</string>
+</resources>

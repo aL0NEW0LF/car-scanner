@@ -2,6 +2,12 @@ package io.github.al0new0lf.obd
 
 public enum class MonitorStatus { Complete, Incomplete, NotSupported }
 
+/**
+ * A readiness monitor.
+ *
+ * @property name in English, always the same for the same bit. "A/C refrigerant" may be the petrol particulate filter:
+ *   that is what newer editions of J1979 are said to use the bit for.
+ */
 public data class Monitor(val name: String, val status: MonitorStatus, val continuous: Boolean)
 
 /**

@@ -68,6 +68,8 @@
     <string name="check_modules_unchecked_title">Some addresses couldn\'t be checked</string>
     <!-- %1$s: address pairs, such as 7E1/7E9. -->
     <string name="check_modules_unchecked_detail">The adapter gave errors or unfinished replies at %1$s. A module there may have fault codes that this check didn\'t see: run it again.</string>
+    <!-- %1$s: address pairs, such as 6F1:12/612. -->
+    <string name="check_modules_unsupported_detail">This adapter can\'t send requests to %1$s. A module there may have fault codes that this check didn\'t see. Another adapter may be able to reach it.</string>
     <string name="check_modules_unread_title">Some modules\' fault codes couldn\'t be read</string>
     <!-- %1$s: module names. -->
     <string name="check_modules_unread_detail">These modules answered, but their fault codes couldn\'t be read: %1$s. They may have some that this check didn\'t see.</string>

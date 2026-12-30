@@ -30,7 +30,7 @@ For anything bigger than a small fix, open an issue first so we can agree on the
 [roadmap](ROADMAP.md) lists what's planned, what's a good first contribution, and what's out of
 scope.
 
-Out of scope for now: manufacturer-specific modules (ABS, airbag, transmission coding and similar)
+Out of scope for now: coding or writing to modules such as the ABS, airbag or gearbox
 and anything that writes to the car beyond what the library already allows behind
 `ObdOptions(allowWrites = true)`.
 

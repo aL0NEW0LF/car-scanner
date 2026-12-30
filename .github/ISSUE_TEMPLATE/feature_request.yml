@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Out of scope for now: manufacturer-specific modules (ABS, airbag, transmission coding and similar)
+        Out of scope for now: coding or writing to modules such as the ABS, airbag or gearbox
         and writes to the car beyond what the library already allows.
   - type: dropdown
     id: component

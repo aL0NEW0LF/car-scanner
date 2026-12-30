@@ -44,8 +44,15 @@ public object DtcDescriptions {
             'P' -> when {
                 code[1] == '1' -> "Powertrain · manufacturer-specific"
                 code[1] == '3' && code[2] in '0'..'3' -> "Powertrain · manufacturer-specific"
-                code[1] == '3' -> "Powertrain · cylinder deactivation"
-                code[1] == '2' -> "Powertrain · fuel, air or emissions"
+                code[1] == '3' && code[2] == '4' -> "Powertrain · cylinder deactivation"
+                code[1] == '2' -> when (code[2]) {
+                    '3' -> "Ignition system or misfire"
+                    '5' -> "Auxiliary inputs"
+                    '6' -> "Computer and output circuits"
+                    '7', '8' -> "Transmission"
+                    '0', '1', '2', '4', 'A', 'B' -> "Powertrain · fuel, air or emissions"
+                    else -> "Powertrain"
+                }
                 code[1] == '0' -> when (code[2]) {
                     '0', '1', '2' -> "Fuel and air metering"
                     '3' -> "Ignition system or misfire"
@@ -53,7 +60,7 @@ public object DtcDescriptions {
                     '5' -> "Vehicle speed, idle control and auxiliary inputs"
                     '6' -> "Computer and output circuits"
                     '7', '8', '9' -> "Transmission"
-                    'A' -> "Hybrid propulsion"
+                    'A', 'B', 'C', 'D', 'E' -> "Hybrid propulsion"
                     else -> "Powertrain"
                 }
                 else -> "Powertrain"

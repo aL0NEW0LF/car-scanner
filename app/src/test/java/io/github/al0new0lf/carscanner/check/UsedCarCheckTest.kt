@@ -14,6 +14,7 @@ import io.github.al0new0lf.obd.Readiness
 import io.github.al0new0lf.obd.TroubleCodes
 import io.github.al0new0lf.obd.UdsTroubleCode
 import io.github.al0new0lf.obd.UnansweredModule
+import io.github.al0new0lf.obd.UnsupportedAddressException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -164,6 +165,21 @@ class UsedCarCheckTest {
             // The engine answered the OBD requests, but the scan can find codes there that those don't list.
             assertTrue(finding.detail.inEnglish().contains("at 7E0/7E8, 7E2/7EA."))
         }
+    }
+
+    @Test
+    fun anAddressTheAdapterCantReachIsNotToTryAgain() {
+        val bmw = ModuleAddress(0x6F1, 0x612, 0x12)
+        val unsupported = UnansweredModule(bmw, listOf(UnsupportedAddressException(bmw, "ATCEA12", "?")))
+        val failed = UnansweredModule(ModuleAddress(0x7E2, 0x7EA), listOf(ObdTimeoutException("3E00")))
+        fun detail(vararg unchecked: UnansweredModule) =
+            check(UsedCarReadings(noCodes, readiness(), modules = listOf(gearbox), uncheckedModules = unchecked.toList()))
+                .finding("Some addresses couldn't be checked").detail.inEnglish()
+
+        val only = detail(unsupported)
+        assertTrue(only, only.startsWith("This adapter can't send requests to 6F1:12/612:F1.") && "run it again" !in only)
+        val both = detail(unsupported, failed)
+        assertTrue(both, "at 7E2/7EA." in both && "requests to 6F1:12/612:F1." in both)
     }
 
     @Test

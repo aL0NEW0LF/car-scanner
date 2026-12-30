@@ -3,6 +3,8 @@ package io.github.al0new0lf.carscanner.ui
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.obd.DtcStatus
 import io.github.al0new0lf.obd.ModuleAddress
+import io.github.al0new0lf.obd.UdsTroubleCode
+import java.util.Locale
 
 /** A CAN ID, 11-bit (3 digits) or 29-bit (8), and the address that some cars put in the first data byte: `6F1:12`. */
 private const val CAN_ID = """(?:0[xX])?([0-9a-fA-F]{3}|[0-9a-fA-F]{8})(?::([0-9a-fA-F]{2}))?"""
@@ -65,10 +67,18 @@ fun engineAddress(obdModules: List<ModuleAddress>): ModuleAddress =
     obdModules.singleOrNull() ?: listOf(ModuleAddress.ENGINE, ModuleAddress.normalFixed(0x10)).firstOrNull { it in obdModules }
         ?: ModuleAddress.ENGINE
 
+/** What is known about a module's fault code: how it fails, without which the same code can be listed twice, and its status. */
+fun moduleCodeDetails(code: UdsTroubleCode): List<UiText> = buildList {
+    if (code.failureType != 0) add(uiText(R.string.dtc_failure_type, "%02X".format(Locale.ROOT, code.failureType)))
+    dtcStatusLabels(code.status).forEach { add(uiText(it)) }
+}
+
 /** Short labels (string resources) for a module fault code's status, most important first. */
 fun dtcStatusLabels(status: DtcStatus): List<Int> = buildList {
     when {
         status.testFailed -> add(R.string.dtc_status_failing_now)
+        // A wheel speed sensor, for example, can't be tested in a parked car: that isn't "not failing".
+        status.confirmed && status.testNotCompletedThisCycle -> add(R.string.dtc_status_not_retested)
         status.confirmed -> add(R.string.dtc_status_not_failing_now)
     }
     if (status.confirmed) add(R.string.dtc_status_stored)

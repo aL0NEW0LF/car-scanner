@@ -3,6 +3,7 @@ package io.github.al0new0lf.carscanner.ui
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.obd.DtcStatus
 import io.github.al0new0lf.obd.ModuleAddress
+import io.github.al0new0lf.obd.UdsTroubleCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -99,11 +100,23 @@ class ModulesTest {
         assertEquals(listOf(R.string.dtc_status_failing_now, R.string.dtc_status_stored, R.string.dtc_status_warning_light), dtcStatusLabels(DtcStatus(0x89)))
         assertEquals(listOf(R.string.dtc_status_not_failing_now, R.string.dtc_status_stored), dtcStatusLabels(DtcStatus(0x28)))
         assertEquals(listOf(R.string.dtc_status_pending), dtcStatusLabels(DtcStatus(0x24)))
+        // Stored, and its test hasn't run since the ignition came on: nobody knows whether it still fails.
+        assertEquals(listOf(R.string.dtc_status_not_retested, R.string.dtc_status_stored), dtcStatusLabels(DtcStatus(0x48)))
         assertEquals(listOf(R.string.dtc_status_failing_now, R.string.dtc_status_pending), dtcStatusLabels(DtcStatus(0x05)))
         assertEquals(emptyList<Int>(), dtcStatusLabels(DtcStatus(0x00)))
         // Failed since the clear, but neither now nor stored: what else would say why it is listed?
         assertEquals(listOf(R.string.dtc_status_failed_earlier), dtcStatusLabels(DtcStatus(0x20)))
         assertEquals(listOf(R.string.dtc_status_failed_earlier), dtcStatusLabels(DtcStatus(0x62)))
         assertEquals(listOf(R.string.dtc_status_failed_earlier, R.string.dtc_status_warning_light), dtcStatusLabels(DtcStatus(0xA0)))
+    }
+
+    @Test
+    fun theSameCodeTwiceIsToldApart() {
+        fun details(failureType: Int) =
+            moduleCodeDetails(UdsTroubleCode("C0035", failureType, DtcStatus(0x09))).map { it.inEnglish() }
+        assertEquals(listOf("Failure type 15", "Failing now", "Stored"), details(0x15))
+        assertEquals(listOf("Failure type 1C", "Failing now", "Stored"), details(0x1C))
+        // 00: the module says nothing about how it fails.
+        assertEquals(listOf("Failing now", "Stored"), details(0))
     }
 }

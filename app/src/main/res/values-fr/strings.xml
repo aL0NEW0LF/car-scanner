@@ -49,7 +49,7 @@
     <string name="monitor_heated_catalyst">Catalyseur chauffé</string>
     <string name="monitor_evap">Système d’évaporation (EVAP)</string>
     <string name="monitor_secondary_air">Système d’air secondaire</string>
-    <string name="monitor_ac_refrigerant">Fluide de climatisation</string>
+    <string name="monitor_ac_refrigerant">Filtre à particules essence (FAP) ou fluide de climatisation</string>
     <string name="monitor_oxygen_sensor">Sonde lambda</string>
     <string name="monitor_oxygen_sensor_heater">Chauffage de sonde lambda</string>
     <string name="monitor_egr_vvt">Système EGR / VVT</string>
@@ -126,6 +126,11 @@
     <string name="msg_reason_dropped_again">la connexion a de nouveau été coupée</string>
     <string name="msg_reason_connection_lost">la connexion à l’adaptateur a été perdue</string>
     <string name="msg_reason_local_network_blocked">Android bloque la connexion («\u00A0Appareils à proximité\u00A0» n’est pas autorisé)</string>
+    <string name="msg_reason_no_wifi">le téléphone n’est pas connecté au Wi-Fi</string>
+    <string name="msg_reason_adapter_unreachable">l’adaptateur est injoignable</string>
+    <string name="msg_reason_not_an_adapter">il ne ressemble pas à un adaptateur ELM327</string>
+    <string name="msg_reason_needs_pairing">il doit d’abord être associé au téléphone</string>
+    <string name="msg_reason_bluetooth_error">erreur Bluetooth %1$s</string>
     <string name="msg_trip_start_failed">Impossible de démarrer l’enregistrement : %1$s</string>
     <string name="msg_trip_write_failed">Enregistrement arrêté : %1$s</string>
     <string name="msg_trip_connection_not_restored">La connexion à l’adaptateur a été perdue et n’a pas pu être rétablie.</string>

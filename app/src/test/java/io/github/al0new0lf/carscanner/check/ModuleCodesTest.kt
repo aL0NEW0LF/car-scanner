@@ -69,7 +69,7 @@ class ModuleCodesTest {
         assertEquals(Verdict.ProblemsFound, result.verdict)
         val finding = result.finding("ENGINE: 1 fault code")
         assertEquals(Severity.Problem, finding.severity)
-        assertTrue(finding.detail.inEnglish(), finding.detail.inEnglish().endsWith("(Failing now, Stored, Warning light)"))
+        assertTrue(finding.detail.inEnglish(), finding.detail.inEnglish().endsWith("(Failure type 13, Failing now, Stored, Warning light)"))
         val report = result.report()
         assertTrue(report, report.contains("\nModules\n  ENGINE (7E0/7E8): P0234"))
         assertTrue(report, report.contains("  GEARBOX (7E1/7E9): no fault codes\n"))

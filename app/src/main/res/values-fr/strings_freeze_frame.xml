@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="frame_fuel_system">Circuit de carburant</string>
+    <string name="frame_short_fuel_trim_b2">Correction court terme B2</string>
+    <string name="frame_long_fuel_trim_b2">Correction long terme B2</string>
+    <string name="frame_fuel_pressure">Pression de carburant</string>
+    <string name="frame_distance_light_on">Distance avec le voyant moteur allumé</string>
+    <string name="frame_rail_pressure_relative">Pression de rampe (relative)</string>
+    <string name="frame_rail_pressure">Pression de rampe</string>
+    <string name="frame_commanded_egr">EGR commandée</string>
+    <string name="frame_warm_ups">Cycles de chauffe depuis l’effacement des codes</string>
+    <string name="frame_distance_since_clear">Distance depuis l’effacement des codes</string>
+    <string name="frame_catalyst_temp">Temp. catalyseur B1S1</string>
+    <string name="frame_absolute_load">Charge absolue</string>
+    <string name="frame_commanded_lambda">Lambda commandé</string>
+    <string name="frame_relative_throttle">Papillon (relatif)</string>
+    <string name="frame_throttle_b">Papillon, capteur B</string>
+    <string name="frame_pedal_d">Pédale d’accélérateur D</string>
+    <string name="frame_pedal_e">Pédale d’accélérateur E</string>
+    <string name="frame_commanded_throttle">Papillon commandé</string>
+    <string name="frame_time_light_on">Durée avec le voyant moteur allumé</string>
+    <string name="frame_time_since_clear">Temps depuis l’effacement des codes</string>
+    <string name="frame_ethanol">Éthanol</string>
+    <string name="frame_relative_pedal">Pédale d’accélérateur (relative)</string>
+    <string name="frame_fuel_rate">Débit de carburant</string>
+    <string name="fuel_system_not_reported">Non indiqué</string>
+    <string name="fuel_system_open_cold">Boucle ouverte\u00A0: moteur encore froid</string>
+    <string name="fuel_system_closed">Boucle fermée (normal, avec la sonde lambda)</string>
+    <string name="fuel_system_open_load">Boucle ouverte\u00A0: charge ou décélération</string>
+    <string name="fuel_system_open_fault">Boucle ouverte\u00A0: défaut du système</string>
+    <string name="fuel_system_closed_fault">Boucle fermée avec un défaut de mesure (sonde lambda)</string>
+</resources>
