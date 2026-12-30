@@ -31,6 +31,12 @@ class WriteGuardTest {
         "AT FC SD 12 02 11 01", "AT FC SD 10 08 2E F1 90", "AT FC SD 07 30 00 00",
     )
 
+    /** Services that no standard describes, or answers sent as a request, and commands of other adapters. */
+    private val unknown = listOf(
+        "00", "0B 01", "0F", "15 00", "26", "3C", "40 01", "7F 22 11", "88", "A0", "B0 01 02", "BA 4", "C1 33", "FF",
+        "VT SET", "VTP6", "HELLO",
+    )
+
     private val reads = listOf(
         "0100", "010C", "02 0C 00", "03", "06 00", "06 21", "07", "09 02", "0A", "10 01", "10 03", "10 81", "10 83", "10 89", "18 00 FF 00", "19 02 FF",
         "1A 90", "21 01", "22 F1 90", "33 01", "3A 01", "3E 00", "A9 81 12", "AA 01 01", "ATRV", "AT SH 7E0",
@@ -91,10 +97,37 @@ class WriteGuardTest {
             val client = ObdClient(adapter)
 
             assertFalse(client.isWrite(command), command)
+            assertFalse(client.isUnknown(command), command)
             client.sendRaw(command)
             client.elm.send(command)
             assertEquals(2, adapter.sent.size, command)
         }
+    }
+
+    @Test
+    fun whatIsNotKnownIsSaid() = runTest {
+        for (command in unknown) {
+            val adapter = ScriptedAdapter()
+            val client = ObdClient(adapter)
+
+            assertTrue(client.isUnknown(command), command)
+            assertTrue(client.isUnknown(command.lowercase()), command)
+            assertFalse(client.isWrite(command), command)
+            client.sendRaw(command)
+            assertEquals(1, adapter.sent.size, command)
+        }
+        for (command in listOf("", " ", "4")) assertFalse(ObdClient(ScriptedAdapter()).isUnknown(command), command)
+    }
+
+    /** So that an app has to ask one question at most, and a service can't be forgotten in both lists. */
+    @Test
+    fun aServiceIsAWriteOrAReadOrUnknown() {
+        val client = ObdClient(ScriptedAdapter())
+        for (service in 0x00..0xFF) {
+            val request = service.toHex2()
+            assertFalse(client.isWrite(request) && client.isUnknown(request), request)
+        }
+        for (request in writes) assertFalse(client.isUnknown(request), request)
     }
 
     @Test

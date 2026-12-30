@@ -5,5 +5,6 @@
     <string name="console_send">Envoyer</string>
     <string name="console_confirm_title">Envoyer cette commande\u00A0?</string>
     <string name="console_confirm_text">%1$s peut modifier quelque chose dans la voiture, par exemple ses codes défaut ou ses réglages. Ne l’envoyez que si vous savez ce que fait cette commande.</string>
+    <string name="console_confirm_unknown">L’application ne sait pas ce que fait %1$s\u00A0: cela peut modifier quelque chose dans la voiture. Ne l’envoyez que si vous le savez.</string>
     <string name="console_cancel">Annuler</string>
 </resources>

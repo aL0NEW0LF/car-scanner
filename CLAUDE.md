@@ -130,8 +130,8 @@ separator).
   finishes. `CarScannerViewModel` is a thin attach/detach shim; when the last UI detaches and no trip
   is recording, the adapter is disconnected.
 - The app creates `ObdClient` with `allowWrites = true`; the Codes screen asks for confirmation
-  before clearing, and the Console before any command that `ObdClient.isWrite` says changes the car. The question
-  is `UiState.confirming`, not Compose state: it ends with the connection it was asked on, and a confirmation without it
+  before clearing, and the Console before any command that `ObdClient.isWrite` says changes the car, or
+  `isUnknown` can't tell. The question is `UiState.confirming`, not Compose state: it ends with the connection it was asked on, and a confirmation without it
   sends nothing. The settings typed on the Console (`ATSH7E1`) go with the connection too: `ConsoleSettings` (pure,
   same kinds as the library's `TARGET_SETTINGS`) says where a request goes, and holds back the first one after a
   reconnection.

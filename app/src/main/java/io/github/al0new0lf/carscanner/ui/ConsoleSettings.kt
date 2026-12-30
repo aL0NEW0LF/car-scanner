@@ -80,11 +80,14 @@ internal data class ConsoleSettings(
 /** Settings as the user would type them. */
 internal fun Map<String, String>.list(): String = ltr(values.joinToString())
 
-/** A question on screen before something that changes the car. It ends with the connection it was asked on. */
+/** A question on screen before something that changes the car, or may. It ends with the connection it was asked on. */
 sealed interface PendingWrite {
     /** The Codes tab's "Clear codes". */
     data object ClearCodes : PendingWrite
 
-    /** [command], typed on the Console; [destination] says where it goes, if the command itself doesn't. */
-    data class Typed(val command: String, val destination: UiText?) : PendingWrite
+    /**
+     * [command], typed on the Console; [destination] says where it goes, if the command itself doesn't. If it isn't
+     * [known], what it does can't be told.
+     */
+    data class Typed(val command: String, val destination: UiText?, val known: Boolean = true) : PendingWrite
 }

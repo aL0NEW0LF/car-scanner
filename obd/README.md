@@ -299,7 +299,8 @@ run in virtual time.
   event, secured requests, GM device control) throw
   `WriteNotAllowedException` unless `ObdOptions(allowWrites = true)`. The raw console (`sendRaw`) and
   the adapter driver (`client.elm`) are guarded the same way, and `client.isWrite("04")` tells an app
-  that allows writes when to ask the user first. Only an `Elm327` you create yourself, without a
+  that allows writes when to ask the user first. `client.isUnknown("B001")` says when the library can't tell:
+  such requests are sent, so an app with a raw console should ask before them too. Only an `Elm327` you create yourself, without a
   client, has no guard.
   Adapter settings after which a harmless request could change the car are refused too: raw frames,
   several commands per line, and the CAN extended addresses 01 to 07. Address 07 is the high-voltage

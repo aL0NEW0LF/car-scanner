@@ -1,6 +1,6 @@
 # Console
 
-The Console sends raw adapter and OBD commands and shows the reply as it came. It asks before a command that changes the car, and refuses one that would break the session.
+The Console sends raw adapter and OBD commands and shows the reply as it came. It asks before a command that changes the car, or that it doesn't know, and refuses one that would break the session.
 
 ## Sub-features
 

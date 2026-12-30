@@ -264,7 +264,7 @@ data class ConsoleLine(val text: UiText, val kind: Kind) {
 enum class SendResult {
     Sent,
 
-    /** It changes the car: the user has to confirm it first (see [UiState.confirming]). */
+    /** It changes the car, or may: the user has to confirm it first (see [UiState.confirming]). */
     NeedsConfirmation,
 
     /** Settings typed before no longer apply since the connection was lost: the Console says so, once. */
@@ -1632,8 +1632,9 @@ class CarScanner(private val app: Application) {
             return SendResult.HeldBack
         }
         val asked = _state.value.confirming as? PendingWrite.Typed
-        if (session.isWrite(command) && !(confirmed && asked?.command == command)) {
-            _state.update { it.copy(confirming = PendingWrite.Typed(command, settings.destination(command))) }
+        if (session.mayChangeCar(command) && !(confirmed && asked?.command == command)) {
+            val question = PendingWrite.Typed(command, settings.destination(command), known = !session.isUnknown(command))
+            _state.update { it.copy(confirming = question) }
             return SendResult.NeedsConfirmation
         }
         cancelWrite()

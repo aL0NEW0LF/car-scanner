@@ -576,13 +576,31 @@ public class ObdClient(
      * Whether [text], a command as typed for [sendRaw], changes the car's state: `04` clears the fault
      * codes, for example. Also true for adapter commands that carry a message of their own, such as
      * `ATWM`, whatever the message. An app that sets [ObdOptions.allowWrites] can use this to ask the
-     * user before sending it.
+     * user before sending it. What it can't tell is in [isUnknown].
      */
     public fun isWrite(text: String): Boolean {
         val command = normalise(text)
         if (TRANSMIT_COMMANDS.any { command.startsWith(it) }) return !FLOW_CONTROL.matches(command)
-        return command.isHex() && isWrite(hexBytes(command.take(command.length / 2 * 2)).orEmpty())
+        return isWrite(typedRequest(command))
     }
+
+    /**
+     * Whether this library can't tell if [text], a command as typed for [sendRaw], changes the car's state: a request
+     * for a service that is neither in the standards nor among the makers' that it knows, or a command for the adapter
+     * that is neither ELM327's (`AT…`) nor OBDLink's (`ST…`). Such a command is sent even without
+     * [ObdOptions.allowWrites]: an app that lets its user type commands should ask first, as for [isWrite].
+     */
+    public fun isUnknown(text: String): Boolean {
+        val command = normalise(text)
+        if (command.isEmpty() || isWrite(command)) return false
+        if (!command.isHex()) return !command.startsWith("AT") && !command.startsWith("ST")
+        val service = typedRequest(command).firstOrNull() ?: return false // one digit: the adapter doesn't send it
+        return service !in READ_SERVICES
+    }
+
+    /** The bytes that the adapter sends for a typed [command]; a last single digit is how many replies it waits for. */
+    private fun typedRequest(command: String): List<Int> =
+        if (command.isHex()) hexBytes(command.take(command.length / 2 * 2)).orEmpty() else emptyList()
 
     /** Closes the transport. */
     override fun close() {
@@ -1092,6 +1110,18 @@ public class ObdClient(
         val WRITE_SERVICES = setOf(
             0x04, 0x08, 0x11, 0x14, 0x27, 0x28, 0x29, 0x2E, 0x2F, 0x30, 0x31, 0x32,
             0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3B, 0x3D, 0x84, 0x85, 0x86, 0x87, 0xA5, 0xAE,
+        )
+
+        /**
+         * The other services with a known meaning, which don't change the car's state: OBD's (01 to 0A), diagnostic
+         * sessions (10; see [isWrite] for the programming one), fault codes (12, 13, 17 to 19), reads by identifier or
+         * address (1A, 21 to 24, 2A, 2C, which makes an identifier for others), results of routines (33, 3A), and starting,
+         * keeping, timing and ending a connection (20, 3E, 81 to 83). GM's own: programming state (A2), fault codes (A9) and
+         * data by packet (AA).
+         */
+        val READ_SERVICES = setOf(
+            0x01, 0x02, 0x03, 0x05, 0x06, 0x07, 0x09, 0x0A, 0x10, 0x12, 0x13, 0x17, 0x18, 0x19, 0x1A, 0x20, 0x21, 0x22,
+            0x23, 0x24, 0x2A, 0x2C, 0x33, 0x3A, 0x3E, 0x81, 0x82, 0x83, 0xA2, 0xA9, 0xAA,
         )
 
         /**

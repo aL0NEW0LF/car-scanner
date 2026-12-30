@@ -53,6 +53,21 @@ class ConsoleReconnectTest {
     private fun assertNotSent(command: String, car: Int) = assertFalse("$command in ${spies[car].sent}", command in spies[car].sent)
 
     @Test
+    fun `a command that the app doesn't know is only sent once confirmed`() {
+        connect()
+        for (command in listOf("B00102", "VTSET")) {
+            assertEquals(SendResult.NeedsConfirmation, send(command))
+            assertFalse((state.confirming as PendingWrite.Typed).known)
+            assertNotSent(command, car = 0)
+            assertEquals(SendResult.Sent, send(command, confirmed = true))
+            assertTrue(command in spies[0].sent)
+        }
+        assertEquals(SendResult.Sent, send("ATRV"))
+        assertEquals(SendResult.NeedsConfirmation, send("04"))
+        assertTrue((state.confirming as PendingWrite.Typed).known)
+    }
+
+    @Test
     fun `a clear meant for one module isn't sent to every computer after a reconnection`() {
         connect()
         send("ATSH7E1")
