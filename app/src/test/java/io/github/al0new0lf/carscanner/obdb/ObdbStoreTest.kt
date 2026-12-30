@@ -49,6 +49,22 @@ class ObdbStoreTest {
         assertEquals(2, http.requests.size)
     }
 
+    /** The list of version 0.4.0 has no Volkswagen ID.4, which it took for something else than a car. */
+    @Test
+    fun aListKeptByAnotherVersionIsReplacedAtOnce() {
+        folder.root.resolve("vehicles.txt").writeText("Seat-Ibiza\nVolkswagen-Golf")
+        val http = FakeHttp(mapOf("&page=1" to repoPage("Seat-Ibiza", "Volkswagen-Golf", "Volkswagen-ID.4")))
+        val store = ObdbStore(folder.root, http)
+
+        http.failWith = IOException("offline")
+        assertEquals("better than none", listOf("Seat-Ibiza", "Volkswagen-Golf"), store.vehicles().map { it.repo })
+        http.failWith = null
+        assertEquals(listOf("Seat-Ibiza", "Volkswagen-Golf", "Volkswagen-ID.4"), store.vehicles().map { it.repo })
+        http.requests.clear()
+        assertEquals("kept from now on", 3, store.vehicles().size)
+        assertEquals(emptyList<String>(), http.requests)
+    }
+
     @Test
     fun anOldListIsBetterThanNoneWhenOffline() {
         val http = FakeHttp(mapOf("&page=1" to repoPage("Seat-Ibiza")))
