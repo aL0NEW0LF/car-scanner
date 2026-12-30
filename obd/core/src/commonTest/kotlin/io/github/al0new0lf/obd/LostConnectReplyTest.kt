@@ -87,6 +87,32 @@ class LostConnectReplyTest {
         }
     }
 
+    /** Before CAN it comes in five frames, and a clone that refuses ATH1 shows nothing around them. */
+    @Test
+    fun theVinOfAKLineCarWithoutHeaders() = runTest {
+        val frames = listOf("00 00 00 44", "45 4D 4F 30", "45 4C 4D 33", "32 37 53 49", "4D 30 30 31").mapIndexed { i, data -> "49 02 0${i + 1} $data" }
+        suspend fun vin(vararg replies: List<String>): String? {
+            val car = mapOf("0100" to listOf("41 00 BE 3E B8 10"), "0902" to replies.last())
+            adapter = ScriptedAdapter(car, setOf("ATH1"), firstReplies = mapOf("0902" to replies.dropLast(1), "ATDPN" to listOf(listOf("3"))))
+            return ObdClient(adapter).connect().vin
+        }
+        assertEquals(vin, vin(frames))
+        assertEquals(1, asked("0902"))
+        assertEquals(vin, vin(listOf("7F 09 78") + frames))
+
+        // The VIN isn't in a log to share either.
+        adapter = ScriptedAdapter(mapOf("0100" to listOf("41 00 BE 3E B8 10"), "0902" to frames), setOf("ATH1"), mapOf("ATDPN" to listOf(listOf("3"))))
+        val log = RecordingTransport(adapter)
+        ObdClient(log).connect()
+        assertEquals("DEMXXXXXXXXXXXXXX", ObdClient(ReplayTransport(log.transcript().withVinRedacted())).connect().vin)
+
+        // Not made up from what came, nor from the answers of two ECUs.
+        assertEquals(vin, vin(frames - frames[1], frames))
+        val other = frames.map { it.replace("30", "39") }
+        assertNull(vin(frames.zip(other).flatMap { it.toList() }))
+        assertNull(vin(frames.take(3) + other))
+    }
+
     @Test
     fun aCarWithoutVinIsNotAskedForLong() = runTest {
         assertNull(connect(engine - "0902").vin)
