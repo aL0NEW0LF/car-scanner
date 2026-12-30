@@ -5,6 +5,7 @@ import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Companion.car
 import io.github.al0new0lf.carscanner.ui.CarScannerHarness.Spy
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.simulator.DemoScenario
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -61,6 +62,34 @@ class CarScannerTabsTest {
         harness.main { scanner.deleteTrip(state.trips.single()) }
         harness.until("an empty list") { state.trips.isEmpty() }
         assertFalse(file.exists())
+    }
+
+    @Test
+    fun `a trip that can't start says why, and leaves no file`() {
+        connect()
+        val trips = File(harness.files, "trips")
+        harness.until("the list") { !trips.exists() || trips.delete() }
+        trips.writeText("not a folder")
+        harness.main { scanner.startRecording() }
+        harness.until("the reason") { state.tripMessage != null }
+        assertTrue(state.tripMessage!!.inEnglish(), state.tripMessage!!.inEnglish().startsWith("Couldn't start recording: "))
+        assertNull(state.recording)
+
+        trips.delete()
+        harness.main { scanner.consumeTripMessage(); scanner.startRecording() }
+        harness.until("a trip after all") { state.recording != null }
+    }
+
+    @Test
+    fun `Record trip as the connection drops says so`() {
+        var calls = 0
+        harness.connect { if (calls++ == 0) adapter else awaitCancellation() }
+        openLive()
+        adapter.close()
+        harness.until("the drop") { state.connection is ConnectionState.Reconnecting }
+        harness.main { scanner.startRecording() }
+        assertEquals("Couldn't start recording: the connection to the adapter was lost", state.tripMessage!!.inEnglish())
+        assertTrue(File(harness.files, "trips").listFiles().isNullOrEmpty())
     }
 
     // ---- Codes ----

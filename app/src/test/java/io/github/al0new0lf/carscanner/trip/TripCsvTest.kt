@@ -6,11 +6,14 @@ import io.github.al0new0lf.carscanner.obdb.LiveSignal
 import io.github.al0new0lf.obd.signalsets.SignalSet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 import java.io.StringWriter
+import java.io.Writer
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -149,6 +152,20 @@ class TripCsvTest {
         assertEquals(754L, trips[0].durationSec)
         assertEquals(0, trips[1].rows)
         assertNull(trips[1].durationSec)
+    }
+
+    @Test
+    fun aFullDiskLeavesNothingOpen() {
+        var closed = false
+        val full = object : Writer() {
+            override fun write(buffer: CharArray, offset: Int, length: Int) = throw IOException("ENOSPC")
+            override fun flush() = Unit
+            override fun close() {
+                closed = true
+            }
+        }
+        assertThrows(IOException::class.java) { TripRecorder(full, columns) }
+        assertTrue(closed)
     }
 
     @Test
