@@ -177,7 +177,9 @@ internal class BleTransport(private val context: Context) : ObdTransport {
             gatt.writeDescriptor(descriptor)
         }
         if (!started) throw IOException("Couldn't subscribe to the adapter's replies")
-        val status = step(WRITE_TIMEOUT, "subscribing to replies") { done.await() }
+        val status = awaitThroughPairing(done, WRITE_TIMEOUT) { gatt.isPairing }
+            ?: throw IOException("The Bluetooth LE adapter didn't respond while subscribing to replies")
+        if (needsPairing(status)) throw IOException("The adapter has to be paired with the phone first (status $status)")
         if (status != BluetoothGatt.GATT_SUCCESS) throw IOException("Subscribing to replies failed (status $status)")
     }
 
@@ -207,10 +209,13 @@ internal class BleTransport(private val context: Context) : ObdTransport {
         }
         if (!started) throw ConnectionLostException("The adapter refused a write")
         // Android reports every write here, with or without response, once the stack has sent it.
-        val status = withTimeoutOrNull(WRITE_TIMEOUT) { done.await() }
+        val status = awaitThroughPairing(done, WRITE_TIMEOUT) { gatt.isPairing }
             ?: throw ConnectionLostException("The adapter didn't acknowledge a write")
         if (status != BluetoothGatt.GATT_SUCCESS) throw ConnectionLostException("Write to the adapter failed (status $status)")
     }
+
+    /** Android is asking the user to accept the adapter. */
+    private val BluetoothGatt.isPairing: Boolean get() = device.bondState == BluetoothDevice.BOND_BONDING
 
     override suspend fun read(buffer: ByteArray): Int {
         val chunk = pending ?: try {
