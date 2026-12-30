@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Used-car check: codes in the car's list of pending ones that are more than that, or may be (check/PendingCodes.kt). %1$s of the details: the codes. -->
+    <plurals name="check_confirmed_codes">
+        <item quantity="one">%1$s confirmed fault code</item>
+        <item quantity="other">%1$s confirmed fault codes</item>
+    </plurals>
+    <string name="check_confirmed_codes_detail">Listed as pending, but already confirmed by one of the car\'s computers: %1$s</string>
+    <string name="check_pending_unsure_detail">Seen during this drive or the last one, and it may already be confirmed, as not all the stored codes could be read: %1$s</string>
+</resources>
