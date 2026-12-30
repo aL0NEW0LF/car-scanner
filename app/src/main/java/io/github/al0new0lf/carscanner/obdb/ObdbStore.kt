@@ -69,12 +69,12 @@ class ObdbStore(
     private val signalSets = File(dir, "signalsets")
 
     /**
-     * Every car in the OBDb, sorted. The list is downloaded again when older than [VEHICLE_LIST_MAX_AGE_MS]
-     * or when [refresh] is set; if that fails, an older list is better than none.
+     * Every car in the OBDb, sorted. The list is downloaded again when older than [VEHICLE_LIST_MAX_AGE_MS], when
+     * kept by a version of the app that left out other cars ([LIST_RULES]), or when [refresh] is set; if that fails, an older list is better than none.
      */
     fun vehicles(refresh: Boolean = false): List<ObdbVehicle> {
         val cached = readVehicleList()
-        val fresh = cached != null && now() - vehicleList.lastModified() < VEHICLE_LIST_MAX_AGE_MS
+        val fresh = cached != null && now() - vehicleList.lastModified() < VEHICLE_LIST_MAX_AGE_MS && isBySameRules()
         if (cached != null && fresh && !refresh) return cached
         val downloaded = try {
             downloadVehicleList()
@@ -82,9 +82,11 @@ class ObdbStore(
             if (cached != null && !refresh) return cached
             throw e
         }
-        writeAtomically(vehicleList, downloaded.joinToString("\n") { it.repo })
+        writeAtomically(vehicleList, (listOf(LIST_RULES) + downloaded.map { it.repo }).joinToString("\n"))
         return downloaded
     }
+
+    private fun isBySameRules() = vehicleList.useLines { it.firstOrNull() } == LIST_RULES
 
     private fun readVehicleList(): List<ObdbVehicle>? {
         if (!vehicleList.isFile) return null
@@ -157,6 +159,12 @@ class ObdbStore(
     companion object {
         /** The car list changes slowly: a few new cars a week. */
         const val VEHICLE_LIST_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
+
+        /**
+         * The first line of the list, which isn't a car. Change it with what [vehicleFromRepo] takes for one: the list only
+         * has what passed, so a car that is new to the app would stay hidden until the list is a week old.
+         */
+        private const val LIST_RULES = "# rules 2"
 
         private const val API = "https://api.github.com"
         private const val RAW = "https://raw.githubusercontent.com"
