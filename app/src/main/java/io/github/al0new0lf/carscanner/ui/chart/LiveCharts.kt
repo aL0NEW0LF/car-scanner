@@ -1,5 +1,6 @@
 package io.github.al0new0lf.carscanner.ui.chart
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -20,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.screens.ltr
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -59,6 +62,9 @@ internal val LINE_WIDTH = 2.dp
 internal val DOT_RADIUS = 4.dp
 internal val DOT_RING = 2.dp
 
+/** As on a tile without a value. */
+private const val NO_VALUE = "—"
+
 /**
  * Tiny trend line for a dashboard tile: de-emphasised line, current value as an accent end-dot.
  * No axes; the tile's big number is the value, this only shows the trend.
@@ -66,28 +72,44 @@ internal val DOT_RING = 2.dp
 @Composable
 fun Sparkline(
     samples: List<Sample>,
+    /** The last of [samples] is the value now: not if the car no longer gives it. */
+    current: Boolean,
     windowMs: Long,
     ringColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    val end = endOfChart(samples, current)
     val lineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
     val accent = MaterialTheme.colorScheme.primary
     Canvas(modifier) {
-        val visible = samples.visibleIn(windowMs)
+        val visible = ChartMath.visible(samples, end, windowMs)
         if (visible.size < 2) return@Canvas
-        val now = visible.last().timeMs
         val minV = visible.minOf { it.value }
         val maxV = visible.maxOf { it.value }
         val range = (maxV - minV).takeIf { it > 1e-6f } ?: 1f
         val inset = DOT_RADIUS.toPx() + DOT_RING.toPx()
         val plot = Rect(0f, inset, size.width - inset, size.height - inset)
 
-        fun x(t: Long) = plot.left + (1 - (now - t).toFloat() / windowMs) * plot.width
+        fun x(t: Long) = plot.left + (1 - (end - t).toFloat() / windowMs) * plot.width
         fun y(v: Float) = plot.bottom - (v - minV) / range * plot.height
 
-        drawLinePath(visible, ::x, ::y, lineColor)
-        drawEndDot(Offset(x(now), y(visible.last().value)), accent, ringColor)
+        drawLines(ChartMath.lines(visible), ::x, ::y, lineColor)
+        if (current) drawEndDot(Offset(x(end), y(visible.last().value)), accent, ringColor)
     }
+}
+
+/** The time at the right edge of a live chart: that of the latest value, or the present once the car doesn't give it. */
+@Composable
+private fun endOfChart(samples: List<Sample>, current: Boolean): Long {
+    if (current && samples.isNotEmpty()) return samples.last().timeMs
+    // Nothing else may change while the car is silent or the app reconnects.
+    val present by produceState(SystemClock.elapsedRealtime()) {
+        while (true) {
+            value = SystemClock.elapsedRealtime()
+            delay(1_000)
+        }
+    }
+    return present
 }
 
 enum class ChartWindow(@param:StringRes val label: Int, val amount: Int, val ms: Long) {
@@ -102,13 +124,16 @@ fun LiveChartCard(
     label: String,
     unit: String,
     samples: List<Sample>,
+    /** As for [Sparkline]. */
+    current: Boolean,
     window: ChartWindow,
     onWindowChange: (ChartWindow) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     plotHeight: Dp = 200.dp,
 ) {
-    val visible = samples.visibleIn(window.ms)
+    val end = endOfChart(samples, current)
+    val visible = ChartMath.visible(samples, end, window.ms)
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Card(modifier = modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = containerColor)) {
@@ -132,6 +157,8 @@ fun LiveChartCard(
             }
             LiveLineChart(
                 samples = visible,
+                current = current,
+                end = end,
                 windowMs = window.ms,
                 unit = unit,
                 label = label,
@@ -140,17 +167,17 @@ fun LiveChartCard(
                     .fillMaxWidth()
                     .height(plotHeight),
             )
-            StatsRow(visible, unit)
+            StatsRow(visible, current, unit)
         }
     }
 }
 
 @Composable
-private fun StatsRow(samples: List<Sample>, unit: String) {
+private fun StatsRow(samples: List<Sample>, current: Boolean, unit: String) {
     if (samples.isEmpty()) return
     val values = samples.map { it.value }
     val stats = listOf(
-        stringResource(R.string.live_stat_now) to values.last(),
+        stringResource(R.string.live_stat_now) to values.last().takeIf { current },
         stringResource(R.string.live_stat_min) to values.min(),
         stringResource(R.string.live_stat_avg) to values.average().toFloat(),
         stringResource(R.string.live_stat_max) to values.max(),
@@ -161,7 +188,7 @@ private fun StatsRow(samples: List<Sample>, unit: String) {
             Column {
                 Text(stat.first, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "${ChartMath.formatStat(value)} $unit".trim(),
+                    value?.let { "${ChartMath.formatStat(it)} $unit".trim() } ?: NO_VALUE,
                     // "12.5 %" stays in that order in right-to-left languages.
                     style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Ltr),
                     fontWeight = FontWeight.SemiBold,
@@ -174,6 +201,9 @@ private fun StatsRow(samples: List<Sample>, unit: String) {
 @Composable
 private fun LiveLineChart(
     samples: List<Sample>,
+    current: Boolean,
+    /** The time at the right edge. */
+    end: Long,
     windowMs: Long,
     unit: String,
     label: String,
@@ -211,7 +241,7 @@ private fun LiveLineChart(
             seconds,
             label,
             seconds,
-            "${ChartMath.formatStat(values.last())} $unit".trim(),
+            if (current) "${ChartMath.formatStat(values.last())} $unit".trim() else NO_VALUE,
             ChartMath.formatStat(values.min()),
             ChartMath.formatStat(values.max()),
         )
@@ -243,7 +273,6 @@ private fun LiveLineChart(
             return@Canvas
         }
 
-        val now = samples.last().timeMs
         val labelHeight = textMeasurer.measure(nowText, axisStyle).size.height
         val gap = 8.dp.toPx()
         val top = labelHeight / 2f
@@ -262,7 +291,7 @@ private fun LiveLineChart(
             bottom = bottom,
         )
 
-        fun x(t: Long) = plot.left + (1 - (now - t).toFloat() / windowMs) * plot.width
+        fun x(t: Long) = plot.left + (1 - (end - t).toFloat() / windowMs) * plot.width
         fun y(v: Float) = plot.bottom - ((v - ticks.min) / (ticks.max - ticks.min)).toFloat() * plot.height
 
         // Recessive hairline grid + y labels.
@@ -276,15 +305,15 @@ private fun LiveLineChart(
         // Time labels: start, middle, now.
         timeLabels.forEach { (ago, text) ->
             val layout = textMeasurer.measure(text, axisStyle)
-            val xx = x(now - ago)
+            val xx = x(end - ago)
             val left = (xx - layout.size.width / 2f).coerceIn(plot.left, size.width - layout.size.width)
             drawText(layout, topLeft = Offset(left, plot.bottom + gap / 2))
         }
 
         clipRect(plot.left, 0f, size.width, plot.bottom + DOT_RADIUS.toPx()) {
-            drawLinePath(samples, ::x, ::y, lineColor)
+            drawLines(ChartMath.lines(samples), ::x, ::y, lineColor)
         }
-        drawEndDot(Offset(x(now), y(samples.last().value)), lineColor, ringColor)
+        if (current) drawEndDot(Offset(x(end), y(samples.last().value)), lineColor, ringColor)
 
         // Crosshair + tooltip while touching.
         scrubX?.let { touchX ->
@@ -296,7 +325,7 @@ private fun LiveLineChart(
                 anchor = point,
                 plot = plot,
                 value = "${ChartMath.formatStat(nearest.value)} $unit".trim(),
-                time = agoLabel(now - nearest.timeMs, nowText) { seconds ->
+                time = agoLabel(end - nearest.timeMs, nowText) { seconds ->
                     resources.getString(R.string.live_chart_seconds_ago, seconds)
                 },
                 background = tooltipBackground,
@@ -332,7 +361,18 @@ internal fun DrawScope.drawTooltip(
     drawText(timeLayout, topLeft = Offset(left + pad, top + pad + valueLayout.size.height))
 }
 
-internal fun DrawScope.drawLinePath(
+internal fun DrawScope.drawLines(lines: List<List<Sample>>, x: (Long) -> Float, y: (Float) -> Float, color: Color) {
+    for (line in lines) {
+        // A reading between two gaps has nothing to be joined to.
+        if (line.size == 1) {
+            drawCircle(color, radius = LINE_WIDTH.toPx(), center = Offset(x(line[0].timeMs), y(line[0].value)))
+        } else {
+            drawLinePath(line, x, y, color)
+        }
+    }
+}
+
+private fun DrawScope.drawLinePath(
     samples: List<Sample>,
     x: (Long) -> Float,
     y: (Float) -> Float,
@@ -349,12 +389,6 @@ internal fun DrawScope.drawLinePath(
 internal fun DrawScope.drawEndDot(center: Offset, color: Color, ringColor: Color) {
     drawCircle(ringColor, radius = DOT_RADIUS.toPx() + DOT_RING.toPx(), center = center)
     drawCircle(color, radius = DOT_RADIUS.toPx(), center = center)
-}
-
-private fun List<Sample>.visibleIn(windowMs: Long): List<Sample> {
-    val last = lastOrNull() ?: return emptyList()
-    val cutoff = last.timeMs - windowMs
-    return dropWhile { it.timeMs < cutoff }
 }
 
 @Composable

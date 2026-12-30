@@ -114,14 +114,7 @@ fun TripLineChart(
         }
 
         clipRect(plot.left - DOT_RADIUS.toPx(), 0f, size.width, plot.bottom + DOT_RADIUS.toPx()) {
-            for (line in lines) {
-                // A reading between two gaps has nothing to be joined to.
-                if (line.size == 1) {
-                    drawCircle(colors.primary, radius = LINE_WIDTH.toPx(), center = Offset(x(line[0].timeMs), y(line[0].value)))
-                } else {
-                    drawLinePath(line, ::x, ::y, colors.primary)
-                }
-            }
+            drawLines(lines, ::x, ::y, colors.primary)
         }
 
         scrubX?.let { touchX ->

@@ -806,8 +806,8 @@ class CarScanner(private val app: Application) {
             // Not the trip's: the Live tab also polls without one, and maybe other values.
             val silence = CarSilence()
             val carTileReader = LiveSignalReader(SystemClock::elapsedRealtime) { session.readSignals(it) }
-            // Read by an earlier run of this loop, maybe long ago.
-            _state.update { state -> state.copy(live = state.live - carTiles().map { it.pid }.toSet()) }
+            // Read by an earlier run of this loop, maybe long ago: not what the car says now.
+            _state.update { it.copy(live = emptyMap()) }
             try {
                 while (isActive) {
                     // Re-read every round so showing/hiding a value takes effect immediately.
@@ -843,8 +843,9 @@ class CarScanner(private val app: Application) {
                             var history = state.history
                             for (pid in shown) {
                                 val value = values[pid.pid]
+                                val afterGap = state.live[pid.pid]?.available != true
                                 live = live + (pid.pid to (value?.let(::liveReading) ?: LiveReading("—", "", available = false)))
-                                value?.value?.let { history = history.withSample(pid.pid, Sample(now, it.toFloat())) }
+                                value?.value?.let { history = history.withSample(pid.pid, Sample(now, it.toFloat(), afterGap)) }
                             }
                             state.copy(live = live, history = history)
                         }
@@ -909,9 +910,10 @@ class CarScanner(private val app: Application) {
             var history = state.history
             for (tile in shown) {
                 val reading = round.readings[tile.pid] ?: continue // not asked yet
+                val afterGap = state.live[tile.pid]?.available != true
                 live = live + (tile.pid to (reading.text?.let { LiveReading(it, tile.unit) } ?: LiveReading("—", "", available = false)))
                 val number = reading.number?.takeIf { tile.pid in round.justRead } ?: continue
-                history = history.withSample(tile.pid, Sample(now, number.toFloat()))
+                history = history.withSample(tile.pid, Sample(now, number.toFloat(), afterGap))
             }
             state.copy(live = live, history = history)
         }

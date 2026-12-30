@@ -8,8 +8,11 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** One live-data point. [timeMs] is a monotonic clock (elapsedRealtime). */
-data class Sample(val timeMs: Long, val value: Float)
+/**
+ * One live-data point. [timeMs] is a monotonic clock (elapsedRealtime). [afterGap]: the value wasn't read for a while
+ * before it, because the car didn't answer or nobody asked; nothing is known about that time.
+ */
+data class Sample(val timeMs: Long, val value: Float, val afterGap: Boolean = false)
 
 data class AxisTicks(val values: List<Double>, val step: Double) {
     val min: Double get() = values.first()
@@ -75,6 +78,16 @@ object ChartMath {
         val shortest = durationMs / 1000.0 / maxLabels.coerceAtLeast(1)
         return TIME_STEPS.firstOrNull { it >= shortest } ?: (ceil(shortest / DAY).toLong() * DAY)
     }
+
+    /** [samples] as the lines to draw, none of them across a gap. */
+    fun lines(samples: List<Sample>): List<List<Sample>> {
+        val starts = samples.indices.filter { it == 0 || samples[it].afterGap }
+        return starts.mapIndexed { i, start -> samples.subList(start, starts.getOrElse(i + 1) { samples.size }) }
+    }
+
+    /** The [samples] of the last [windowMs] before [nowMs]. */
+    fun visible(samples: List<Sample>, nowMs: Long, windowMs: Long): List<Sample> =
+        samples.dropWhile { it.timeMs < nowMs - windowMs }
 
     /**
      * The sample to show for a touch at [timeMs]: the closest one of the line that is there. Beside the
