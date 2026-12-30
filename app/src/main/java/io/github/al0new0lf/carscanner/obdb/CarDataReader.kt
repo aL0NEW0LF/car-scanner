@@ -1,10 +1,13 @@
 package io.github.al0new0lf.carscanner.obdb
 
+import io.github.al0new0lf.obd.AdapterErrorException
 import io.github.al0new0lf.obd.LongReplyException
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.NegativeResponseException
 import io.github.al0new0lf.obd.NoDataException
 import io.github.al0new0lf.obd.ObdClient
+import io.github.al0new0lf.obd.ObdException
+import io.github.al0new0lf.obd.ObdTimeoutException
 import io.github.al0new0lf.obd.UnsupportedAddressException
 import io.github.al0new0lf.obd.signalsets.Signal
 import io.github.al0new0lf.obd.signalsets.SignalCommand
@@ -86,7 +89,8 @@ class CarDataMemory {
 /**
  * How a read went: requests answered, refused by a module, refused for the moment ([notNow]), left
  * without an answer, and skipped; not possible with this adapter ([unsupported]), answered with more than it
- * can receive ([tooLong]), and left out before the read because they are [forAnotherBus].
+ * can receive ([tooLong]), and left out before the read because they are [forAnotherBus]. Those that [failed] got an
+ * error of the adapter, or a reply that isn't to them.
  */
 data class CarDataSummary(
     val answered: Int,
@@ -97,6 +101,7 @@ data class CarDataSummary(
     val unsupported: Int = 0,
     val tooLong: Int = 0,
     val forAnotherBus: Int = 0,
+    val failed: Int = 0,
 )
 
 private const val BUSY = 0x21
@@ -110,6 +115,9 @@ private val NegativeResponseException.isTemporary: Boolean
 
 private val BUSY_WAIT = 200.milliseconds
 
+/** An adapter that left so many replies in a row unfinished isn't working any more. Each takes seconds. */
+private const val MAX_TIMEOUTS_IN_A_ROW = 3
+
 /**
  * Sends each of [commands] and reports the values of every command that answered through [onValues],
  * as they come. Reading only: [readSignals] sends nothing but read requests and changes to sessions for
@@ -119,11 +127,11 @@ private val BUSY_WAIT = 200.milliseconds
  * read. One that refuses a request is still asked the others, and isn't asked that one again during this
  * connection (see [memory]), unless it only refused for the moment.
  *
- * Some adapters can't send to every kind of address: the others are still read.
+ * Some adapters can't send to every kind of address, or receive every reply: the others are still read.
  *
  * @throws IllegalStateException if one of [commands] is for another kind of bus than the car's.
- * @throws io.github.al0new0lf.obd.ObdException for anything else that stops the read, e.g. a lost
- *   connection or an adapter that refuses the commands needed to address any of the modules.
+ * @throws io.github.al0new0lf.obd.ObdException for anything else that stops the read, e.g. a lost connection or an
+ *   adapter that no longer finishes its replies, or if no request got further than the adapter: why the last didn't.
  */
 suspend fun readCarData(
     client: ObdClient,
@@ -139,7 +147,10 @@ suspend fun readCarData(
     var skipped = 0
     var unsupported = 0
     var tooLong = 0
+    var failed = 0
+    var timeouts = 0
     var whyUnsupported: UnsupportedAddressException? = null
+    var whyFailed: ObdException? = null
     val missing = mutableSetOf<ModuleAddress>()
     val unreachable = mutableSetOf<ModuleAddress>()
     commands.forEachIndexed { index, command ->
@@ -149,6 +160,8 @@ suspend fun readCarData(
         } else if (address in unreachable) {
             unsupported++
         } else {
+            val timeoutsBefore = timeouts
+            timeouts = 0
             try {
                 val shown = command.shownSignals().toSet()
                 val values = client.readPatiently(command, memory).filter { it.signal in shown }
@@ -181,6 +194,14 @@ suspend fun readCarData(
             } catch (_: LongReplyException) {
                 tooLong++
                 memory.answered(address)
+            } catch (e: AdapterErrorException) {
+                failed++
+                whyFailed = e
+            } catch (e: ObdTimeoutException) {
+                timeouts = timeoutsBefore + 1
+                if (timeouts == MAX_TIMEOUTS_IN_A_ROW) throw e
+                failed++
+                whyFailed = e
             } catch (e: NegativeResponseException) {
                 memory.answered(address)
                 if (e.isTemporary) {
@@ -193,9 +214,9 @@ suspend fun readCarData(
         }
         onProgress(index + 1, commands.size)
     }
-    // Nothing but that: say what the adapter refused.
-    whyUnsupported?.let { if (unsupported == commands.size) throw it }
-    return CarDataSummary(answered, refused, notNow, noAnswer, skipped, unsupported, tooLong)
+    // Nothing but that: say what the adapter refused, or what went wrong.
+    if (unsupported + failed == commands.size) (whyFailed ?: whyUnsupported)?.let { throw it }
+    return CarDataSummary(answered, refused, notNow, noAnswer, skipped, unsupported, tooLong, failed = failed)
 }
 
 private fun CarDataMemory.answered(module: ModuleAddress) {
@@ -203,13 +224,15 @@ private fun CarDataMemory.answered(module: ModuleAddress) {
     silentModules -= module
 }
 
-/** Asks a second time if the module is busy or stays silent: a single reply can get lost. */
+/** Asks a second time if the module is busy or stays silent, or the reply is damaged: a single one can get lost. */
 private suspend fun ObdClient.readPatiently(command: SignalCommand, memory: CarDataMemory): List<SignalValue> {
     // It was already asked twice in an earlier read.
     if (command.address in memory.silentModules) return readSignals(command)
     try {
         return readSignals(command)
     } catch (_: NoDataException) {
+    } catch (e: AdapterErrorException) {
+        if (e is LongReplyException || e is UnsupportedAddressException) throw e
     } catch (e: NegativeResponseException) {
         if (e.code != BUSY) throw e
         // Even if it stays silent now, it is there.

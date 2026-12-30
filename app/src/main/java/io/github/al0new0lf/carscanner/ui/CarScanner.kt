@@ -1821,6 +1821,7 @@ internal fun carDataSummaryText(summary: CarDataSummary, values: Int): UiText = 
         if (summary.refused > 0) add(uiPlural(R.plurals.msg_car_data_refused, summary.refused))
         if (summary.notNow > 0) add(uiPlural(R.plurals.msg_car_data_not_now, summary.notNow))
         if (summary.noAnswer > 0) add(uiPlural(R.plurals.msg_car_data_no_answer, summary.noAnswer))
+        if (summary.failed > 0) add(uiPlural(R.plurals.msg_car_data_failed, summary.failed))
         if (summary.skipped > 0) add(uiPlural(R.plurals.msg_car_data_skipped, summary.skipped))
         if (summary.unsupported > 0) add(uiPlural(R.plurals.addressing_car_data_unsupported, summary.unsupported))
         if (summary.tooLong > 0) add(uiPlural(R.plurals.addressing_car_data_too_long, summary.tooLong))
