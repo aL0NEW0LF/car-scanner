@@ -1039,7 +1039,7 @@ class CarScanner(private val app: Application) {
         scope.launch {
             val message = try {
                 withContext(Dispatchers.IO) {
-                    writeDocument({ app.contentResolver.openOutputStream(destination) }) { out ->
+                    writeDocument({ mode -> app.contentResolver.openOutputStream(destination, mode) }) { out ->
                         trip.inputStream().use { it.copyTo(out) }
                     }
                 }
@@ -1070,7 +1070,7 @@ class CarScanner(private val app: Application) {
             val message = try {
                 val text = maskedSessionLog(attempt, recorder)
                 withContext(Dispatchers.IO) {
-                    writeDocument({ app.contentResolver.openOutputStream(destination) }) { it.write(text.toByteArray()) }
+                    writeDocument({ mode -> app.contentResolver.openOutputStream(destination, mode) }) { it.write(text.toByteArray()) }
                 }
                 uiText(R.string.msg_session_log_saved)
             } catch (e: IOException) {
