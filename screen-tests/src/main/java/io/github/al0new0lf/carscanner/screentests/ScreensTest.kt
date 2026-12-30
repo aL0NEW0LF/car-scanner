@@ -18,6 +18,14 @@ class ScreensTest {
             waitForText("Not connected", timeoutMs = 60_000)
         }
 
+        step("Connect: a failure shows, although the adapter was at the end of the page") {
+            val demo = "Demo · ignition off"
+            scrollTo(demo)
+            tap(demo)
+            waitForText("Connection failed", timeoutMs = 60_000)
+            waitForText("The adapter works, but the car didn't answer.*")
+        }
+
         step("Connect to the demo car") {
             val demo = "Demo · Ibiza 1\\.2 engine running"
             scrollTo(demo)
