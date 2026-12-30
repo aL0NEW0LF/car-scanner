@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="check_confirmed_codes">
+        <item quantity="zero">%1$s رمز عطل مؤكَّد</item>
+        <item quantity="one">رمز عطل مؤكَّد واحد</item>
+        <item quantity="two">رمزا عطل مؤكَّدان</item>
+        <item quantity="few">%1$s رموز أعطال مؤكَّدة</item>
+        <item quantity="many">%1$s رمز عطل مؤكَّدًا</item>
+        <item quantity="other">%1$s رمز عطل مؤكَّد</item>
+    </plurals>
+    <string name="check_confirmed_codes_detail">مُدرَج ضمن الرموز المعلَّقة، لكن إحدى وحدات التحكم في السيارة أكّدته بالفعل: %1$s</string>
+    <string name="check_pending_unsure_detail">ظهر في هذه الرحلة أو في التي قبلها، وربما تأكّد بالفعل، إذ تعذّرت قراءة كل الرموز المخزَّنة: %1$s</string>
+</resources>

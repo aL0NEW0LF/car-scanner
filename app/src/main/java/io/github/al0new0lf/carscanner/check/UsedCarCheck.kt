@@ -158,13 +158,7 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
     }
 
     if (codes.pending.isNotEmpty()) {
-        add(
-            Finding(
-                if (codes.pending.any(r::isActive)) Severity.Problem else Severity.Caution,
-                uiPlural(R.plurals.check_pending_codes, codes.pending.size),
-                uiText(R.string.check_pending_detail, r.describeObdCodes(codes.pending)),
-            ),
-        )
+        addAll(pendingFindings(r))
     } else if (!codes.pendingKnown && codes.missing.none { it.service == PENDING_CODES }) {
         add(notRead(uiText(R.string.check_pending_unknown_title), uiText(R.string.check_pending_unknown_detail)))
     }

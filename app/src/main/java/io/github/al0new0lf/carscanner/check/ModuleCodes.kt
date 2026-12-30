@@ -40,6 +40,9 @@ private val DtcStatus.active: Boolean get() = testFailed || warningIndicator
 /** Whether a module says that [code], one of the OBD ones, is failing now or lights a warning lamp. */
 internal fun UsedCarReadings.isActive(code: String): Boolean = modulesWith(code).any { (_, status) -> status.active }
 
+/** Whether a module says that [code], one of the OBD ones, is confirmed there. */
+internal fun UsedCarReadings.isConfirmed(code: String): Boolean = modulesWith(code).any { (_, status) -> status.confirmed }
+
 /** OBD codes with their descriptions, and what the module scan adds: "P0730 Incorrect gear ratio (GEARBOX: Failing now, Stored)". */
 internal fun UsedCarReadings.describeObdCodes(codes: List<String>): UiText = codeList(
     codes.map { code ->
