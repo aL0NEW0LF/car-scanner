@@ -79,7 +79,7 @@ internal suspend fun ObdClient.clearDiagnostics(onClear: (TypedClear) -> Unit, o
     return try {
         // If nobody confirmed it, the car may have done it, with only its reply lost: the codes read now tell.
         val message = message(R.string.msg_codes_cleared, R.string.ecus_clear_partly, R.string.msg_codes_clear_unconfirmed)
-        if (unconfirmed?.nothingAnswered == true) readAfterSilence(message) else readDiagnostics(message)
+        if (unconfirmed?.carMayBeAsleep == true) readAfterSilence(message) else readDiagnostics(message)
     } catch (_: ConnectionLostException) {
         onConnectionLost()
         DtcState(
@@ -99,14 +99,14 @@ private suspend fun ObdClient.readAfterSilence(message: UiText): DtcState {
     try {
         return readDiagnostics(message)
     } catch (e: ObdException) {
-        if (!e.nothingAnswered) throw e
+        if (!e.carMayBeAsleep) throw e
     }
     delay(CLEARING_TIME)
     return try {
         readDiagnostics(message)
     } catch (e: ObdException) {
         // A car that still says how many codes it has isn't asleep.
-        if (!e.nothingAnswered || readReadiness() != null) throw e
+        if (!e.carMayBeAsleep || readReadiness() != null) throw e
         DtcState(message = uiText(R.string.clear_car_silent))
     }
 }

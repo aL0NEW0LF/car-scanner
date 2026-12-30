@@ -155,8 +155,10 @@
     <string name="msg_car_refused_a_request">La voiture a refusé une requête : %1$s</string>
     <!-- %1$s: one of the msg_reason_ texts. -->
     <string name="msg_request_failed">Une requête à la voiture a échoué : %1$s</string>
+    <string name="msg_request_failed_ignition">La voiture n’est pas joignable\u00A0: %1$s. Le contact est probablement coupé\u00A0: mettez-le (ou démarrez le moteur) et réessayez.</string>
     <string name="msg_modules_none_answered">Aucun calculateur n’a répondu. Vérifiez que le contact est mis. Les calculateurs hors des adresses standard doivent avoir leur paire d’adresses ajoutée ci-dessous.</string>
     <string name="msg_modules_not_checked">Les adresses n’ont pas pu être vérifiées\u00A0: l’adaptateur a renvoyé des erreurs ou des réponses incomplètes. Déconnectez-vous, débranchez l’adaptateur, rebranchez-le et relancez la recherche.</string>
+    <string name="msg_modules_ignition">Les adresses n’ont pas pu être vérifiées\u00A0: %1$s. Le contact est probablement coupé\u00A0: mettez-le et relancez la recherche. S’il est mis, déconnectez-vous, débranchez l’adaptateur, rebranchez-le et relancez la recherche.</string>
     <string name="msg_scan_stopped">Recherche arrêtée.</string>
     <string name="msg_module_scan_needs_can">La recherche de calculateurs nécessite une voiture qui utilise le CAN pour l’OBD (la plupart des voitures depuis 2008 environ). Cette voiture utilise un autre protocole.</string>
     <string name="msg_definitions_need_can">Ces définitions sont prévues pour des voitures dont le bus de données est d’un autre type que celui-ci. Vérifiez la voiture et l’année-modèle choisies ci-dessus.</string>

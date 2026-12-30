@@ -29,6 +29,15 @@ internal val ObdException.nothingAnswered: Boolean
     get() = this is NoDataException || (this is AdapterErrorException && "UNABLE TO CONNECT" in reply)
 
 /**
+ * On a connection where the car has answered before: it probably fell asleep. With the ignition off, no module is
+ * awake to acknowledge a CAN frame or to answer the start of a K-line connection, and the adapter says so in these words.
+ */
+internal val ObdException.carMayBeAsleep: Boolean
+    get() = nothingAnswered || (this is AdapterErrorException && NOBODY_THERE.containsMatchIn(reply))
+
+private val NOBODY_THERE = Regex("CAN ERROR|BUS INIT:.*ERROR")
+
+/**
  * True if every attempt fits a car that is asleep. With the ignition off no module is awake to
  * acknowledge a frame, which the adapter may report as `CAN ERROR` on a fixed protocol; that only
  * counts as silence if the automatic search heard nothing either.
@@ -85,7 +94,7 @@ private fun refusalReason(code: Int): UiText = uiText(
  */
 fun requestFailedMessage(e: ObdException, @StringRes refused: Int): UiText = when (e) {
     is NegativeResponseException -> uiText(refused, failureReason(e))
-    else -> uiText(R.string.msg_request_failed, failureReason(e))
+    else -> uiText(if (e.carMayBeAsleep) R.string.msg_request_failed_ignition else R.string.msg_request_failed, failureReason(e))
 }
 
 /** The same for a command typed on the Console tab, which may be for the adapter only. */
@@ -100,7 +109,7 @@ fun consoleFailedMessage(e: ObdException): UiText = when (e) {
  */
 fun moduleRequestFailedMessage(e: ObdException, @StringRes refused: Int): UiText = when {
     e is AdapterErrorException && e.command.startsWith("AT") && "?" in e.reply -> uiText(refused, e.message.orEmpty())
-    else -> uiText(R.string.msg_request_failed, failureReason(e))
+    else -> uiText(if (e.carMayBeAsleep) R.string.msg_request_failed_ignition else R.string.msg_request_failed, failureReason(e))
 }
 
 /** The message for a connection that found the adapter but not the car. */
@@ -156,7 +165,10 @@ fun groupByReason(unanswered: List<UnansweredModule>): List<UnansweredGroup> =
 fun moduleScanMessage(report: ModuleScanReport, forAnotherBus: List<ModuleAddress> = emptyList()): UiText? {
     val result = when {
         report.found.isNotEmpty() -> null
-        report.unanswered.isNotEmpty() && report.unanswered.all { it.notChecked } -> uiText(R.string.msg_modules_not_checked)
+        report.unanswered.isNotEmpty() && report.unanswered.all { it.notChecked } -> {
+            val errors = report.unanswered.flatMap { it.attempts }
+            if (errors.all { it.carMayBeAsleep }) uiText(R.string.msg_modules_ignition, reasons(errors)) else uiText(R.string.msg_modules_not_checked)
+        }
         else -> uiText(R.string.msg_modules_none_answered)
     }
     if (forAnotherBus.isEmpty()) return result

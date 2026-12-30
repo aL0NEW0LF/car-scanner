@@ -147,7 +147,7 @@ class MonitorTestsReaderTest {
     @Test
     fun aFailedRequestIsReported() = runTest {
         val client = connected()
-        adapter.replies["0600"] = "CAN ERROR"
+        adapter.replies["0600"] = "BUFFER FULL"
         reader().read(client)
         advanceUntilIdle()
 

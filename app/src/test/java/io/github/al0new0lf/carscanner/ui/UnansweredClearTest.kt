@@ -103,7 +103,7 @@ class UnansweredClearTest {
 
     @Test
     fun onlyACarThatStaysSilentMayBeAsleep() = runTest {
-        for (reply in listOf("NO DATA", "UNABLE TO CONNECT")) {
+        for (reply in listOf("NO DATA", "UNABLE TO CONNECT", "CAN ERROR")) {
             val client = connected()
             adapter.fallAsleep(reply)
             val state = client.clear()
@@ -111,7 +111,7 @@ class UnansweredClearTest {
             assertEquals(silent, state.message!!.inEnglish())
             assertSentOnce()
         }
-        assertEquals(listOf(false, false), clears.map { it.confirmed })
+        assertEquals(listOf(false, false, false), clears.map { it.confirmed })
         assertEquals(0, connectionsLost)
     }
 

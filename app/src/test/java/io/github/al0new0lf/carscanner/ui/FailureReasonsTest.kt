@@ -24,7 +24,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -81,7 +83,8 @@ class FailureReasonsTest {
         )
         assertEquals("A request to the car failed: the adapter didn't finish its reply", message(ObdTimeoutException("03")))
         assertEquals(
-            "A request to the car failed: the adapter replied \"CAN ERROR\"",
+            "The car can't be reached: the adapter replied \"CAN ERROR\". The ignition is probably off: turn it ON " +
+                "(or start the engine) and retry.",
             message(AdapterErrorException("03", "CAN ERROR")),
         )
     }
@@ -100,7 +103,8 @@ class FailureReasonsTest {
             message(AdapterErrorException("ATSH7E0", "STOPPED")),
         )
         assertEquals(
-            "A request to the car failed: the adapter replied \"CAN ERROR\"",
+            "The car can't be reached: the adapter replied \"CAN ERROR\". The ignition is probably off: turn it ON " +
+                "(or start the engine) and retry.",
             message(AdapterErrorException("22F190", "CAN ERROR")),
         )
         // Not a command to address a module, but the request itself.
@@ -195,6 +199,24 @@ class FailureReasonsTest {
         )
         assertEquals(listOf("no answer", "the adapter didn't finish its reply, no answer"), groups.map { it.reason.inEnglish() })
         assertEquals(listOf(listOf("7E1/7E9", "7E3/7EB"), listOf("7E2/7EA")), groups.map { g -> g.addresses.map(::formatModuleAddress) })
+    }
+
+    /** It answered when the app connected: unplugging the adapter doesn't wake it. */
+    @Test
+    fun anIgnitionSwitchedOffLaterIsNotBlamedOnTheAdapter() {
+        val canError = AdapterErrorException("3E00", "CAN ERROR")
+        val asleep = List(3) { unanswered(0x7E0 + it, canError, canError) }
+        assertEquals(
+            "The addresses couldn't be checked: the adapter replied \"CAN ERROR\". The ignition is probably off: turn it ON and " +
+                "scan again. If it is on, disconnect, unplug the adapter, plug it back in and scan again.",
+            moduleScanMessage(ModuleScanReport(emptyList(), asleep))!!.inEnglish(),
+        )
+        for (reply in listOf("BUS INIT: ...ERROR", "BUS INIT: ERROR", "UNABLE TO CONNECT", "CAN ERROR")) {
+            assertTrue(reply, AdapterErrorException("03", reply).carMayBeAsleep)
+        }
+        for (reply in listOf("STOPPED", "BUFFER FULL", "BUS INIT: OK", "?", "DATA ERROR")) {
+            assertFalse(reply, AdapterErrorException("03", reply).carMayBeAsleep)
+        }
     }
 
     @Test
