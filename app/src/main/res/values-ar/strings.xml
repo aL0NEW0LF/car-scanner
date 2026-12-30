@@ -49,7 +49,7 @@
     <string name="monitor_heated_catalyst">المحفِّز المسخَّن</string>
     <string name="monitor_evap">نظام التبخير (EVAP)</string>
     <string name="monitor_secondary_air">نظام الهواء الثانوي</string>
-    <string name="monitor_ac_refrigerant">غاز التكييف</string>
+    <string name="monitor_ac_refrigerant">مرشِّح جسيمات البنزين (GPF) أو غاز التكييف</string>
     <string name="monitor_oxygen_sensor">حساس الأكسجين</string>
     <string name="monitor_oxygen_sensor_heater">سخّان حساس الأكسجين</string>
     <string name="monitor_egr_vvt">نظام EGR / VVT</string>
@@ -129,6 +129,11 @@
     <string name="msg_reason_dropped_again">انقطع الاتصال مرة أخرى</string>
     <string name="msg_reason_connection_lost">انقطع الاتصال بالمحوّل</string>
     <string name="msg_reason_local_network_blocked">يحظر Android الاتصال (إذن «الأجهزة المجاورة» غير ممنوح)</string>
+    <string name="msg_reason_no_wifi">الهاتف غير متصل بشبكة Wi-Fi</string>
+    <string name="msg_reason_adapter_unreachable">تعذّر الوصول إلى المحوّل</string>
+    <string name="msg_reason_not_an_adapter">لا يبدو أنه محوّل ELM327</string>
+    <string name="msg_reason_needs_pairing">يجب إقرانه بالهاتف أولًا</string>
+    <string name="msg_reason_bluetooth_error">خطأ Bluetooth رقم %1$s</string>
     <string name="msg_trip_start_failed">تعذّر بدء التسجيل: %1$s</string>
     <string name="msg_trip_write_failed">توقف التسجيل: %1$s</string>
     <string name="msg_trip_connection_not_restored">انقطع الاتصال بالمحوّل وتعذّرت استعادته.</string>

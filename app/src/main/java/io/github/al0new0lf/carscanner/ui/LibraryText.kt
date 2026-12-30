@@ -1,11 +1,12 @@
 package io.github.al0new0lf.carscanner.ui
 
 import io.github.al0new0lf.carscanner.R
+import io.github.al0new0lf.carscanner.obd.DASHBOARD_PIDS
 import io.github.al0new0lf.obd.simulator.DemoScenario
 
 /*
- * The OBD library speaks English: its readiness monitor names, connection steps and reasons for not
- * sending a typed command are fixed texts.
+ * The OBD library speaks English: its readiness monitor names, code systems, value names, connection steps and
+ * reasons for not sending a typed command or not connecting are fixed texts.
  * They are matched here to translated resources; a text the app doesn't know yet (a newer library)
  * is shown as the library wrote it.
  */
@@ -31,6 +32,81 @@ private val MONITORS = mapOf(
 
 /** A readiness monitor's name ([io.github.al0new0lf.obd.Monitor.name]) in the user's language. */
 fun monitorLabel(name: String): UiText = MONITORS[name]?.let { uiText(it) } ?: rawText(name)
+
+private val CODE_SYSTEMS = mapOf(
+    "Powertrain · manufacturer-specific" to R.string.code_system_manufacturer,
+    "Powertrain · cylinder deactivation" to R.string.code_system_cylinder_deactivation,
+    "Powertrain · fuel, air or emissions" to R.string.code_system_fuel_air_emissions,
+    "Fuel and air metering" to R.string.code_system_fuel_air,
+    "Ignition system or misfire" to R.string.code_system_ignition,
+    "Auxiliary emission controls" to R.string.code_system_emissions,
+    "Vehicle speed, idle control and auxiliary inputs" to R.string.code_system_speed_idle,
+    "Auxiliary inputs" to R.string.code_system_auxiliary_inputs,
+    "Computer and output circuits" to R.string.code_system_computer,
+    "Transmission" to R.string.code_system_transmission,
+    "Hybrid propulsion" to R.string.code_system_hybrid,
+    "Powertrain" to R.string.code_system_powertrain,
+    "Chassis (ABS, steering, suspension)" to R.string.code_system_chassis,
+    "Body (airbag, comfort, lighting)" to R.string.code_system_body,
+    "Network communication" to R.string.code_system_network,
+    "Unknown" to R.string.code_system_unknown,
+)
+
+/** The part of the car a fault code is about ([io.github.al0new0lf.obd.DtcInfo.system]), in the user's language. */
+fun codeSystemLabel(system: String): UiText = CODE_SYSTEMS[system]?.let { uiText(it) } ?: rawText(system)
+
+/** Names of the values that a freeze frame can have; the Live tab has the others. */
+private val FRAME_NAMES = mapOf(
+    0x03 to R.string.frame_fuel_system,
+    0x08 to R.string.frame_short_fuel_trim_b2,
+    0x09 to R.string.frame_long_fuel_trim_b2,
+    0x0A to R.string.frame_fuel_pressure,
+    0x21 to R.string.frame_distance_light_on,
+    0x22 to R.string.frame_rail_pressure_relative,
+    0x23 to R.string.frame_rail_pressure,
+    0x2C to R.string.frame_commanded_egr,
+    0x30 to R.string.frame_warm_ups,
+    0x31 to R.string.frame_distance_since_clear,
+    0x3C to R.string.frame_catalyst_temp,
+    0x43 to R.string.frame_absolute_load,
+    0x44 to R.string.frame_commanded_lambda,
+    0x45 to R.string.frame_relative_throttle,
+    0x47 to R.string.frame_throttle_b,
+    0x49 to R.string.frame_pedal_d,
+    0x4A to R.string.frame_pedal_e,
+    0x4C to R.string.frame_commanded_throttle,
+    0x4D to R.string.frame_time_light_on,
+    0x4E to R.string.frame_time_since_clear,
+    0x52 to R.string.frame_ethanol,
+    0x5A to R.string.frame_relative_pedal,
+    0x5E to R.string.frame_fuel_rate,
+)
+
+/** The name of a value of a freeze frame, as on the Live tab if it has it. [name] is the library's. */
+fun pidLabel(pid: Int, name: String): UiText =
+    DASHBOARD_PIDS.firstOrNull { it.pid == pid }?.title ?: FRAME_NAMES[pid]?.let { uiText(it) } ?: rawText(name)
+
+private val FUEL_SYSTEM_STATES = mapOf(
+    "Not reported" to R.string.fuel_system_not_reported,
+    "Open loop: engine still cold" to R.string.fuel_system_open_cold,
+    "Closed loop (normal, using O2 sensor)" to R.string.fuel_system_closed,
+    "Open loop: load or deceleration" to R.string.fuel_system_open_load,
+    "Open loop: system fault" to R.string.fuel_system_open_fault,
+    "Closed loop with a fault in the feedback (O2 sensor)" to R.string.fuel_system_closed_fault,
+)
+
+/** A value that is a state, not a number: the fuel system's ([io.github.al0new0lf.obd.Pids.fuelSystemStatus]). */
+fun stateText(text: String): UiText = FUEL_SYSTEM_STATES[text]?.let { uiText(it) } ?: rawText(text)
+
+private val STATUS = Regex("""\(status (\d+)\)""")
+
+/** Why [io.github.al0new0lf.obd.android.BleConnector] couldn't connect, as part of a sentence. */
+fun bleFailureReason(message: String): UiText = when {
+    "no serial service" in message -> uiText(R.string.msg_reason_not_an_adapter)
+    "has to be paired" in message -> uiText(R.string.msg_reason_needs_pairing)
+    else -> STATUS.find(message)?.let { uiText(R.string.msg_reason_bluetooth_error, it.groupValues[1]) }
+        ?: uiText(R.string.msg_reason_adapter_unreachable)
+}
 
 private val STEPS = mapOf(
     "Opening connection…" to R.string.step_opening,

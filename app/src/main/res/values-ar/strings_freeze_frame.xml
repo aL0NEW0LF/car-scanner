@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="frame_fuel_system">نظام الوقود</string>
+    <string name="frame_short_fuel_trim_b2">تصحيح الوقود القصير B2</string>
+    <string name="frame_long_fuel_trim_b2">تصحيح الوقود الطويل B2</string>
+    <string name="frame_fuel_pressure">ضغط الوقود</string>
+    <string name="frame_distance_light_on">المسافة مع إضاءة ضوء فحص المحرك</string>
+    <string name="frame_rail_pressure_relative">ضغط سكة الوقود (نسبي)</string>
+    <string name="frame_rail_pressure">ضغط سكة الوقود</string>
+    <string name="frame_commanded_egr">EGR المطلوب</string>
+    <string name="frame_warm_ups">دورات التسخين منذ مسح الرموز</string>
+    <string name="frame_distance_since_clear">المسافة منذ مسح الرموز</string>
+    <string name="frame_catalyst_temp">حرارة المحفّز B1S1</string>
+    <string name="frame_absolute_load">الحمل المطلق</string>
+    <string name="frame_commanded_lambda">لامدا المطلوبة</string>
+    <string name="frame_relative_throttle">الخانق (نسبي)</string>
+    <string name="frame_throttle_b">الخانق، الحساس B</string>
+    <string name="frame_pedal_d">دواسة الوقود D</string>
+    <string name="frame_pedal_e">دواسة الوقود E</string>
+    <string name="frame_commanded_throttle">الخانق المطلوب</string>
+    <string name="frame_time_light_on">الوقت مع إضاءة ضوء فحص المحرك</string>
+    <string name="frame_time_since_clear">الوقت منذ مسح الرموز</string>
+    <string name="frame_ethanol">الإيثانول</string>
+    <string name="frame_relative_pedal">دواسة الوقود (نسبي)</string>
+    <string name="frame_fuel_rate">معدل استهلاك الوقود</string>
+    <string name="fuel_system_not_reported">غير مُبلَّغ عنه</string>
+    <string name="fuel_system_open_cold">حلقة مفتوحة: المحرك لا يزال باردًا</string>
+    <string name="fuel_system_closed">حلقة مغلقة (طبيعي، باستخدام حساس الأكسجين)</string>
+    <string name="fuel_system_open_load">حلقة مفتوحة: حمل أو تباطؤ</string>
+    <string name="fuel_system_open_fault">حلقة مفتوحة: عطل في النظام</string>
+    <string name="fuel_system_closed_fault">حلقة مغلقة مع خلل في القياس (حساس الأكسجين)</string>
+</resources>

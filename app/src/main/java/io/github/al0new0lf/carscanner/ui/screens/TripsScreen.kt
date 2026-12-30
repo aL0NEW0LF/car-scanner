@@ -38,12 +38,12 @@ import androidx.core.content.FileProvider
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.trip.TripSummary
 import io.github.al0new0lf.carscanner.ui.RecordingState
+import io.github.al0new0lf.carscanner.ui.asString
+import io.github.al0new0lf.carscanner.ui.fileSize
 import io.github.al0new0lf.carscanner.ui.formatDuration
-import io.github.al0new0lf.carscanner.ui.ltr
 import java.io.File
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 
 @Composable
 fun TripsScreen(
@@ -136,7 +136,7 @@ private fun TripCard(
             val details = buildList {
                 trip.durationSec?.let { add(formatDuration(it)) }
                 add(rows)
-                add(ltr(formatFileSize(trip.sizeBytes)))
+                add(fileSize(trip.sizeBytes).asString())
             }.joinToString(" · ")
             Text(
                 if (isRecording) stringResource(R.string.trips_recording_details, details) else details,
@@ -167,19 +167,6 @@ internal fun tripTitle(trip: TripSummary): String {
     val locale = LocalConfiguration.current.locales[0]
     val format = remember(locale) { TITLE_FORMAT.withLocale(locale) }
     return trip.startedAt?.format(format) ?: trip.file.nameWithoutExtension
-}
-
-// Not Formatter.formatShortFileSize: in Arabic it would switch to Arabic-Indic digits, and values
-// keep 0-9 digits and "." decimals in every language, like the gauges.
-private fun formatFileSize(bytes: Long): String {
-    fun scaled(value: Double, unit: String) =
-        String.format(Locale.ROOT, if (value < 10) "%.1f %s" else "%.0f %s", value, unit)
-    return when {
-        bytes < 1_000 -> "$bytes B"
-        bytes < 1_000_000 -> scaled(bytes / 1e3, "kB")
-        bytes < 1_000_000_000 -> scaled(bytes / 1e6, "MB")
-        else -> scaled(bytes / 1e9, "GB")
-    }
 }
 
 /** Opens the share sheet (Gmail, Drive, Files…) with the CSV attached. */

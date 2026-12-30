@@ -57,19 +57,19 @@
     <string name="codes_no_self_tests_detail">ضوء فحص المحرك مطفأ، لكن من دون اختبارات ذاتية لا شيء هنا يُبيّن هل السيارة جاهزة للفحص الفني.</string>
     <string name="codes_since_clear">منذ آخر مسح للرموز: %1$s</string>
     <plurals name="codes_warm_ups">
-        <item quantity="zero">لا دورات إحماء</item>
-        <item quantity="one">دورة إحماء واحدة</item>
-        <item quantity="two">دورتا إحماء</item>
-        <item quantity="few">%1$s دورات إحماء</item>
-        <item quantity="many">%1$s دورة إحماء</item>
-        <item quantity="other">%1$s دورة إحماء</item>
+        <item quantity="zero">لا دورات تسخين</item>
+        <item quantity="one">دورة تسخين واحدة</item>
+        <item quantity="two">دورتا تسخين</item>
+        <item quantity="few">%1$s دورات تسخين</item>
+        <item quantity="many">%1$s دورة تسخين</item>
+        <item quantity="other">%1$s دورة تسخين</item>
     </plurals>
     <string name="codes_monitor_complete">✓ مكتملة</string>
     <string name="codes_monitor_incomplete">… غير مكتملة</string>
     <string name="codes_not_fitted">غير موجودة في هذا المحرك: %1$s</string>
     <string name="codes_list_separator">"، "</string>
-    <string name="codes_drive_hint">تُعاد ضبط المراقبات عند مسح الرموز أو فصل البطارية. لإكمالها، ابدأ والمحرك بارد وقُد لمدة 20 إلى 30 دقيقة تجمع بين القيادة في المدينة ومسافة بسرعة ثابتة بين 80 و100 km/h وبعض الخمول، ثم اقرأ مجددًا. غالبًا ما يحتاج EVAP إلى تشغيل والمحرك بارد مع خزان غير ممتلئ، وقد يستغرق ذلك عدة أيام.</string>
+    <string name="codes_drive_hint">يُعاد ضبط المراقبات عند مسح الرموز أو فصل البطارية. لإكمالها، ابدأ والمحرك بارد وقُد لمدة 20 إلى 30 دقيقة تجمع بين القيادة في المدينة ومسافة بسرعة ثابتة (%1$s) وبعض الخمول، ثم اقرأ مجددًا. غالبًا ما يحتاج EVAP إلى تشغيل والمحرك بارد مع خزان غير ممتلئ، وقد يستغرق ذلك عدة أيام.</string>
 
-    <string name="codes_manufacturer_specific">رمز خاص بالشركة المصنّعة: يعتمد معناه على صانع السيارة (SEAT/VW).</string>
+    <string name="codes_manufacturer_specific">رمز خاص بالشركة المصنّعة: يعتمد معناه على صانع السيارة.</string>
     <string name="codes_no_description">لا يوجد وصف في القائمة المحفوظة على الجهاز.</string>
 </resources>

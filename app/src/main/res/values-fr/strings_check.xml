@@ -71,6 +71,7 @@
     <string name="check_no_other_module_detail">La recherche n’en a trouvé aucun en dehors du moteur aux adresses interrogées.</string>
     <string name="check_modules_unchecked_title">Certaines adresses n’ont pas pu être vérifiées</string>
     <string name="check_modules_unchecked_detail">L’adaptateur a renvoyé des erreurs ou des réponses incomplètes pour %1$s. Un calculateur à cet endroit peut avoir des codes défaut que ce contrôle n’a pas vus\u00A0: relancez-le.</string>
+    <string name="check_modules_unsupported_detail">Cet adaptateur ne peut pas envoyer de requêtes à %1$s. Un calculateur à cet endroit peut avoir des codes défaut que ce contrôle n’a pas vus. Un autre adaptateur pourra peut-être l’atteindre.</string>
     <string name="check_modules_unread_title">Les codes défaut de certains calculateurs n’ont pas pu être lus</string>
     <string name="check_modules_unread_detail">Ces calculateurs ont répondu, mais leurs codes défaut n’ont pas pu être lus\u00A0: %1$s. Ils peuvent en avoir que ce contrôle n’a pas vus.</string>
 

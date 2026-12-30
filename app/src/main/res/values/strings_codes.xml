@@ -15,7 +15,7 @@
 
     <!-- Confirmation before a write to the car: the codes, freeze frame and readiness are erased. -->
     <string name="codes_clear_confirm_title">Clear fault codes?</string>
-    <string name="codes_clear_confirm_text">Engine OFF, ignition ON. This also erases freeze-frame data and resets the readiness monitors. You\'ll have to drive the car before an emissions test (contrôle technique). If the fault is still there, the code will come back.</string>
+    <string name="codes_clear_confirm_text">Engine OFF, ignition ON. This also erases freeze-frame data and resets the readiness monitors. You\'ll have to drive the car before an emissions inspection. If the fault is still there, the code will come back.</string>
     <string name="codes_clear_confirm">Clear</string>
     <string name="codes_cancel">Cancel</string>
 
@@ -35,12 +35,12 @@
         <item quantity="other">Check-engine light ON (%1$s stored codes)</item>
     </plurals>
     <string name="codes_mil_on_detail">A lit check-engine light fails an emissions inspection. Fix the fault first.</string>
-    <!-- %1$s: incomplete monitors, %2$s: supported monitors (picks the plural form). -->
+    <!-- %1$s: incomplete monitors (picks the plural form), %2$s: supported monitors. -->
     <plurals name="codes_not_ready">
-        <item quantity="one">Not ready: %1$s of %2$s monitor incomplete</item>
+        <item quantity="one">Not ready: %1$s of %2$s monitors incomplete</item>
         <item quantity="other">Not ready: %1$s of %2$s monitors incomplete</item>
     </plurals>
-    <string name="codes_not_ready_detail">Drive more before the contrôle technique (see below).</string>
+    <string name="codes_not_ready_detail">Drive more before the inspection (see below).</string>
     <!-- %1$s: supported monitors. -->
     <plurals name="codes_ready">
         <item quantity="one">Ready: %1$s supported monitor complete</item>
@@ -60,8 +60,9 @@
     <!-- %1$s: list of monitor names. -->
     <string name="codes_not_fitted">Not fitted on this engine: %1$s</string>
     <string name="codes_list_separator">", "</string>
-    <string name="codes_drive_hint">Monitors reset when codes are cleared or the battery is disconnected. To complete them, start from cold and drive 20–30 min mixing town driving, a steady 80–100 km/h stretch and some idling, then read again. EVAP often needs a cold start with a part-full tank and can take several days.</string>
+    <!-- %1$s: "80–100 km/h" or "50–60 mph". -->
+    <string name="codes_drive_hint">Monitors reset when codes are cleared or the battery is disconnected. To complete them, start from cold and drive 20–30 min mixing town driving, a stretch at a steady %1$s and some idling, then read again. EVAP often needs a cold start with a part-full tank and can take several days.</string>
 
-    <string name="codes_manufacturer_specific">Manufacturer-specific code: its meaning depends on the car maker (SEAT/VW).</string>
+    <string name="codes_manufacturer_specific">Manufacturer-specific code: its meaning depends on the car maker.</string>
     <string name="codes_no_description">No description in the offline list.</string>
 </resources>

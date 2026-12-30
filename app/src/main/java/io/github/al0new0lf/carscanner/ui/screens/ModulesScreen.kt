@@ -39,10 +39,11 @@ import io.github.al0new0lf.carscanner.ui.ModulesState
 import io.github.al0new0lf.carscanner.ui.UnansweredGroup
 import io.github.al0new0lf.carscanner.ui.adapterWarning
 import io.github.al0new0lf.carscanner.ui.asString
-import io.github.al0new0lf.carscanner.ui.dtcStatusLabels
+import io.github.al0new0lf.carscanner.ui.codeSystemLabel
 import io.github.al0new0lf.carscanner.ui.formatModuleAddress
 import io.github.al0new0lf.carscanner.ui.groupByReason
 import io.github.al0new0lf.carscanner.ui.ltr
+import io.github.al0new0lf.carscanner.ui.moduleCodeDetails
 import io.github.al0new0lf.carscanner.ui.moduleScanFeatures
 import io.github.al0new0lf.carscanner.ui.parseModuleAddress
 import io.github.al0new0lf.obd.AdapterIdentity
@@ -193,8 +194,8 @@ private fun ModuleCodeRow(code: UdsTroubleCode) {
             },
             style = MaterialTheme.typography.bodyLarge,
         )
-        val labels = dtcStatusLabels(code.status).map { stringResource(it) }
-        Muted((listOf(info.system) + labels).joinToString(" · "))
+        val details = listOf(codeSystemLabel(info.system)) + moduleCodeDetails(code)
+        Muted(details.map { it.asString() }.joinToString(" · "))
     }
 }
 

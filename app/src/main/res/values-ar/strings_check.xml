@@ -86,6 +86,7 @@
     <string name="check_no_other_module_detail">لم يعثر البحث على أي وحدة غير المحرك على العناوين التي سألها.</string>
     <string name="check_modules_unchecked_title">تعذّر فحص بعض العناوين</string>
     <string name="check_modules_unchecked_detail">أرسل المحوّل أخطاء أو ردودًا غير مكتملة عند %1$s. قد توجد هناك وحدة تحكم لها رموز أعطال لم يرها هذا الفحص: أعد تشغيله.</string>
+    <string name="check_modules_unsupported_detail">لا يستطيع هذا المحوّل إرسال طلبات إلى %1$s. قد توجد هناك وحدة تحكم لها رموز أعطال لم يرها هذا الفحص. قد يتمكن محوّل آخر من الوصول إليها.</string>
     <string name="check_modules_unread_title">تعذّرت قراءة رموز أعطال بعض وحدات التحكم</string>
     <string name="check_modules_unread_detail">استجابت وحدات التحكم هذه، لكن تعذّرت قراءة رموز أعطالها: %1$s. قد تكون لديها رموز لم يرها هذا الفحص.</string>
 

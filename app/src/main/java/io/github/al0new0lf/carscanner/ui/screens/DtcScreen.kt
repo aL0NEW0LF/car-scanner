@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -22,17 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.check.withDashboardHint
-import io.github.al0new0lf.carscanner.ui.ltr
-import io.github.al0new0lf.obd.DtcDescriptions
-import io.github.al0new0lf.obd.DtcInfo
-import io.github.al0new0lf.obd.FreezeFrame
-import io.github.al0new0lf.obd.MonitorStatus
-import io.github.al0new0lf.obd.Readiness
-import androidx.compose.material3.CardDefaults
-import androidx.compose.ui.text.style.TextAlign
 import io.github.al0new0lf.carscanner.ui.CodeListText
 import io.github.al0new0lf.carscanner.ui.DtcState
 import io.github.al0new0lf.carscanner.ui.LocalUnits
@@ -43,12 +37,22 @@ import io.github.al0new0lf.carscanner.ui.STORED_CODES
 import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.codeListText
+import io.github.al0new0lf.carscanner.ui.codeSystemLabel
 import io.github.al0new0lf.carscanner.ui.liveReading
+import io.github.al0new0lf.carscanner.ui.ltr
 import io.github.al0new0lf.carscanner.ui.missingReasons
 import io.github.al0new0lf.carscanner.ui.monitorLabel
+import io.github.al0new0lf.carscanner.ui.pidLabel
+import io.github.al0new0lf.carscanner.ui.stateText
+import io.github.al0new0lf.carscanner.ui.steadySpeed
 import io.github.al0new0lf.carscanner.ui.text
 import io.github.al0new0lf.carscanner.ui.uiPlural
 import io.github.al0new0lf.carscanner.ui.uiText
+import io.github.al0new0lf.obd.DtcDescriptions
+import io.github.al0new0lf.obd.DtcInfo
+import io.github.al0new0lf.obd.FreezeFrame
+import io.github.al0new0lf.obd.MonitorStatus
+import io.github.al0new0lf.obd.Readiness
 
 /** [confirmingClear] asks the user to confirm before [onClear], which ends that question if it could start. */
 @Composable
@@ -183,14 +187,15 @@ private fun FreezeFrameCard(freezeFrame: FreezeFrame?) {
                         val reading = units.show(liveReading(value))
                         Row(verticalAlignment = Alignment.Top) {
                             Text(
-                                value.name,
+                                pidLabel(value.pid, value.name).asString(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
+                            val isState = value.value == null
                             Text(
-                                "${reading.value} ${reading.unit}".trim(),
-                                style = MaterialTheme.typography.bodyMedium.ltr(),
+                                if (isState) stateText(value.text).asString() else "${reading.value} ${reading.unit}".trim(),
+                                style = MaterialTheme.typography.bodyMedium.let { if (isState) it else it.ltr() },
                                 textAlign = TextAlign.End,
                                 modifier = Modifier.weight(1f),
                             )
@@ -265,7 +270,7 @@ private fun ReadinessCard(readiness: Readiness) {
             }
             if (incomplete.isNotEmpty()) {
                 Text(
-                    stringResource(R.string.codes_drive_hint),
+                    stringResource(R.string.codes_drive_hint, LocalUnits.current.distance.steadySpeed),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -301,7 +306,7 @@ internal fun readinessVerdict(readiness: Readiness): ReadinessVerdict {
         )
         incomplete > 0 -> ReadinessVerdict(
             "!",
-            uiPlural(R.plurals.codes_not_ready, supported, incomplete, supported),
+            uiPlural(R.plurals.codes_not_ready, incomplete, incomplete, supported),
             uiText(R.string.codes_not_ready_detail),
         )
         else -> ReadinessVerdict(
@@ -329,7 +334,7 @@ private fun CodeRow(info: DtcInfo) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(
-            info.system,
+            codeSystemLabel(info.system).asString(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

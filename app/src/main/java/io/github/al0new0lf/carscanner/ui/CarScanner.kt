@@ -1763,6 +1763,10 @@ class CarScanner(private val app: Application) {
         is EcuNotRespondingException -> carNotReachedReason(e)
         is ConnectionLostException -> uiText(R.string.msg_reason_dropped_again)
         is LocalNetworkBlockedException -> uiText(R.string.msg_reason_local_network_blocked)
+        is NoWifiNetworkException -> uiText(R.string.msg_reason_no_wifi)
+        is BleConnectException -> bleFailureReason(e.message.orEmpty())
+        // Android's words for it are in English, and seldom help: "read failed, socket might closed or timeout".
+        is IOException -> uiText(R.string.msg_reason_adapter_unreachable)
         is ObdException -> failureReason(e)
         else -> rawText(e.message ?: e.javaClass.simpleName)
     }
@@ -1788,7 +1792,7 @@ class CarScanner(private val app: Application) {
 
     private fun connectErrorMessage(deviceName: String, e: Exception): UiText = when (e) {
         is EcuNotRespondingException -> carNotReachedMessage(e)
-        is BleConnectException -> uiText(R.string.msg_connect_ble_failed, deviceName, e.message.orEmpty())
+        is BleConnectException -> uiText(R.string.msg_connect_ble_failed, deviceName, bleFailureReason(e.message.orEmpty()))
         is NoWifiNetworkException -> uiText(R.string.msg_connect_no_wifi)
         is LocalNetworkBlockedException -> uiText(R.string.msg_connect_local_network_blocked)
         is WifiAdapterUnreachableException -> uiText(R.string.msg_connect_wifi_unreachable, "${e.host}:${e.port}")

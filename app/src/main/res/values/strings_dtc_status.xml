@@ -2,4 +2,8 @@
 <resources>
     <!-- Status of a module fault code (dtcStatusLabels) that failed since the codes were last cleared, but isn't failing, stored or pending now. -->
     <string name="dtc_status_failed_earlier">Failed earlier</string>
+    <!-- Beside "Stored", instead of "Not failing now": its test hasn't run since the ignition came on. -->
+    <string name="dtc_status_not_retested">Not tested again yet</string>
+    <!-- How a component fails, a code from J2012. %1$s: two hex digits. Tells apart two faults with the same code. -->
+    <string name="dtc_failure_type">Failure type %1$s</string>
 </resources>
