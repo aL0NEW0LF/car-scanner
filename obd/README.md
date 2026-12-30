@@ -244,6 +244,9 @@ val recorder = RecordingTransport(transport)
 ObdClient(recorder).use { client -> client.connect(); client.readTroubleCodes() }
 File("ibiza-2012.txt").writeText(recorder.transcript().withVinRedacted().encode())
 
+// For hours of polling: the first 10 000 events and the last 40 000.
+val long = RecordingTransport(transport, TimeSource.Monotonic, maxEvents = 50_000, latestEvents = 40_000)
+
 // Later, in a test:
 val replay = ReplayTransport(Transcript.parse(File("ibiza-2012.txt").readText()))
 ObdClient(replay).use { client ->
