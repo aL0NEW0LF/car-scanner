@@ -1,5 +1,7 @@
 package io.github.al0new0lf.carscanner.ui.chart
 
+import io.github.al0new0lf.carscanner.ui.PressureUnit
+import io.github.al0new0lf.carscanner.ui.Units
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -35,9 +37,35 @@ class ChartMathTest {
 
     @Test
     fun flatLineGetsRoom() {
-        val t = ticks(90.0, 90.0)
-        assertEquals(89.0, t.first(), 1e-9)
-        assertEquals(91.0, t.last(), 1e-9)
+        assertEquals(listOf(88.0, 89.0, 90.0, 91.0, 92.0), ticks(90.0, 90.0))
+        assertEquals(listOf(-1.0, -0.5, 0.0, 0.5, 1.0), ticks(0.0, 0.0))
+    }
+
+    @Test
+    fun statsHaveTheDecimalsOfTheirTile() {
+        fun shown(vararg texts: String) = ChartMath.decimalsOf(texts.map { it.toFloat() })
+        assertEquals(2, shown("0.35", "1", "0.4"))
+        assertEquals(0, shown("90", "1342", "-5"))
+        assertEquals(1, shown("12.5", "3000"))
+        assertEquals(3, shown("0.987"))
+        assertEquals(0, ChartMath.decimalsOf(emptyList()))
+
+        val bar = Units(pressure = PressureUnit.Bar)
+        for (kPa in listOf("35", "96", "101")) {
+            val value = bar.convert(kPa.toDouble(), "kPa")
+            assertEquals(bar.show(kPa, "kPa").text, ChartMath.format(value, ChartMath.decimalsOf(listOf(value.toFloat()))))
+        }
+        // Digits that only come from the conversion.
+        fun mph(vararg kmh: Int) = ChartMath.decimalsOf(kmh.map { (it / 1.609344).toFloat() })
+        assertEquals(1, mph(57, 10))
+        assertEquals(0, mph(218, 10))
+        assertEquals(2, mph(1))
+    }
+
+    @Test
+    fun noMinusZero() {
+        assertEquals("0.0", ChartMath.format(-0.04, 1))
+        assertEquals("-0.1", ChartMath.format(-0.06, 1))
     }
 
     @Test

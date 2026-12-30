@@ -118,6 +118,8 @@ class MonitorTestListTest {
     @Test
     fun unreadMonitorsAreNamed() {
         assertEquals("Catalyst, bank 1; systems 41 to 60", unreadMonitorsText(listOf(0x21, 0x40)).inEnglish())
+        // The last range has no 0x100.
+        assertEquals("systems E1 to FF", unreadMonitorsText(listOf(0xE0)).inEnglish())
     }
 
     /** Without the invisible characters that keep a value left to right in Arabic. */

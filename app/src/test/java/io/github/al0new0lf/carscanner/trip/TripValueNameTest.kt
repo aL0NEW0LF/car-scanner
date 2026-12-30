@@ -2,6 +2,7 @@ package io.github.al0new0lf.carscanner.trip
 
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.obd.DASHBOARD_PIDS
+import io.github.al0new0lf.obd.signalsets.SignalUnits
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -17,6 +18,17 @@ class TripValueNameTest {
     @Test
     fun unitsOfEarlierVersionsAreKnown() {
         assertEquals(TripValueName(R.string.pid_engine_speed, "Engine speed", "rpm"), TripValueName.of("Engine speed (RPM)"))
+    }
+
+    @Test
+    fun unitsAreWrittenAsOnTheLiveTab() {
+        // All that the library has a symbol for, by their names in the OBDb.
+        val names = listOf(
+            "celsius", "fahrenheit", "degrees", "newtonMeters", "poundFoot", "inchPound", "ohms", "kiloohms", "megaohms", "milliohms",
+            "microohms", "microhertz", "metersPerSecondSquared", "metersPerSecond", "kilowattHoursPer100Kilometers", "gallons", "psi",
+            "milligramsPerStroke", "percent", "rpm", "seconds",
+        )
+        for (unit in names.map(SignalUnits::symbol)) assertEquals(unit, TripValueName.of(TripCsv.header("X", unit)).unit)
     }
 
     @Test
