@@ -78,7 +78,9 @@ was a refusal. The client asks once more, and if the answer still doesn't come, 
 result: check `codes.missing` (or `codes.storedKnown`), `readiness.missing` and `frame.missing` before telling a user
 that there is nothing. Each `MissingAnswer` has the ECU's address, the service and the reason. ECUs that don't have
 a service, or count no stored codes (PID 01), aren't missing. `clearTroubleCodes()` throws
-`IncompleteClearException` if only some of the ECUs confirmed it.
+`IncompleteClearException` if only some of the ECUs confirmed it. Only `NegativeResponseException` means that the
+car refused: after a `NoDataException`, an adapter error, a timeout or a lost connection, the codes may have been
+cleared with only the answer lost, so read them again instead of telling a user that nothing happened.
 
 `readMonitorTests()` returns null for a car that doesn't report its test results, and for any car
 before CAN, where the layout was up to the car maker. Each `MonitorTest` has a `status` (`Passed`,
