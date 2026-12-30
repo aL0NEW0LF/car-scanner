@@ -99,9 +99,9 @@ class CarDataReaderTest {
 
         assertEquals(
             listOf(
-                CarDataValue("ECU", "Part number", "SIM0ENG0001", "", unverified = false, signalId = "PART", live = true),
+                CarDataValue("ECU", "Part number", "SIM0ENG0001", "", unverified = false, signal = SignalRef("PART", "7E0 22F187"), live = true),
                 // It takes a diagnostic session: not while driving.
-                CarDataValue("Brakes.ABS", "System", "ABS ESP", "", unverified = false, signalId = "ABS", live = false),
+                CarDataValue("Brakes.ABS", "System", "ABS ESP", "", unverified = false, signal = SignalRef("ABS", "760 22F197"), live = false),
             ),
             values,
         )
@@ -252,7 +252,7 @@ class CarDataReaderTest {
         assertEquals(listOf("F", "G"), commands.map { it.signals.single().id })
         assertEquals(mapOf("Brakes" to 2), readableCategories(downloaded, 2012, includeUnverified = true))
         assertEquals(listOf("F"), downloaded.commands.filter(::canReadLive).map { it.signals.single().id })
-        val pins = "ABCDEFG".mapIndexed { index, id -> LivePin(FIRST_LIVE_SIGNAL_KEY + index, id.toString()) }
+        val pins = "ABCDEFG".mapIndexed { index, id -> LivePin(FIRST_LIVE_SIGNAL_KEY + index, SignalRef(id.toString(), null)) }
         assertEquals(listOf("F"), liveSignals(pins, downloaded, 2012, includeUnverified = true).map { it.signal.id })
 
         adapter.sent.clear()

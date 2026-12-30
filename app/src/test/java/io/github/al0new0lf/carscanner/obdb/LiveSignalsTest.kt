@@ -37,7 +37,7 @@ class LiveSignalsTest {
         """.trimIndent(),
     )
 
-    private fun pin(key: Int, id: String) = LivePin(key, id)
+    private fun pin(key: Int, id: String, request: String? = null) = LivePin(key, SignalRef(id, request))
 
     private fun ids(pins: List<LivePin>, year: Int? = 2012, unverified: Boolean = true, set: SignalSet? = this.set) =
         liveSignals(pins, set, year, unverified).map { it.signal.id }
@@ -74,11 +74,36 @@ class LiveSignalsTest {
 
     @Test
     fun pinsAreReadBackAsTheyWereStored() {
-        val pins = listOf(pin(0x2003, "IBIZA_EOT"), pin(0x2000, "A:B"))
-        assertEquals("2003:IBIZA_EOT\n2000:A:B", encodePins(pins))
+        val pins = listOf(pin(0x2003, "IBIZA_EOT", "7E0 222011"), pin(0x2004, "IBIZA_EOT", "7E1 222011"), pin(0x2000, "A:B"))
+        assertEquals("2003:IBIZA_EOT\t7E0 222011\n2004:IBIZA_EOT\t7E1 222011\n2000:A:B", encodePins(pins))
         assertEquals(pins, decodePins(encodePins(pins)))
         // Never a key of a standard value, nor one twice.
         assertEquals(listOf(pin(0x2000, "A")), decodePins("\nnonsense\nc:SPEED\n2000:A\n2000:B\n2001:A\n2002:"))
+    }
+
+    @Test
+    fun aPinKeepsToItsModule() {
+        // As in a make's shared definitions: the same ID at two modules, at two places of a BMW's gateway, and corrected since.
+        fun at(module: String, request: String, id: String = "SYS") = """{ "hdr": $module, "cmd": $request, "freq": 1,
+            "signals": [{"id": "$id", "name": "System", "fmt": {"len": 8, "max": 255, "unit": "scalar"}}]}"""
+        val shared = SignalSet.parse(
+            """{ "commands": [${at("\"7A0\", \"rax\": \"7A8\"", """{"22": "222A"}""")}, ${at("\"760\", \"rax\": \"768\"", """{"22": "F197"}""")},
+                ${at("\"6F1\", \"eax\": \"12\", \"rax\": \"612\"", """{"22": "0005"}""")}, ${at("\"6F1\", \"eax\": \"29\", \"rax\": \"629\"", """{"22": "0005"}""")},
+                ${at("\"7E1\"", """{"21": "02"}""", id = "MOVED")}] }""",
+        )
+        val requests = shared.commands.map { it.key }
+        assertEquals(listOf("7A0 22222A", "760 22F197", "6F1>12 220005", "6F1>29 220005", "7E1 2102"), requests)
+        fun read(pin: LivePin) = liveSignals(listOf(pin), shared, 2012, includeUnverified = false).map { it.command.key }
+
+        requests.take(4).forEach { assertEquals(listOf(it), read(pin(0x2000, "SYS", it))) }
+        assertEquals("gone, and which of the others it is nobody knows", emptyList<String>(), read(pin(0x2000, "SYS", "7E0 220001")))
+        assertEquals("the only one left", listOf("7E1 2102"), read(pin(0x2000, "MOVED", "7E1 2101")))
+
+        val old = listOf(pin(0x2000, "SYS"), pin(0x2001, "GONE"))
+        val now = old.readWith(liveSignals(old, shared, 2012, includeUnverified = false))
+        assertEquals(listOf(pin(0x2000, "SYS", "7A0 22222A"), pin(0x2001, "GONE")), now)
+        assertFalse(now[0].signal.standsFor(SignalRef("SYS", "760 22F197")))
+        assertTrue(now[1].signal.standsFor(SignalRef("GONE", "760 22F197")))
     }
 
     @Test
