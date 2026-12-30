@@ -2,6 +2,7 @@ package io.github.al0new0lf.carscanner.check
 
 import androidx.annotation.StringRes
 import io.github.al0new0lf.carscanner.R
+import io.github.al0new0lf.carscanner.obd.readPidsOrNone
 import io.github.al0new0lf.carscanner.ui.DistanceUnit
 import io.github.al0new0lf.carscanner.ui.PENDING_CODES
 import io.github.al0new0lf.carscanner.ui.PERMANENT_CODES
@@ -91,7 +92,7 @@ internal suspend fun ObdClient.readCounters(readiness: Readiness?): Map<Int, Int
         KM_SINCE_CLEAR_PID.takeIf { readiness?.kmSinceClear == null },
         WARM_UPS_SINCE_CLEAR_PID.takeIf { readiness?.warmUpsSinceClear == null },
     )
-    return readPids(pids.filter { it in supportedPids }).mapValues { it.value.value?.toInt() }
+    return readPidsOrNone(pids.filter { it in supportedPids }).mapValues { it.value.value?.toInt() }
 }
 
 enum class Severity(val symbol: String) {

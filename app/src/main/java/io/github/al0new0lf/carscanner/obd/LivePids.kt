@@ -7,6 +7,8 @@ import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.rawText
 import io.github.al0new0lf.carscanner.ui.uiText
 import io.github.al0new0lf.obd.AdapterInfo
+import io.github.al0new0lf.obd.ObdClient
+import io.github.al0new0lf.obd.ObdTimeoutException
 import io.github.al0new0lf.obd.PidValue
 import io.github.al0new0lf.obd.Pids
 import java.util.Locale
@@ -77,3 +79,13 @@ fun availableDashboardPids(info: AdapterInfo): List<LivePid> = DASHBOARD_PIDS.fi
 /** The adapter's battery reading as a dashboard value: one decimal, the resolution adapters report. */
 fun batteryVoltageValue(volts: Double): PidValue =
     PidValue(BATTERY_VOLTAGE, "Battery voltage", volts, String.format(Locale.ROOT, "%.1f", volts), "V")
+
+/**
+ * [ObdClient.readPids], with no values from an adapter that doesn't finish its replies: a round of polling, or a check,
+ * goes on with what else can be read. Only a lost connection is thrown.
+ */
+internal suspend fun ObdClient.readPidsOrNone(pids: Collection<Int>): Map<Int, PidValue> = try {
+    readPids(pids)
+} catch (_: ObdTimeoutException) {
+    emptyMap()
+}
