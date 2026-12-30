@@ -22,6 +22,10 @@ fun formatNumber(value: Double, decimals: Int): String {
     return if (text.trimStart('-').all { it == '0' || it == '.' }) text.trimStart('-') else text
 }
 
+/** Seconds between two updates of the live values: "0.4", "2.3", and "0.04" for a fast adapter; never "0.0". */
+fun updateInterval(ms: Long): String =
+    if (ms < 100) formatNumber(ms.coerceAtLeast(10) / 1000.0, 2) else formatNumber(ms / 1000.0, 1)
+
 /** 1_234_567 -> "1.2 MB", 3_400 -> "4 kB": units of 1000 bytes like Android's settings, 0-9 digits. */
 fun fileSize(bytes: Long): UiText = when {
     bytes < 1_000_000 -> uiText(R.string.settings_size_kb, (bytes + 999) / 1000)
