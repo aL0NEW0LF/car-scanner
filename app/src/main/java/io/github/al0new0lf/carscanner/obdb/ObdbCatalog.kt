@@ -42,7 +42,7 @@ private val REPO_NAME = Regex("""[A-Za-z0-9][A-Za-z0-9_.-]*""")
 /**
  * The car behind an OBDb repository, or null for one that isn't a car: templates and other
  * repositories starting with a dot, the community web tools, the standard PIDs and fault codes, and
- * archived cars.
+ * archived cars. With other rules, [ObdbStore] needs another `LIST_RULES`.
  */
 fun vehicleFromRepo(name: String, archived: Boolean = false, template: Boolean = false): ObdbVehicle? {
     if (archived || template || name in NOT_VEHICLES) return null
