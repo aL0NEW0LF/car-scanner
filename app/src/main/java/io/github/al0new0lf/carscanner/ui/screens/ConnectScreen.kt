@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -193,7 +194,19 @@ fun ConnectScreen(
         )
     }
 
+    // The adapters are further down than the status card, which says how the connection goes.
+    val list = rememberLazyListState()
+    val failed = state.connection is ConnectionState.Failed
+    var shown by rememberSaveable { mutableStateOf(connecting to failed) }
+    LaunchedEffect(connecting, failed) {
+        // Not after turning the phone, which starts this again.
+        if (shown == connecting to failed) return@LaunchedEffect
+        shown = connecting to failed
+        if (connecting || failed) list.animateScrollToItem(0)
+    }
+
     LazyColumn(
+        state = list,
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(16.dp),
