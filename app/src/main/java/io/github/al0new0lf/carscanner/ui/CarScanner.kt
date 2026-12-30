@@ -312,7 +312,8 @@ data class UiState(
     val confirming: PendingWrite? = null,
     /** Non-null while a trip is being recorded. */
     val recording: RecordingState? = null,
-    val trips: List<TripSummary> = emptyList(),
+    /** Null until they have been listed. */
+    val trips: List<TripSummary>? = null,
     /** One-shot message about a trip, for whichever tab is open (not started, ended by itself, saved…). */
     val tripMessage: UiText? = null,
     /** Dashboard PIDs the user switched off (persisted). */

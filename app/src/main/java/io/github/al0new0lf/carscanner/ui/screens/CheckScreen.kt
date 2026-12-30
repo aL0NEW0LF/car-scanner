@@ -185,11 +185,13 @@ private fun Muted(text: String) {
 }
 
 private fun shareReport(context: Context, text: String) {
-    val send = Intent(Intent.ACTION_SEND)
-        .setType("text/plain")
-        .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.check_screen_share_subject))
-        .putExtra(Intent.EXTRA_TEXT, text)
-    context.startActivity(Intent.createChooser(send, context.getString(R.string.check_screen_share_report)))
+    context.open(R.string.open_share_failed) {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.check_screen_share_subject))
+            .putExtra(Intent.EXTRA_TEXT, text)
+        Intent.createChooser(send, context.getString(R.string.check_screen_share_report))
+    }
 }
 
 // In the user's language (12 or 24 hours, its own words); java.time keeps 0-9 digits.

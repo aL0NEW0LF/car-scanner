@@ -13,15 +13,17 @@ internal class DocumentAccessLostException(cause: SecurityException) : IOExcepti
  * Writes to a document the user picked with the system "Save as" dialog, in place of what it held; [open] is the
  * content resolver's, with the mode.
  *
- * @throws IOException whatever the reason, a permission that is gone included.
+ * @throws IOException whatever the reason, a permission that is gone included. The document belongs to another app,
+ *   whose errors reach this one as any [RuntimeException].
  */
 internal fun writeDocument(open: (mode: String) -> OutputStream?, write: (OutputStream) -> Unit) {
-    val document = try {
-        openEmpty(open)
+    try {
+        (openEmpty(open) ?: throw IOException("Destination not writable")).use(write)
     } catch (e: SecurityException) {
         throw DocumentAccessLostException(e)
+    } catch (e: RuntimeException) {
+        throw IOException(e.message ?: e.javaClass.simpleName, e)
     }
-    (document ?: throw IOException("Destination not writable")).use(write)
 }
 
 /** "w" alone leaves the end of a longer file there since Android 10. */
