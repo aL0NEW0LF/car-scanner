@@ -202,6 +202,22 @@ class DiagnosticModuleTest {
     }
 
     @Test
+    fun oneErrorOfTheAdapterLosesOneValueOnly() = runTest {
+        val adapter = ScriptedAdapter(replies, firstReplies = mapOf("22F197" to listOf(listOf("CAN ERROR"))))
+        val id = ObdClient(adapter).module(abs).readIdentification()
+        assertNull(id.systemName)
+        assertEquals("SIM0ABS0001", id.partNumber)
+        assertEquals("01020A", id.softwareVersion)
+    }
+
+    @Test
+    fun aBusThatKeepsFailingIsNotAskedForEveryValue() = runTest {
+        val adapter = ScriptedAdapter(listOf("22F197", "22F187", "22F189", "22F191", "22F18C").associateWith { listOf("CAN ERROR") })
+        assertFailsWith<AdapterErrorException> { ObdClient(adapter).module(abs).readIdentification() }
+        assertEquals(2, adapter.sent.count { it.startsWith("22") }, "${adapter.sent}")
+    }
+
+    @Test
     fun aModuleThatDoesNotAnswerIsNoData() = runTest {
         assertFailsWith<NoDataException> { ObdClient(ScriptedAdapter()).module(abs).readIdentification() }
     }

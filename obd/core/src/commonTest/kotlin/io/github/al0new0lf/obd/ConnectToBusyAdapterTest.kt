@@ -329,9 +329,9 @@ class ConnectToBusyAdapterTest {
         assertEquals(setOf(0x0C, 0x0D, 0x20), info.supportedPids)
     }
 
-    /** It took 113 s before the adapter's state was checked, and must not take longer for that. */
+    /** It took 113 s, and was reported as a car that doesn't answer. */
     @Test
-    fun aDeadAdapterTakesNoLonger() = runTest {
+    fun aDeadAdapterIsGivenUpDuringTheSetUp() = runTest {
         val dead = object : ObdTransport {
             override suspend fun write(bytes: ByteArray) = Unit
             override suspend fun read(buffer: ByteArray): Int {
@@ -340,9 +340,8 @@ class ConnectToBusyAdapterTest {
             }
             override fun close() = Unit
         }
-        val error = assertFailsWith<EcuNotRespondingException> { ObdClient(dead).connect() }
-        assertTrue(error.attempts.all { it.error is ObdTimeoutException })
-        assertTrue(testScheduler.currentTime <= 113_200, "${testScheduler.currentTime} ms")
+        assertFailsWith<ObdTimeoutException> { ObdClient(dead).connect() }
+        assertTrue(testScheduler.currentTime <= 19_000, "${testScheduler.currentTime} ms")
     }
 
     @Test
