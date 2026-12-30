@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="light_dashboard_hint">انظر إلى لوحة العدادات: يجب أن يضيء الضوء عند تشغيل الإشعال وأن ينطفئ بعد دوران المحرك.</string>
+    <string name="light_unread_title">تعذّرت قراءة ضوء فحص المحرك والاختبارات الذاتية</string>
+    <string name="light_unread_detail">قد يكون الضوء مضاءً. أعد الفحص.</string>
+    <string name="light_not_reported_title">لا تُبلغ السيارة عن حالة ضوء فحص المحرك ولا عن اختباراتها الذاتية</string>
+    <string name="light_not_reported_detail">قد يكون الضوء مضاءً من دون أن يكتشف هذا الفحص ذلك.</string>
+    <string name="light_maybe_on_title">قد يكون ضوء فحص المحرك مضاءً</string>
+    <string name="light_maybe_on_detail">قُطعت بالسيارة مسافة %1$s وهو مضاء، ولم يتمكن هذا الفحص من معرفة هل ما زال كذلك. إن كان مطفأً، فاسأل البائع عن سببه.</string>
+    <string name="light_distance_unread_detail">ربما كان الضوء مضاءً لفترة.</string>
+    <string name="light_self_tests_partial_title">تعذّرت قراءة بعض الاختبارات الذاتية</string>
+    <string name="light_self_tests_partial_detail">قد تكون اختبارات ذاتية غير مكتملة: %1$s.</string>
+    <string name="light_codes_self_tests_partial">قد تكون اختبارات ذاتية غير مكتملة: %1$s. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» من جديد.</string>
+    <string name="light_codes_unread">ضوء فحص المحرك ومراقبات الجاهزية: تعذّرت قراءتها، لذا قد يكون الضوء مضاءً. أبقِ الإشعال في وضع التشغيل واضغط على «قراءة» من جديد.</string>
+    <string name="light_codes_not_reported">ضوء فحص المحرك ومراقبات الجاهزية: لا تُبلغ عنها السيارة، لذا قد يكون الضوء مضاءً.</string>
+</resources>

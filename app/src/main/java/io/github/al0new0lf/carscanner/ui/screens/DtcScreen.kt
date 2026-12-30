@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
+import io.github.al0new0lf.carscanner.check.withDashboardHint
 import io.github.al0new0lf.obd.DtcDescriptions
 import io.github.al0new0lf.obd.DtcInfo
 import io.github.al0new0lf.obd.FreezeFrame
@@ -104,7 +105,7 @@ fun DtcScreen(
             item { FreezeFrameCard(dtc.freezeFrame) }
             item {
                 dtc.readiness?.let { ReadinessCard(it) } ?: Text(
-                    stringResource(R.string.codes_readiness_unknown),
+                    unreadStatusText(dtc.statusReported).asString(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -241,7 +242,7 @@ private fun ReadinessCard(readiness: Readiness) {
 
             // Without the light, the verdict says so.
             if (failing && readiness.missing.isNotEmpty()) {
-                Muted(uiText(R.string.ecus_status_missing_detail, missingReasons(readiness.missing)).asString())
+                Muted(uiText(R.string.light_codes_self_tests_partial, missingReasons(readiness.missing)).asString())
             }
 
             supported.forEach { monitor ->
@@ -272,6 +273,10 @@ private fun ReadinessCard(readiness: Readiness) {
         }
     }
 }
+
+/** Instead of the readiness monitors, which come with the light. [reported] is false if the car doesn't have them. */
+internal fun unreadStatusText(reported: Boolean): UiText =
+    if (reported) uiText(R.string.light_codes_unread) else withDashboardHint(uiText(R.string.light_codes_not_reported))
 
 internal class ReadinessVerdict(val symbol: String, val headline: UiText, val detail: UiText)
 

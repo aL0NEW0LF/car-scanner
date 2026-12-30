@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Said after a sentence about a light whose state isn't known. -->
+    <string name="light_dashboard_hint">Look at the dashboard: the light should come on with the ignition and go out once the engine is running.</string>
+    <!-- Used-car check: neither the light nor the self-tests could be read, or the car doesn't have them. -->
+    <string name="light_unread_title">The check-engine light and the self-tests couldn\'t be read</string>
+    <string name="light_unread_detail">The light may be on. Run the check again.</string>
+    <string name="light_not_reported_title">The car doesn\'t report its check-engine light or its self-tests</string>
+    <string name="light_not_reported_detail">The light may be on without this check seeing it.</string>
+    <!-- The light's state isn't known, but the distance driven with it on is. %1$s: a distance, such as 50 km. -->
+    <string name="light_maybe_on_title">The check-engine light may be on</string>
+    <string name="light_maybe_on_detail">The car was driven %1$s with it on, and this check couldn\'t tell whether it still is. If it is off, ask the seller what it was.</string>
+    <!-- The other way round: neither is known. Its title is check_mil_recent_unread_title. -->
+    <string name="light_distance_unread_detail">The light may have been on for a while.</string>
+    <!-- What is known about the light is said elsewhere. %1$s: whose answer is missing and why, see strings_ecus.xml. -->
+    <string name="light_self_tests_partial_title">Not all self-tests could be read</string>
+    <string name="light_self_tests_partial_detail">Some self-tests may be incomplete: %1$s.</string>
+    <!-- Codes tab. %1$s: the same. -->
+    <string name="light_codes_self_tests_partial">Some self-tests may be incomplete: %1$s. Leave the ignition ON and tap Read again.</string>
+    <string name="light_codes_unread">Check-engine light and readiness monitors: they couldn\'t be read, so the light may be on. Leave the ignition ON and tap Read again.</string>
+    <string name="light_codes_not_reported">Check-engine light and readiness monitors: the car doesn\'t report them, so the light may be on.</string>
+</resources>
