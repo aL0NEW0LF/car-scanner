@@ -31,6 +31,8 @@ public class Elm327 internal constructor(
     private val transport: ObdTransport,
     /** Throws if [send] must not send this command. */
     private val guard: (command: String) -> Unit,
+    /** Whether the lines of a reply that isn't finished say that the car needs longer for its answer. */
+    private val announcesAnswer: (lines: List<String>) -> Boolean = { false },
 ) : AutoCloseable {
 
     public constructor(transport: ObdTransport) : this(transport, guard = {})
@@ -47,7 +49,8 @@ public class Elm327 internal constructor(
      * the `>` prompt and progress lines such as `SEARCHING...`. Adapter messages such as `NO DATA`
      * are returned as lines: interpreting them is up to the caller (see [ObdClient]).
      *
-     * @throws ObdTimeoutException if the reply isn't complete within [timeout].
+     * @throws ObdTimeoutException if the reply isn't complete within [timeout]. The driver of an [ObdClient] waits
+     *   longer if an ECU on K-line says in time that its answer will take longer (`7F xx 78`).
      * @throws ConnectionLostException if the link is gone.
      * @throws WriteNotAllowedException from [ObdClient.elm], for a command that can change the car's
      *   state, unless [ObdOptions.allowWrites] is set.
@@ -121,7 +124,16 @@ public class Elm327 internal constructor(
             desynchronised = false
         }
         transport.write("$command\r".encodeToByteArray())
-        val reply = withTimeoutOrNull(timeout) { readUntilPrompt() }
+        val received = StringBuilder()
+        var reply = withTimeoutOrNull(timeout) { readUntilPrompt(received) }
+        if (reply == null && announcesAnswer(replyLines(received.toString(), command))) {
+            // The adapter is still waiting for the answer too, and starts over each time the ECU asks for more time.
+            var waits = 0
+            do {
+                val before = received.length
+                reply = withTimeoutOrNull(ANNOUNCED_WAIT) { readUntilPrompt(received) }
+            } while (reply == null && received.length > before && ++waits < MAX_ANNOUNCED_WAITS)
+        }
         if (reply == null) {
             desynchronised = true
             throw ObdTimeoutException(command)
@@ -155,6 +167,10 @@ public class Elm327 internal constructor(
         public val DEFAULT_TIMEOUT: Duration = 5.seconds
         private val RESYNC_WAIT = 1.seconds
         private val INTERRUPT_WAIT = 500.milliseconds
+
+        /** An ECU has 5 seconds for its answer after `7F xx 78`. The adapter then listens for others, and shows its prompt. */
+        private val ANNOUNCED_WAIT = 6.seconds
+        private const val MAX_ANNOUNCED_WAITS = 5
 
         /**
          * How long [settle] waits for a sign of life. Most busy adapters stop within this. It is short because every

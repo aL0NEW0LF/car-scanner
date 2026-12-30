@@ -48,7 +48,11 @@ public class ObdClient(
      * car's state still need [ObdOptions.allowWrites], and so do settings after which the write guard would
      * misread requests, such as `ATCAF0`.
      */
-    public val elm: Elm327 = Elm327(transport, guard = ::checkWriteAllowed)
+    public val elm: Elm327 = Elm327(
+        transport,
+        guard = ::checkWriteAllowed,
+        announcesAnswer = { lines -> !isCan && FrameParser.announcesAnswer(lines, bus, headers) },
+    )
 
     private var bus = Bus.CAN_11
 
