@@ -35,13 +35,15 @@ class WriteGuardTest {
         "0100", "010C", "02 0C 00", "03", "06 00", "06 21", "07", "09 02", "0A", "10 01", "10 03", "10 81", "10 83", "10 89", "18 00 FF 00", "19 02 FF",
         "1A 90", "21 01", "22 F1 90", "33 01", "3A 01", "3E 00", "A9 81 12", "AA 01 01", "ATRV", "AT SH 7E0",
         "AT FC SD 30 00 00", "AT FC SD 12 30 08 00", "AT FC SD 00 30 00 00", // the last two with an address
-        "AT CEA", "AT CEA 12", "AT CEA F1", "STDI", "STPRS", "STP 53", "STCAF 0", "STCAF 1, 12", "STCAF 2, F1",
-        "STCAFCP 7E0, 7E8", "STCAFCP 6F1 12, 612 F1", "STCAFCP 18DA10F1, 18DAF110", "STCCFCP", "AT D0", "AT DP", "STP 33",
+        "AT CEA", "AT CEA 12", "AT CEA F1", "STDI", "STPR", "STPRS", "STPBRR", "STCAF 0", "STCAF 1, 12", "STCAF 2, F1",
+        "STCAFCP 7E0, 7E8", "STCAFCP 6F1 12, 612 F1", "STCAFCP 18DA10F1, 18DAF110", "STCCFCP", "AT D0", "AT DP",
     )
 
     /** The next replies would not be understood, or not come. */
     private val settingsThatEndTheSession = listOf(
         "AT Z", "AT D", "AT D1", "AT H0", "AT LP", "AT BRD 23", "STBR 115200", "STSBR 115200", "STSLEEP", "STSLEEP 5",
+        // Another protocol, or another speed for it.
+        "AT SP 6", "AT TP 0", "STP 33", "STP 34", "STP 53", "STP 11", "STPBR 125000", "AT IB 10", "AT IB 96",
     )
 
     /**
@@ -184,7 +186,7 @@ class WriteGuardTest {
     /** That is what direct access is for: [ObdClient.sendRaw] refuses most of these. */
     @Test
     fun theDriverTakesOtherSettings() = runTest {
-        for (command in listOf("ATZ", "AT D", "AT H0", "AT CAF1", "AT SP 0", "AT SP A6", "AT SP 6A", "AT TP 7", "AT PPS")) {
+        for (command in listOf("ATZ", "AT D", "AT H0", "AT CAF1", "AT SP 0", "AT SP A6", "AT SP 6A", "AT TP 7", "AT PPS", "STP 33", "STPBR 125000", "AT IB 96")) {
             val adapter = ScriptedAdapter()
 
             ObdClient(adapter).elm.send(command)
