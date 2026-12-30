@@ -27,6 +27,9 @@
     <string name="car_data_read_values">Read values</string>
     <string name="car_data_no_values">The OBDb has no values this app can read for this car yet.</string>
     <string name="car_data_no_verified_values">The OBDb has no verified values this app can read for this car yet. Try including unverified ones.</string>
+    <string name="car_data_no_values_without_year">The OBDb only has values for some model years of this car. Enter yours above.</string>
+    <string name="car_data_no_values_this_year">The OBDb has values for this car, but none for the model year %1$s. Check the year above.</string>
+    <string name="car_data_no_values_try_make">The OBDb has no values this app can read for this car yet. Its make may have shared definitions: tap Change and look for the make alone (\"any model\").</string>
     <!-- %1$s: an OBDb category, %2$s: how many values it has. -->
     <string name="car_data_category_chip" translatable="false">%1$s (%2$s)</string>
     <string name="car_data_include_unverified">Include unverified definitions</string>

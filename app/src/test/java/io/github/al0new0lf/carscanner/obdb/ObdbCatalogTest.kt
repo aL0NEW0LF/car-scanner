@@ -19,6 +19,7 @@ class ObdbCatalogTest {
               {"name": ".vehicle-template", "archived": false, "is_template": true},
               {"name": ".schemas", "archived": false},
               {"name": "SAEJ1979", "archived": false},
+              {"name": "SAEJ2012", "archived": false},
               {"name": "vscode-obdb", "archived": false},
               {"name": "editor.obdb.community", "archived": false},
               {"name": "MINI-Cooper-S", "archived": true},
@@ -28,8 +29,8 @@ class ObdbCatalogTest {
             ]
             """.trimIndent(),
         )
-        assertEquals(12, page.repoCount)
-        assertEquals(listOf("Seat-Ibiza", "SEAT", "Land-Rover-Range-Rover"), page.vehicles.map { it.repo })
+        assertEquals(13, page.repoCount)
+        assertEquals(listOf("Seat-Ibiza", "SEAT", "Land-Rover-Range-Rover", "Volkswagen-ID.4"), page.vehicles.map { it.repo })
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -60,12 +61,15 @@ class ObdbCatalogTest {
         assertTrue(ibiza.matches("seat-ibiza"))
         assertFalse(ibiza.matches("seat leon"))
         assertTrue(ObdbVehicle("Land-Rover-Range-Rover").matches("range rover"))
+        for (typed in listOf("id.4", "ID4", "volkswagen id")) assertTrue(typed, ObdbVehicle("Volkswagen-ID.4").matches(typed))
     }
 
     @Test
     fun refusesNamesThatCouldLeaveTheFolder() {
         assertNull(vehicleFromRepo("../secrets"))
         assertNull(vehicleFromRepo("a/b"))
+        assertNull(vehicleFromRepo(".."))
+        assertNull(vehicleFromRepo("a\\b"))
         assertNull(vehicleFromRepo(""))
     }
 

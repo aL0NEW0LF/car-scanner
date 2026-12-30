@@ -30,20 +30,23 @@ data class ObdbVehicle(val repo: String) {
         if (makeWide) uiText(R.string.vehicle_any_model, repo) else rawText(displayName)
 }
 
-/** Repositories of the organisation that hold no car: the standard PIDs (built into the app) and tools. */
-private val NOT_VEHICLES = setOf("SAEJ1979", "vscode-obdb")
+/** Repositories of the organisation that hold no car: the standard PIDs (built into the app) and fault codes, and tools. */
+private val NOT_VEHICLES = setOf("SAEJ1979", "SAEJ2012", "vscode-obdb")
+
+/** How the names of the community's web tools end. A dot alone says nothing: "Volkswagen-ID.4" is a car. */
+private const val WEB_TOOL = "obdb.community"
 
 /** What GitHub allows in a repository name; checked again before a name becomes a file name. */
 private val REPO_NAME = Regex("""[A-Za-z0-9][A-Za-z0-9_.-]*""")
 
 /**
  * The car behind an OBDb repository, or null for one that isn't a car: templates and other
- * repositories starting with a dot, the community web tools (their names contain dots), the
- * standard PIDs and archived cars.
+ * repositories starting with a dot, the community web tools, the standard PIDs and fault codes, and
+ * archived cars.
  */
 fun vehicleFromRepo(name: String, archived: Boolean = false, template: Boolean = false): ObdbVehicle? {
     if (archived || template || name in NOT_VEHICLES) return null
-    if (!REPO_NAME.matches(name) || '.' in name) return null
+    if (!REPO_NAME.matches(name) || name.endsWith(WEB_TOOL, ignoreCase = true)) return null
     return ObdbVehicle(name)
 }
 
@@ -77,10 +80,11 @@ fun parseRepoPage(json: String): RepoPage {
 fun sortVehicles(vehicles: Collection<ObdbVehicle>): List<ObdbVehicle> =
     vehicles.distinct().sortedBy { it.displayName.lowercase(Locale.ROOT) }
 
-/** Every word of [query] appears in the car's name: "ibiza seat", "range rover", "golf". */
+/** Every word of [query] appears in the car's name: "ibiza seat", "range rover", "golf", "id4" for the ID.4. */
 fun ObdbVehicle.matches(query: String): Boolean {
-    val name = displayName.lowercase(Locale.ROOT)
-    return query.lowercase(Locale.ROOT).replace('-', ' ').split(' ').filter { it.isNotBlank() }.all { it in name }
+    fun String.simplified() = lowercase(Locale.ROOT).replace('-', ' ').replace(".", "")
+    val name = displayName.simplified()
+    return query.simplified().split(' ').filter { it.isNotBlank() }.all { it in name }
 }
 
 /** The model-year letters and digits in a VIN's 10th place, from 1980 (A) to 2009 (9); then they repeat. */
