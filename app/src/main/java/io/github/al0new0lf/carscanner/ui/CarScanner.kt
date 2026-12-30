@@ -12,10 +12,13 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import io.github.al0new0lf.carscanner.R
+import io.github.al0new0lf.carscanner.check.KM_SINCE_CLEAR_PID
 import io.github.al0new0lf.carscanner.check.KM_WITH_MIL_ON_PID
 import io.github.al0new0lf.carscanner.check.MINUTES_SINCE_CLEAR_PID
 import io.github.al0new0lf.carscanner.check.UsedCarCheck
 import io.github.al0new0lf.carscanner.check.UsedCarReadings
+import io.github.al0new0lf.carscanner.check.WARM_UPS_SINCE_CLEAR_PID
+import io.github.al0new0lf.carscanner.check.readCounters
 import io.github.al0new0lf.carscanner.check.readDetailedTests
 import io.github.al0new0lf.carscanner.check.usedCarReportText
 import io.github.al0new0lf.carscanner.obd.AdapterLink
@@ -135,9 +138,6 @@ private const val PIDS_PER_READ = 6
 
 /** PID 1F, run time since engine start: shown as hh:mm:ss, recorded in seconds. */
 private const val RUN_TIME_PID = 0x1F
-
-/** What the used-car check reads besides [ObdClient.readReadiness]. */
-private val CLEAR_COUNTER_PIDS = listOf(KM_WITH_MIL_ON_PID, MINUTES_SINCE_CLEAR_PID)
 
 /** When to try again after the adapter connection drops. */
 private val RECONNECT_POLICY = ReconnectPolicy()
@@ -1534,7 +1534,7 @@ class CarScanner(private val app: Application) {
                 val codes = session.readTroubleCodes()
                 updateCheck { copy(step = uiText(R.string.msg_check_step_self_tests)) }
                 val readiness = session.readReadiness()
-                val counters = session.readPids(CLEAR_COUNTER_PIDS.filter { it in session.supportedPids })
+                val counters = session.readCounters(readiness)
                 val detailedTests = session.readDetailedTests { done, total ->
                     updateCheck { copy(step = uiText(R.string.detailed_tests_check_step, done, total)) }
                 }
@@ -1556,8 +1556,10 @@ class CarScanner(private val app: Application) {
                 val readings = UsedCarReadings(
                     codes = codes,
                     readiness = readiness,
-                    kmWithMilOn = counters[KM_WITH_MIL_ON_PID]?.value?.toInt(),
-                    minutesSinceClear = counters[MINUTES_SINCE_CLEAR_PID]?.value?.toInt(),
+                    kmWithMilOn = counters[KM_WITH_MIL_ON_PID],
+                    minutesSinceClear = counters[MINUTES_SINCE_CLEAR_PID],
+                    kmReadAlone = counters[KM_SINCE_CLEAR_PID],
+                    warmUpsReadAlone = counters[WARM_UPS_SINCE_CLEAR_PID],
                     supportedPids = session.supportedPids,
                     modules = moduleScan?.found?.takeIf { candidates.isNotEmpty() },
                     uncheckedModules = moduleScan?.unanswered.orEmpty().filter { it.notChecked },
