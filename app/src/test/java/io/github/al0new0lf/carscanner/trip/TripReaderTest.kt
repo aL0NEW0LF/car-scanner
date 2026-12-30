@@ -131,6 +131,24 @@ class TripReaderTest {
     }
 
     /** 10 hours, 2 rows per second, 18 values: about 11 MB. */
+    /** Hexadecimal values, or codes: those that happen to have no letter would make a curve that means nothing. */
+    @Test
+    fun aColumnOfCodesHasNoNumbers() {
+        for (codes in listOf(listOf("12", "1A", "0F", "33"), listOf("0", "P0420", "0"), listOf("3", "2D"))) {
+            val value = trip("Code", *codes.mapIndexed { i, code -> "$i.0,$code" }.toTypedArray()).values.single()
+            assertNull("$codes", value.stats)
+            assertEquals(emptyList<Any>(), value.lines)
+            assertEquals(codes.distinct(), value.texts)
+        }
+        // A state among numbers is one, and one damaged row doesn't hide a curve.
+        val mixed = trip("Gear", "0.0,1", "1.0,N", "2.0,2").values.single()
+        assertEquals(2f, mixed.stats!!.max)
+        assertEquals(listOf("N"), mixed.texts)
+        val damaged = trip("Engine speed (rpm)", *Array(100) { if (it == 50) "$it.0,8x1" else "$it.0,800" }).values.single()
+        assertEquals(800f, damaged.stats!!.average)
+        assertEquals(listOf("8x1"), damaged.texts)
+    }
+
     @Test
     fun aLongTripIsReadQuicklyIntoLittleMemoryWithItsPeaks() {
         val file = tmp.newFile()
