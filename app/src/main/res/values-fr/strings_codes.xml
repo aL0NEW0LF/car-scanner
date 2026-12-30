@@ -11,6 +11,7 @@
     <string name="codes_none">Aucun code</string>
     <string name="codes_pending_unknown">Codes en attente\u00A0: ils n’ont pas pu être lus, il peut donc y en avoir.</string>
     <string name="codes_permanent_unknown">Codes permanents\u00A0: ils n’ont pas pu être lus. Les voitures anciennes ne les transmettent souvent pas.</string>
+    <string name="codes_permanent_note">Effacer les codes ne supprime pas un code permanent. La voiture l’efface d’elle-même une fois que ses autotests ne trouvent plus le défaut, souvent après quelques jours de conduite.</string>
 
     <string name="codes_clear_confirm_title">Effacer les codes défaut\u00A0?</string>
     <string name="codes_clear_confirm_text">Moteur à l’arrêt, contact mis. Cela efface aussi les données figées et réinitialise les moniteurs de préparation. Vous devrez rouler avec la voiture avant un contrôle antipollution (contrôle technique). Si le défaut est toujours présent, le code reviendra.</string>

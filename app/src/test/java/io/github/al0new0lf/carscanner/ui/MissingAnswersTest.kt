@@ -86,6 +86,27 @@ class MissingAnswersTest {
         assertTrue(check.report(), "Stored: not read" in check.report())
     }
 
+    /** After a clear, they are what is left: without a word about it, the clear would look as if it had failed. */
+    @Test
+    fun aPermanentCodeSaysThatClearingDoesNotEraseIt() = runTest {
+        val client = connected(DemoScenario.IBIZA_RUNNING)
+        adapter.replies["0A"] = "7E8044A010420"
+        val report = client.clearDiagnostics({}, {}).report!!
+        assertEquals(emptyList<String>(), report.stored)
+        assertEquals(listOf("P0420"), report.permanent)
+
+        fun permanent(codes: List<String>?, missing: List<MissingAnswer> = emptyList()) = codeListText(codes, PERMANENT_CODES, missing, null)
+        val note = "Clearing the codes doesn't erase a permanent one. The car erases it by itself once its self-tests find " +
+            "the fault gone, often after a few days of driving."
+        val shown = permanent(report.permanent)
+        assertTrue(shown.showList)
+        assertEquals(note, shown.note!!.inEnglish())
+
+        val lost = listOf(MissingAnswer("7E9", PERMANENT_CODES, MissingAnswer.Reason.NoAnswer))
+        assertEquals("There may be more codes: computer 7E9 didn't answer. $note", permanent(report.permanent, lost).note!!.inEnglish())
+        assertNull(permanent(emptyList()).note)
+    }
+
     @Test
     fun codesThatCameAreShownWithWhatIsMissing() = runTest {
         val client = connected()

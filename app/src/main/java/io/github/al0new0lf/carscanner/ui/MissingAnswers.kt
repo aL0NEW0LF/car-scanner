@@ -25,7 +25,7 @@ private fun missingReason(answer: MissingAnswer): UiText {
     }
 }
 
-/** What to say about one of the lists of codes on the Codes tab: [note] if codes may be missing from it. */
+/** What to say about one of the lists of codes on the Codes tab: [note] if codes may be missing from it, or don't go away. */
 internal class CodeListText(val showList: Boolean, val note: UiText?)
 
 internal const val STORED_CODES = 0x03
@@ -46,6 +46,10 @@ internal fun codeListText(codes: List<String>?, service: Int, missing: List<Miss
             missingReasons(lost),
         )
         else -> uiText(R.string.ecus_list_incomplete, missingReasons(lost))
+    }
+    if (service == PERMANENT_CODES && !codes.isNullOrEmpty()) {
+        // They are still there after a clear that worked, which would look as if it hadn't.
+        return CodeListText(showList = true, UiText.Joined(listOfNotNull(note, uiText(R.string.codes_permanent_note))))
     }
     return CodeListText(showList = !codes.isNullOrEmpty() || (codes != null && note == null), note)
 }
