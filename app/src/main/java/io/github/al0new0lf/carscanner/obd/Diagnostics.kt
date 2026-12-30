@@ -119,6 +119,13 @@ private fun identityDetails(identity: AdapterIdentity): List<Pair<String, String
     add("Adapter supports" to capabilities)
 }
 
+/** [name] as a log or a report may hold it. Phones show the address of an adapter that has no name in its place. */
+fun adapterNameToShare(name: String): String = when {
+    BLUETOOTH_ADDRESS.matches(name.trim()) -> "(no name)"
+    else -> name.replace(BLUETOOTH_ADDRESS, MASKED_ADDRESS)
+}
+
+private const val MASKED_ADDRESS = "XX:XX:XX:XX:XX:XX"
 private val BLUETOOTH_ADDRESS = Regex("\\b[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}\\b")
 
 /**
@@ -128,4 +135,4 @@ private val BLUETOOTH_ADDRESS = Regex("\\b[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}\
 fun errorDetail(e: Throwable): String =
     generateSequence(e) { it.cause }.take(4)
         .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message ?: "(no message)"}" }
-        .replace(BLUETOOTH_ADDRESS, "XX:XX:XX:XX:XX:XX")
+        .replace(BLUETOOTH_ADDRESS, MASKED_ADDRESS)

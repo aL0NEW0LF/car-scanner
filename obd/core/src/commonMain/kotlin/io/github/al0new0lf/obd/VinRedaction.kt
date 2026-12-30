@@ -1,6 +1,6 @@
 package io.github.al0new0lf.obd
 
-/** Finds and masks VINs in recorded adapter traffic, for [Transcript.withVinRedacted]. */
+/** Finds and masks VINs and serial numbers in recorded adapter traffic, for [Transcript.withVinRedacted]. */
 internal object VinRedaction {
 
     /** Characters of the VIN that are kept: the world manufacturer identifier. */
@@ -17,19 +17,31 @@ internal object VinRedaction {
     /** As much of a VIN as fits in one CAN frame, less one: a part of it this long is no coincidence. */
     private const val MIN_PART = 6
 
-    /** All text received in [events], with the VINs masked. */
-    fun redact(events: List<TranscriptEvent>): String {
+    /** The [events] with the VINs and serial numbers masked, each as long as before. */
+    fun redact(events: List<TranscriptEvent>): List<TranscriptEvent> {
         // Replies can be split across chunks anywhere, so the received bytes are read as one stream.
         val received = events.filter { it.kind == TranscriptEvent.Kind.RECEIVED }.joinToString("") { it.data }
         val stream = received.toCharArray()
         val replies = VinReplies(stream).apply { mask(events) }
-        for (vin in replies.vins) {
-            // Filler characters instead of a VIN could be found anywhere.
-            if (vin.toSet().size < KEPT || !vin.all { it in '0'..'9' || it in 'A'..'Z' }) continue
+        val typed = events.filter { it.kind == TranscriptEvent.Kind.SENT }.mapNotNull { TypedVin.of(it.data) }
+        // Filler characters instead of a VIN could be found anywhere.
+        val vins = (replies.vins + typed).filter { vin -> vin.toSet().size >= KEPT && vin.all { it in '0'..'9' || it in 'A'..'Z' } }
+        for (vin in vins) {
             mask(stream, vin)
             maskParts(stream, vin)
         }
-        return stream.concatToString()
+        var offset = 0
+        return events.map { event ->
+            when (event.kind) {
+                TranscriptEvent.Kind.SENT -> event.copy(data = TypedVin.mask(event.data, vins))
+                TranscriptEvent.Kind.CONNECTION_LOST -> event
+                TranscriptEvent.Kind.RECEIVED -> {
+                    val data = stream.concatToString(offset, offset + event.data.length)
+                    offset += data.length
+                    event.copy(data = data)
+                }
+            }
+        }
     }
 
     /**
@@ -59,7 +71,7 @@ internal object VinRedaction {
     }
 
     /** Masks what is left of [vin] in [stream] where a frame before or after it was lost: a part within one line. */
-    private fun maskParts(stream: CharArray, vin: String) {
+    fun maskParts(stream: CharArray, vin: String) {
         val slots = byteSlots(stream)
         for (start in slots.indices) {
             for (from in 0..vin.length - MIN_PART) {

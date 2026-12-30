@@ -1,12 +1,12 @@
 package io.github.al0new0lf.obd
 
 /**
- * Masks the VIN in the replies to requests for it, by its place in them: a reply that lost a frame, was
- * cut, or came late holds parts of the VIN that can't be recognised as one.
+ * Masks the VIN and the serial numbers in the replies to requests for them, by their place in them: a reply that lost a
+ * frame, was cut, or came late holds parts of the VIN that can't be recognised as one.
  *
  * The transcript doesn't say which protocol or header setting was in use, so every layout described on
  * [FrameParser] is tried on each line, and a line that fits none is masked whole. What isn't part of a
- * reply to a VIN request stays as it is.
+ * reply to such a request stays as it is.
  */
 internal class VinReplies(
     /** All received text, one char per byte. Changed in place. */
@@ -36,7 +36,8 @@ internal class VinReplies(
     /** Where the characters of the current line are in [stream], without spaces. */
     private var line = mutableListOf<Int>()
 
-    private val vinPending: Boolean get() = pending.any { it.asksForVin }
+    private val privatePending: Boolean get() = pending.any { it.isPrivate }
+    private val serialPending: Boolean get() = pending.any { it.asksForSerial }
 
     fun mask(events: List<TranscriptEvent>) {
         var offset = 0
@@ -85,6 +86,10 @@ internal class VinReplies(
         val offsets = line
         line = mutableListOf()
         val text = CharArray(offsets.size) { stream[offsets[it]].uppercaseChar() }.concatToString()
+        if (pending.any { it.text in ADAPTER_SERIALS } && text != "?" && recent.none { it.text == text }) {
+            offsets.forEach { stream[it] = MASK.toChar() }
+            return
+        }
         var start = PROGRESS.matchAt(text, 0)?.value?.length ?: 0
         val number = text[start.coerceAtMost(text.lastIndex)].takeIf { it.isHexDigit() && text.getOrNull(start + 1) == ':' }
         if (number != null) start += 2
@@ -97,7 +102,7 @@ internal class VinReplies(
         val cutHere = cut || marker != null
         when {
             number != null -> readNumbered(digits, number.digitToInt(16), cutHere)
-            !read(digits, cutHere) && vinPending && (marker == null || marker == '<') -> readUnknown(digits, cutHere)
+            !read(digits, cutHere) && privatePending && (marker == null || marker == '<') -> readUnknown(digits, cutHere)
         }
     }
 
@@ -129,11 +134,11 @@ internal class VinReplies(
         // The start of a VIN is looked for first: nothing else looks like it.
         for (header in layouts) {
             val payload = payloadStart(text, header) ?: continue
-            if (isVinReply(text.substring(payload))) return readFrame(line, header, cut)
+            if (isPrivateReply(text.substring(payload))) return readFrame(line, header, cut)
         }
         val isOther = 0 in unframed && isOtherReply(text)
         for (header in unframed) {
-            if (isOther || !isVinReply(text.substring(header))) continue
+            if (isOther || !isPrivateReply(text.substring(header))) continue
             readMessage(line, header, header, cut)
             return true
         }
@@ -142,7 +147,7 @@ internal class VinReplies(
             .filter { it.value.isFramed && (it.value.isVin || !usesExtendedAddresses) }
             .filter { text.startsWith(it.key) && text.getOrNull(it.key.length) == '2' }
             .maxByOrNull { it.key.length }
-        if (usesExtendedAddresses && vinPending && known == null) {
+        if (usesExtendedAddresses && privatePending && known == null) {
             return layouts.any { text[it] == '0' && isOtherReply(text.substring(minOf(it + 2, text.length))) }
         }
         val header = known?.key?.length ?: layouts.firstOrNull { text[it] in '0'..'2' }
@@ -166,12 +171,12 @@ internal class VinReplies(
             startMessage(ecu, line, payload, length, whole = cut || text.length == header + 2 * frameBytes(header), cut)
             return true
         }
-        if (isVinReply(text.substring(payload))) {
+        if (isPrivateReply(text.substring(payload))) {
             readMessage(line, header, payload, cut, isCan = true)
             return true
         }
         messages.remove(ecu)
-        return !vinPending || isOtherReply(text.substring(payload), cut)
+        return !privatePending || isOtherReply(text.substring(payload), cut)
     }
 
     /** What fits no layout, in a reply that should hold a VIN. */
@@ -190,7 +195,7 @@ internal class VinReplies(
     private fun startMessage(ecu: String, line: Digits, payload: Int, length: Int, whole: Boolean, cut: Boolean) {
         val text = line.text.substring(payload)
         val message = if (ecu == NUMBERED) Message(length, isFramed = false) else Message(length, isFramed = true, frameBytes(ecu.length))
-        if (isVinReply(text) || (vinPending && !isOtherReply(text))) {
+        if (isPrivateReply(text) || (privatePending && !isOtherReply(text))) {
             readStart(line, payload, line.size, message, whole)
             if (cut) message.losePlace()
         } else {
@@ -205,7 +210,7 @@ internal class VinReplies(
         if (message == null || (!message.isVin && !message.expectsNumber(number))) {
             // Its first frame is missing.
             val isAligned = line.size <= payload + 2 * (FRAME_BYTES - 1) && (cut || (line.size - payload) % 2 == 0)
-            if (vinPending) maskAll(line, payload, onlyText = isAligned)
+            if (privatePending) maskAll(line, payload, onlyText = isAligned && !serialPending)
             return
         }
         message.moveTo(number)
@@ -260,15 +265,18 @@ internal class VinReplies(
     /** The first line of a reply to a VIN request, whose data starts at [payload]. */
     private fun readStart(line: Digits, payload: Int, end: Int, message: Message, whole: Boolean) {
         val text = line.text.substring(payload)
-        val identifier = VIN_REPLIES.firstOrNull { text.startsWith(it) }
+        val identifier = PRIVATE_REPLIES.firstOrNull { text.startsWith(it) }
         // "62 F1 87 …", asked for together with the VIN, which follows somewhere.
         message.isSearching = identifier == null && whole && text.startsWith(UDS_REPLY)
+        message.isSerial = identifier in SERIAL_REPLIES || serialPending && identifier == null
         if (identifier == null && !message.isSearching || !whole) message.losePlace()
         maskVin(line, payload + (identifier?.length ?: if (message.isSearching) 2 else 0), end, message)
     }
 
     /** Masks the text from digit [from] on, except for the first [KEPT] characters of the VIN if it is certain which they are. */
     private fun maskVin(line: Digits, from: Int, end: Int, message: Message) {
+        // A serial number may as well be a plain number, or digits two to a byte: nothing of it is text then.
+        if (message.isSerial && !message.isSearching) return maskAll(line, from, end)
         var i = from
         while (i + 1 < end) {
             val value = line.byte(i)
@@ -285,13 +293,13 @@ internal class VinReplies(
         if (i < end && !message.isSearching && message.kept == 0) line.setHalf(i) // cut in the middle of a byte
     }
 
-    private fun maskAll(line: Digits, from: Int, onlyText: Boolean = false) {
+    private fun maskAll(line: Digits, from: Int, end: Int = line.size, onlyText: Boolean = false) {
         var i = from
-        while (i + 1 < line.size) {
+        while (i + 1 < end) {
             if (!onlyText || line.byte(i) in VinRedaction.TEXT) line.set(i, MASK)
             i += 2
         }
-        if (i < line.size) line.setHalf(i)
+        if (i < end) line.setHalf(i)
     }
 
     // ---- What a line is ----
@@ -310,23 +318,23 @@ internal class VinReplies(
         else -> null
     }?.takeIf { it <= text.length }
 
-    private fun isVinReply(payload: String): Boolean =
-        VIN_REPLIES.any { payload.startsWith(it) } || pending.any { it.asksForVin && payload.startsWith(it.reply) }
+    private fun isPrivateReply(payload: String): Boolean =
+        PRIVATE_REPLIES.any { payload.startsWith(it) } || pending.any { it.isPrivate && payload.startsWith(it.reply) }
 
     private fun isOtherReply(payload: String, cut: Boolean = false): Boolean {
         fun fits(start: String) = payload.startsWith(start) || (cut && start.startsWith(payload))
-        return payload.startsWith(REFUSAL) || recent.any { !it.asksForVin && it.reply.isNotEmpty() && fits(it.reply) }
+        return payload.startsWith(REFUSAL) || recent.any { !it.isPrivate && it.reply.isNotEmpty() && fits(it.reply) }
     }
 
     /** A command, and what a reply to it starts with (empty for one to the adapter itself). */
-    private class Command(val text: String, val reply: String, val asksForVin: Boolean) {
+    private class Command(val text: String, val reply: String, val isPrivate: Boolean, val asksForSerial: Boolean = false) {
         companion object {
             /** Null for an empty line. */
             fun of(sent: String): Command? {
                 val text = sent.filterNot { it.isWhitespace() || it == '\u0000' }.uppercase().ifEmpty { return null }
                 // OBDLink's "STPX H:7E0, D:22F190".
                 val request = text.substringAfter("D:").takeWhile { it.isHexDigit() }
-                if (text.startsWith("AT") || request.length < 2) return Command(text, "", asksForVin = false)
+                if (text.startsWith("AT") || request.length < 2) return Command(text, "", isPrivate = false)
                 val identifiers = when (request.take(2)) {
                     "09" -> request.drop(2).chunked(2)
                     "22" -> request.drop(2).chunked(4)
@@ -334,13 +342,14 @@ internal class VinReplies(
                     else -> emptyList()
                 }
                 val service = (request.take(2).toInt(16) + 0x40 and 0xFF).toHex2()
-                val asksForVin = identifiers.any { service + it in VIN_REPLIES }
+                val isPrivate = identifiers.any { service + it in PRIVATE_REPLIES }
+                val asksForSerial = identifiers.any { service + it in SERIAL_REPLIES }
                 val echoed = when (service) {
                     "41", "42", OBD_REPLY, "5A" -> request.drop(2).take(2)
                     UDS_REPLY -> request.drop(2).take(4)
                     else -> ""
                 }
-                return Command(text, service + echoed, asksForVin)
+                return Command(text, service + echoed, isPrivate, asksForSerial)
             }
         }
     }
@@ -348,6 +357,9 @@ internal class VinReplies(
     /** A reply of several lines, as far as it was received. */
     private class Message(val length: Int, val isFramed: Boolean, val frameBytes: Int = FRAME_BYTES) {
         var isVin = true
+
+        /** It is, or it also holds, a serial number: nothing of it is kept. */
+        var isSerial = false
 
         /** The number of the last line, from 0; it doesn't start again after 15 as the frames' own do. */
         var last = 0
@@ -383,7 +395,7 @@ internal class VinReplies(
         }
 
         fun search(value: Int) {
-            if (UDS_REPLY + previous.toHex2() + value.toHex2() in VIN_REPLIES) isSearching = false
+            if (UDS_REPLY + previous.toHex2() + value.toHex2() in PRIVATE_REPLIES) isSearching = false
             previous = value
         }
 
@@ -445,6 +457,13 @@ internal class VinReplies(
          * PID in OBD over UDS, and KWP2000 identification 90.
          */
         val VIN_REPLIES = listOf(OBD_VIN_REPLY, "62F190", "62F802", "5A90")
+
+        /** A module's serial number: UDS identifier F18C, and KWP2000 identification 8C. */
+        val SERIAL_REPLIES = listOf("62F18C", "5A8C")
+        val PRIVATE_REPLIES = VIN_REPLIES + SERIAL_REPLIES
+
+        /** OBDLink's serial number, and the identifier an ELM327 can be given. */
+        val ADAPTER_SERIALS = listOf("STSN", "AT@2")
 
         /** Bytes of an ISO-TP frame, with its number, and data bytes in the first one. */
         const val FRAME_BYTES = 8

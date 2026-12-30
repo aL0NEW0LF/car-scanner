@@ -35,6 +35,17 @@ class CarScannerConnectionTest {
     }
 
     @Test
+    fun `the report of an adapter without a name doesn't hold its address`() {
+        val address = "00:11:22:33:44:55" // what the phone shows for it
+        harness.main { scanner.connect(address, "Bluetooth Classic") { throw IOException("read failed") } }
+        harness.until("failure") { state.connection is ConnectionState.Failed }
+
+        val report = state.diagnostics!!
+        assertFalse(report.text(), address in report.text() || address in report.subject)
+        assertFalse(report.issueUrl(), "00%3A11" in report.issueUrl())
+    }
+
+    @Test
     fun `a car with the ignition off is not a connection`() {
         harness.main { scanner.connect("OBDII", "Bluetooth Classic") { car(DemoScenario.IGNITION_OFF) } }
         harness.until("failure", seconds = 90) { state.connection is ConnectionState.Failed }

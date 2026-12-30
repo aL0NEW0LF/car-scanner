@@ -104,6 +104,58 @@ class VinRedactionTest {
         assertEquals(line(masked, sum(masked)).trimEnd('\r', '>'), redacted("0902\r", line(iso, sum(iso)).trimEnd('\r', '>')))
     }
 
+    // ---- Serial numbers and typed VINs ----
+
+    @Test
+    fun masksSerialNumbersWhole() {
+        // As text over several frames, and as digits two to a byte.
+        assertEquals(
+            "76810 0E 62F18C585858\r7682158585858585858\r7682258\r\r>".replace(" ", ""),
+            redacted("22F18C\r", "768100E62F18C53494D\r7682130303030343241\r7682242\r\r>"),
+        )
+        assertEquals("7680762F18C58585858\r\r>", redacted("22F18C\r", "7680762F18C20123456\r\r>"))
+        assertEquals("768065A8C58585858\r\r>", redacted("1A8C\r", "768065A8C20123456\r\r>"))
+        assertEquals("7682158585858585858\r\r>", redacted("22F18C\r", "7682120123456789012\r\r>"))
+        assertEquals("XXXXXXXXXXXX\r\r>", redacted("STSN\r", "110010112345\r\r>"))
+        assertEquals("STSN\r?\r\r>", redacted("STSN\r", "STSN\r?\r\r>"))
+        assertEquals("7E8037F2231\r\r>", redacted("22F18C\r", "7E8037F2231\r\r>"))
+    }
+
+    @Test
+    fun masksATypedVin() {
+        val vin = "TESTVIN0123456789"
+        val hex = vin.map { it.code.toHex2() }
+        val masked = hex.take(3) + List(14) { "58" }
+        fun sent(command: String) = session(SENT to command, RECEIVED to "?\r\r>").withVinRedacted().events.first().data
+
+        assertEquals("2EF190${masked.joinToString("")}\r", sent("2EF190${hex.joinToString("")}\r"))
+        assertEquals("2e f1 90 ${masked.joinToString(" ")}\r", sent("2e f1 90 ${hex.joinToString(" ")}\r"))
+        assertEquals("3B90${masked.joinToString("")}\r", sent("3B90${hex.joinToString("")}\r"))
+        assertEquals("STPX H:7E0, D:2EF190${masked.joinToString("")}, R:1\r", sent("STPX H:7E0, D:2EF190${hex.joinToString("")}, R:1\r"))
+        assertEquals("2EF190${masked.take(16).joinToString("")}\r", sent("2EF190${hex.take(16).joinToString("")}\r"), "a character short")
+        assertEquals("TESXXXXXXXXXXXXXX\r", sent("TESTVAN0123456789\r"))
+        assertEquals("2EF18C5858\r", sent("2EF18C2012\r"))
+
+        // By hand in frames, once the car said it; and where the adapter repeats what it is sent.
+        val known = session(
+            SENT to "0902\r",
+            RECEIVED to "7E81014490201544553\r7E8215456494E303132\r7E82233343536373839\r\r>",
+            SENT to "2154 56 49 4E 30 31 32\r",
+            SENT to "2EF190${hex.joinToString("")}\r",
+            RECEIVED to "2EF190${hex.joinToString("")}\r?\r\r>",
+        ).withVinRedacted().events.map { it.data }
+        assertEquals("2158 58 58 58 58 58 58\r", known[2])
+        assertEquals("2EF190${masked.joinToString("")}\r?\r\r>", known[4])
+    }
+
+    @Test
+    fun otherCommandsAreUnchanged() {
+        for (command in listOf("010C\r", "22F187F18A\r", "2EF1871234\r", "STPX H:7E0, D:010C, R:1\r", "0123456789ABCDEF0\r", "ATSH7E0\r", " ")) {
+            val session = session(SENT to command, RECEIVED to "OK\r\r>")
+            assertSame(session, session.withVinRedacted(), command)
+        }
+    }
+
     // ---- What must stay ----
 
     @Test
@@ -118,7 +170,7 @@ class VinRedactionTest {
             SENT to "03\r", RECEIVED to "NO DATA\r\r>",
             SENT to "ATDPN\r", RECEIVED to "A6\r\r>",
             // A module whose address, 490, makes the start look like a mode 09 reply.
-            SENT to "22F18C\r", RECEIVED to "4902154565749303132\r\r>",
+            SENT to "22F187\r", RECEIVED to "4902154565749303132\r\r>",
             SENT to "ATRV\r", RECEIVED to "14.2V\r\r>",
             SENT to "0105\r", RECEIVED to "7E803410",
         )
