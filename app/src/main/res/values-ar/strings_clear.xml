@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="clear_car_silent">لم تستجب السيارة لطلب مسح الرموز ولا لطلب قراءتها من جديد، لذا لا يُعرف هل مُسحت أم لا. ربما الإشعال مطفأ: شغّله واضغط على «قراءة» للتحقق.</string>
+    <string name="codes_car_answers_others">تستجيب السيارة لطلبات أخرى، لكن تعذّرت قراءة رموز أعطالها: %1$s. أعد المحاولة.</string>
 </resources>

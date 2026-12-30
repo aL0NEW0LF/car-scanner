@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="clear_car_silent">La voiture n’a répondu ni à la demande d’effacement des codes ni à leur relecture\u00A0: impossible de savoir s’ils ont été effacés. Le contact est peut-être coupé\u00A0: mettez-le et appuyez sur «\u00A0Lire\u00A0» pour vérifier.</string>
+    <string name="codes_car_answers_others">La voiture répond à d’autres requêtes, mais ses codes défaut n’ont pas pu être lus\u00A0: %1$s. Réessayez.</string>
 </resources>
