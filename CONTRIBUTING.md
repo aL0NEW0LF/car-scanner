@@ -207,10 +207,10 @@ on Maven Central: Central's free tier allows too few releases a month.) Pushing 
 The workflow checks that the tag matches `OBD_VERSION` and that the version isn't released yet, runs
 `./gradlew check`, signs the four modules and commits them to the `maven-repo` branch, which holds
 the repository's files. It then deploys GitHub Pages (`.github/workflows/site.yml`): the website from
-`main`, the API docs at <https://obd.fakhreeddine.dev/kotlin/api/> and the whole `maven-repo` branch under
-`/maven`. The new version can be downloaded a few minutes later. A released version must never be changed or deleted;
+`main`, with the API reference of this version (<https://obd.fakhreeddine.dev/docs/kotlin/api/>), and the whole
+`maven-repo` branch under `/maven`. The new version can be downloaded a few minutes later. A released version must never be changed or deleted;
 fix mistakes with a new version. Don't push to `maven-repo` by hand. To redeploy the site, run the
-Site workflow by hand on `main`; it always includes the whole repository and the latest release's API docs.
+Site workflow by hand on `main`; it always includes the whole repository and the latest release's API reference.
 
 The website is deployed by the same workflow whenever a change to it reaches `main`, so merging publishes it.
 

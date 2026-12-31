@@ -46,6 +46,8 @@ The repository's older address, `https://al0new0lf.github.io/obd-kotlin/maven`, 
 
 The artifacts are signed with the maintainer's GPG key (`.asc` files next to each artifact).
 
+Every public type and function is described in the [API reference](https://obd.fakhreeddine.dev/docs/kotlin/api/).
+
 ## Quick start
 
 ```kotlin
@@ -351,8 +353,7 @@ run in virtual time.
 | Command | What it does |
 |---|---|
 | `./gradlew check` | Unit tests, Android lint, and the public API check of the `obd-*` modules |
-| `./gradlew :dokkaGenerate` | API docs for the four modules, in `build/dokka/html` (the latest release's are at <https://obd.fakhreeddine.dev/kotlin/api/>) |
-| `./gradlew publishToMavenLocal` | All artifacts, POMs and javadoc jars, into `~/.m2` |
+| `./gradlew publishToMavenLocal` | All artifacts and POMs, into `~/.m2` |
 | `./gradlew publishAllPublicationsToGithubPagesRepository` | The release's Maven repository layout, unsigned, into `build/maven-repo` |
 | `./gradlew updateKotlinAbi` | Accepts a public API change (rewrites `libs/obd-kotlin/*/api/*.api`) |
 
@@ -367,10 +368,10 @@ breaks users of the library. If the change is intended, run `updateKotlinAbi` an
 standalone binary-compatibility-validator tasks on its release classes, because Kotlin's validation
 doesn't see AGP 9's built-in Kotlin compilation yet. Both produce the same file format.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs `check`, builds the sample app and the API docs,
-and publishes the library to a local Maven repository, on every push to `main` and on pull requests. The docs and the debug APK are uploaded as artifacts.
-Pushing a tag `obd-vX.Y.Z` publishes the four modules to the Maven repository and the API docs on
-GitHub Pages (`.github/workflows/release.yml`; see "Releasing" in [CONTRIBUTING.md](../../CONTRIBUTING.md)).
+GitHub Actions (`.github/workflows/ci.yml`) runs `check`, builds the sample app,
+and publishes the library to a local Maven repository, on every push to `main` and on pull requests. The debug APK is uploaded as an artifact.
+Pushing a tag `obd-vX.Y.Z` publishes the four modules to the Maven repository, and their API reference on
+the website (`.github/workflows/release.yml`; see "Releasing" in [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## Privacy
 

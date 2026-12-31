@@ -86,14 +86,13 @@ automatically if it is missing (`gradle/gradle-daemon-jvm.properties`).
 ```shell
 ./gradlew :app:installDebug   # build and install the app on a connected device
 ./gradlew check               # unit tests, Android lint, public API check of the library
-./gradlew :dokkaGenerate      # library API docs, in build/dokka/html
 ```
 
-How to use the app and the library: <https://obd.fakhreeddine.dev/docs/>. The API docs of the latest library
-release are at <https://obd.fakhreeddine.dev/kotlin/api/>.
+How to use the app and the library: <https://obd.fakhreeddine.dev/docs/>. The API reference of the
+latest library release: <https://obd.fakhreeddine.dev/docs/kotlin/api/>.
 
-On Windows, use `gradlew.bat`. CI (GitHub Actions) runs `check`, builds the debug APK and the API
-docs, and goes through the tabs of the release build on Android 12 and 17 emulators, on every push to
+On Windows, use `gradlew.bat`. CI (GitHub Actions) runs `check`, builds the debug APK,
+and goes through the tabs of the release build on Android 12 and 17 emulators, on every push to
 `main` and on every pull request.
 
 ## Safety
