@@ -24,7 +24,7 @@ use async_io::block_on;
 
 use crate::{
     AdapterInfo, ConnectStep, EcuResponse, ModuleAddress, ObdError, ObdOptions, ObdTransport,
-    PidValue, TcpTransport, UdsSession,
+    PidValue, TcpTransport, TroubleCodes, UdsSession,
 };
 
 /// [`TcpTransport::connect`], but waits for the connection.
@@ -157,6 +157,15 @@ impl ObdClient {
     /// Those of [`crate::ObdClient::read_battery_voltage`].
     pub fn read_battery_voltage(&self) -> Result<Option<f64>, ObdError> {
         block_on(self.inner.read_battery_voltage())
+    }
+
+    /// Reads the fault codes of every ECU: see [`crate::ObdClient::read_trouble_codes`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::read_trouble_codes`].
+    pub fn read_trouble_codes(&self) -> Result<TroubleCodes, ObdError> {
+        block_on(self.inner.read_trouble_codes())
     }
 
     /// Sends any request to all ECUs: see [`crate::ObdClient::request`].

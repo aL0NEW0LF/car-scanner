@@ -21,7 +21,6 @@ use std::time::{Duration, Instant};
 pub use adapter::SimulatedElm327;
 
 use crate::ModuleAddress;
-use crate::dtc::encode_dtc;
 use modules::Car;
 
 /// The cars and adapters that can be simulated.
@@ -229,7 +228,8 @@ fn obd_codes(
 
 /// The simulated cars only have valid codes.
 fn dtc_bytes(code: &str) -> [u8; 2] {
-    encode_dtc(code).expect("a valid fault code")
+    let code: crate::Dtc = code.parse().expect("a valid fault code");
+    code.to_bytes()
 }
 
 /// Which of the 32 IDs after `base` are `supported`, as bits; the last one if any beyond them is.

@@ -1,7 +1,7 @@
 # obdii
 
-> Work in progress: it connects, reads live values and sends requests of your own, but has no fault codes yet. Tested
-> with simulated and scripted adapters only, not on a real car.
+> Work in progress: it connects, reads live values and fault codes, and sends requests of your own, but can't clear codes
+> or read the freeze frame yet. Tested with simulated and scripted adapters only, not on a real car.
 
 A Rust library for talking to cars through ELM327-compatible OBD-II adapters (USB, Bluetooth,
 Wi-Fi), built for the quirks of cheap clone adapters. It is a port of the
@@ -13,6 +13,8 @@ dependency on the app and can be used on its own.
 
 - `ObdClient`: resets the adapter, finds the car's protocol, its VIN and the values it supports, then reads live
   values. Up to 6 values share a request on CAN. One lost reply doesn't hide a value or the VIN.
+- Fault codes: stored, pending and permanent (modes 03, 07 and 0A), from every ECU, with offline descriptions of the
+  common generic ones. An ECU that doesn't answer is reported, never taken for one without codes.
 - Requests of your own: `request` asks every ECU, `module` one of them (engine, gearbox, ABS…) with UDS, at 11-bit,
   29-bit and extended addresses, and `send_raw` sends a command as typed, for a console.
 - A write guard for all of those: what could change something in the car is refused, unless you allow it (see
@@ -46,6 +48,22 @@ for value in client.read_pids(&[0x0C, 0x05, 0x42]).await? {
 `Timeout` if the adapter itself doesn't. After `ConnectionLost`, make a new client for a new connection.
 
 It works with any async runtime (Tokio, smol, a GUI's own) and needs none.
+
+### Fault codes
+
+```rust
+let codes = client.read_trouble_codes().await?;
+for code in &codes.stored {
+    // P0301: Cylinder 1 misfire detected
+    println!("{code}: {}", code.description().as_deref().unwrap_or(code.system()));
+}
+if !codes.stored_known() {
+    println!("There may be more: {:?}", codes.missing);
+}
+```
+
+An empty list only means "no codes" if nothing is `missing` from it. If the car doesn't answer at all, that is an error.
+Codes that each car maker defines (`P1…`) have no description, only the system they belong to.
 
 ### Requests of your own
 
@@ -101,7 +119,7 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 
 ## Planned
 
-- Fault codes (modes 03, 07, 0A) with descriptions, freeze frame (mode 02), readiness monitors.
+- Freeze frame (mode 02), readiness monitors, fault codes of single modules.
 - Clearing fault codes, behind the write guard.
 - More transports: serial (USB and Bluetooth COM ports), Bluetooth LE.
 - Session recording and replay.
