@@ -12,7 +12,7 @@ readme = "README.md"
 keywords = ["obd", "obd2", "elm327", "automotive", "diagnostics"]
 categories = ["hardware-support"]
 # Only what users need: keep tests data and the app out of the package.
-include = ["src/**/*.rs", "README.md", "LICENSE"]
+include = ["src/**/*.rs", "examples/*.rs", "README.md", "LICENSE"]
 
 # This crate must never depend on the app (or on GPUI): it is released on its
 # own to crates.io, see apps/desktop/CONTRIBUTING.md.
