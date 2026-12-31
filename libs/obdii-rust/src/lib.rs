@@ -6,8 +6,8 @@
 //! [self-tests](Readiness), [clears the codes](ObdClient::clear_trouble_codes), and sends
 //! requests of your own, to every ECU or to [one module](DiagnosticModule). Below it is the
 //! driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
-//! lines. [`TcpTransport`] is for Wi-Fi adapters, and the [`simulator`] to try it all
-//! without a car. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
+//! lines. [`SerialTransport`] is for USB and Bluetooth adapters, [`TcpTransport`] for
+//! Wi-Fi ones, and the [`simulator`] to try it all without a car. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
 //!
 //! ```no_run
 //! use std::time::Duration;
@@ -56,6 +56,7 @@ mod module_address;
 mod options;
 mod pid;
 mod readiness;
+mod serial;
 pub mod simulator;
 mod stream;
 mod tcp;
@@ -75,6 +76,7 @@ pub use module_address::ModuleAddress;
 pub use options::{ObdOptions, ObdProtocol};
 pub use pid::{PidSpec, PidValue};
 pub use readiness::{Monitor, MonitorStatus, Readiness};
+pub use serial::SerialTransport;
 pub use stream::StreamTransport;
 pub use tcp::TcpTransport;
 pub use transport::ObdTransport;

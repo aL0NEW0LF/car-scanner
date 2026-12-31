@@ -18,13 +18,14 @@
 use std::collections::BTreeSet;
 use std::io;
 use std::net::SocketAddr;
+use std::path::Path;
 use std::time::Duration;
 
 use async_io::block_on;
 
 use crate::{
     AdapterInfo, ConnectStep, EcuResponse, FreezeFrame, ModuleAddress, ObdError, ObdOptions,
-    ObdTransport, PidValue, Readiness, TcpTransport, TroubleCodes, UdsSession,
+    ObdTransport, PidValue, Readiness, SerialTransport, TcpTransport, TroubleCodes, UdsSession,
 };
 
 /// [`TcpTransport::connect`], but waits for the connection.
@@ -34,6 +35,19 @@ use crate::{
 /// Those of [`TcpTransport::connect`].
 pub fn connect_tcp(address: SocketAddr, timeout: Duration) -> io::Result<TcpTransport> {
     block_on(TcpTransport::connect(address, timeout))
+}
+
+/// [`SerialTransport::open`], but waits for the port.
+///
+/// # Errors
+///
+/// Those of [`SerialTransport::open`].
+pub fn open_serial(
+    port: impl AsRef<Path>,
+    baud_rate: u32,
+    timeout: Duration,
+) -> io::Result<SerialTransport> {
+    block_on(SerialTransport::open(port, baud_rate, timeout))
 }
 
 /// [`crate::Elm327`] with calls that wait for the adapter.

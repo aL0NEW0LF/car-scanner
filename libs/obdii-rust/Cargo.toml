@@ -21,6 +21,12 @@ include = ["src/**/*.rs", "README.md", "LICENSE"]
 async-io = "2.6"
 async-lock = "3.4"
 futures-io = "0.3"
+# Serial ports. Needs no system library.
+serial2 = "0.2.41"
+
+[target.'cfg(unix)'.dev-dependencies]
+# Pairs of connected ports for the tests.
+serial2 = { version = "0.2.41", features = ["unix"] }
 
 [lints.rust]
 # Every public item is documented (docs.rs is the library's documentation).
