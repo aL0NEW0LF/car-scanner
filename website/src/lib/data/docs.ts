@@ -134,7 +134,7 @@ export const docGroups: DocGroup[] = [
 			{
 				slug: 'rust',
 				title: 'obdii',
-				description: 'The Rust port that the desktop app will use. Just started.',
+				description: 'The Rust port that the desktop app will use. In progress.',
 				readme: { file: 'rust' }
 			}
 		]
