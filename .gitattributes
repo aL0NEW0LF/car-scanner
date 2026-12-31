@@ -6,6 +6,9 @@ gradlew text eol=lf
 # updateKotlinAbi writes these with LF on every platform.
 *.api text eol=lf
 *.bat text eol=crlf
+*.ps1 text eol=crlf
 *.webp binary
 *.png binary
+*.ico binary
+*.ttf binary
 *.jar binary

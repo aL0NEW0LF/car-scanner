@@ -1,0 +1,97 @@
+# CLAUDE.md: the desktop app and the Rust library
+
+Adds to the root [CLAUDE.md](../../CLAUDE.md), whose conventions apply here too. Paths are from the root of the
+repository unless they start with `src/` or `packaging/`. Run the commands from the root.
+
+## What this is
+
+A desktop OBD-II scanner (Windows, Linux, macOS) for ELM327-compatible adapters, and the Rust
+library it is built on. It is the desktop sibling of the Android app and Kotlin library:
+
+- `libs/obdii-rust/`: the library, crate **`obdii`**, published to crates.io on its own (tags `obdii-vX.Y.Z`).
+  A port of the Kotlin library (`libs/obd-kotlin/core`): same layering, behaviour, write guard and
+  session log format, so logs from either side can replay as tests on the other.
+- `apps/desktop/`: the desktop app, crate `car-scanner` (`publish = false`), GPUI through `gpui-kit` 0.9.
+  To be released with the Android app, in one GitHub release (tag `app-vX.Y.Z`); not yet. Features follow the Android app
+  (Connect, Live, Codes, Trips, Console) plus in-app updates.
+
+## Commands
+
+```shell
+cargo run                                                # the app
+cargo test --workspace                                   # what CI runs, with:
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test -p obdii                                      # library only (fast, no GPUI)
+cargo test -p obdii <name>                               # tests whose name contains <name>
+cargo +1.85 check -p obdii                               # library MSRV (CI job "obdii library")
+RUSTDOCFLAGS="-D warnings" cargo doc -p obdii --no-deps  # docs.rs docs, warnings as errors
+cargo publish -p obdii --dry-run                         # package check (CI runs it)
+```
+
+The app toolchain is pinned in `rust-toolchain.toml`. Linux needs `apps/desktop/scripts/install-linux-deps.sh`.
+
+## Boundaries
+
+- **`libs/obdii-rust/` must never depend on `apps/`, GPUI or UI crates.** CI fails if `cargo tree -p obdii`
+  shows `car-scanner` or `gpui`. It keeps its own `LICENSE` and `README.md` (shipped in the crate).
+- `obdii` has `rust-version = "1.85"` (older than the app toolchain): no newer language/std
+  features there. Raising it means updating `OBD_MSRV` in `desktop-ci.yml` too.
+- `missing_docs` is on and `unsafe_code` forbidden in `obdii`; every public item needs rustdoc.
+- Before 1.0, breaking API changes need a minor bump at release; `cargo-semver-checks` enforces
+  it in `obdii-release.yml`. Avoid breaking changes unless agreed.
+- Keep library dependencies few and light. Whether its API is async (runtime-agnostic) or
+  blocking is still to be decided; GPUI has its own executor, so the app must not block the UI
+  thread either way.
+- The app depends on `obdii` by path, so app releases don't need library releases.
+
+## Layout (app)
+
+- `src/main.rs`: DPI setup, then application and window only.
+- `src/window.rs`: window options; `enable_per_monitor_dpi()` must run before any window opens.
+- `src/actions.rs`: global key bindings (Ctrl+Q quits).
+
+## CI/CD
+
+- `desktop-ci.yml`: fmt; clippy + tests on windows/ubuntu/macos; `obdii` job (independence, MSRV, docs,
+  package dry-run); licenses job (cargo-about with `about.toml`/`about.hbs` in `apps/desktop/`: fails on a license not
+  accepted, uploads `THIRD_PARTY_LICENSES.html` as artifact `third-party-licenses`).
+  `workflow_call`ed by `desktop-build.yml` (which reuses that artifact) and `obdii-release.yml`. Runs only
+  for changes to the Rust side.
+- `desktop-build.yml` (called or by hand): builds six targets (Windows/Linux x64+Arm, macOS Arm+Intel) and
+  uploads, without publishing, one archive per target holding a `car-scanner-<version>-<target>/` folder (app,
+  LICENSE, README.md, THIRD_PARTY_LICENSES.html): Windows `.zip` with `car-scanner.exe`, macOS
+  `.zip` (ditto) with `Car Scanner.app`, Linux `.tar.gz` with `car-scanner`. That layout is a
+  contract with the planned in-app updater (latest release → asset for the target triple → verify
+  SHA256SUMS → replace the exe / .app / binary): don't rename assets. What is left to do to
+  join the app release is in `CONTRIBUTING.md` ("Desktop builds"). Artifacts named `release-*` are the archives.
+- Signing, both off until configured (CONTRIBUTING.md): Windows through SignPath Foundation
+  (repository variable `SIGNPATH_PROJECT_SLUG` switches it on; manual approval per request);
+  macOS ad-hoc by default, Developer ID + notarization when `APPLE_SIGNING_IDENTITY` is set
+  (`packaging/macos/sign.sh`). Packaging: `packaging/macos/{Info.plist,bundle.sh}` (bundle id
+  `io.github.al0new0lf.carscanner`, never change it), `packaging/windows/app.rc.in` compiled by
+  `build.rs` (product name `Car Scanner` is checked by SignPath: keep it).
+- `obdii-release.yml` (tag `obdii-vX.Y.Z` = `version` in `libs/obdii-rust/Cargo.toml`): semver check, publishes to
+  crates.io via trusted publishing (environment `crates-io`), then a GitHub Release with
+  `--latest=false` so the latest release always stays the app's. Skips publishing a version
+  crates.io already has (re-runnable). Published versions are immutable.
+
+## Conventions
+
+- Add tests for behaviour changes; protocol behaviour is tested against the simulator. When fixing
+  a clone-adapter quirk, add a test with the adapter's actual reply. UI interactions are tested
+  headless with gpui-kit's `test-support` feature.
+- In test modules of files that do `use gpui_kit::*;`, don't `use super::*;`: GPUI's `test` macro
+  shadows `#[test]` and gives a misleading "recursion limit" error. Import names explicitly.
+- Keep the `[profile.dev.package]` opt-level overrides for GPUI crates in the root `Cargo.toml`.
+- Keep `Cargo.lock` committed; update one crate at a time and run `cargo test --workspace` after
+  (the `test-support` feature only resolves with versions aligned to gpui-kit's lockfile).
+- **Write guard:** state-changing requests (clear codes, mode 08, UDS writes/routines/resets/
+  security access, unsafe AT commands, raw requests that do so) are refused by the library unless
+  writes are explicitly enabled, and the app asks the user before them. Bypasses are security
+  issues (`SECURITY.md`).
+- Network: the app sends nothing unless the user asks, except the update check, which must have a
+  setting to turn it off (a SignPath Foundation condition; README § Privacy). Any new network
+  transfer needs the same: documented and switchable.
+- New dependencies must have a license accepted in `about.toml` (no GPL family).
+- Commit scopes: `desktop` (the app) and `obdii` (the library).

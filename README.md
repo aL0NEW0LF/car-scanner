@@ -1,7 +1,7 @@
 # Car Scanner
 
-An Android OBD-II scanner app and the open-source Kotlin library it is built on, for cheap
-ELM327-compatible adapters (Bluetooth Classic, Bluetooth LE and Wi-Fi).
+An OBD-II scanner for cheap ELM327-compatible adapters: an Android app, a desktop app in the making, and the
+open-source libraries they are built on.
 
 > Work in progress. Developed against the built-in simulator; real-car testing is next.
 
@@ -9,13 +9,15 @@ ELM327-compatible adapters (Bluetooth Classic, Bluetooth LE and Wi-Fi).
 
 | Path | What it is |
 |---|---|
-| [`libs/obd-kotlin/`](libs/obd-kotlin/) | The OBD library: `obd-core` (ELM327 driver, client, decoders, Wi-Fi transport; Kotlin Multiplatform), `obd-android` (Bluetooth Classic and LE transports), `obd-simulator` (an in-process ELM327 + engine ECU) and `obd-signalsets` (manufacturer values from OBDb signal sets). See [libs/obd-kotlin/README.md](libs/obd-kotlin/README.md). |
+| [`libs/obd-kotlin/`](libs/obd-kotlin/) | The Kotlin OBD library: `obd-core` (ELM327 driver, client, decoders, Wi-Fi transport; Kotlin Multiplatform), `obd-android` (Bluetooth Classic and LE transports), `obd-simulator` (an in-process ELM327 + engine ECU) and `obd-signalsets` (manufacturer values from OBDb signal sets). See [libs/obd-kotlin/README.md](libs/obd-kotlin/README.md). |
 | [`apps/android/app/`](apps/android/app/) | The Android app (Jetpack Compose, Material 3), a client of the library. |
+| [`apps/desktop/`](apps/desktop/) | The desktop app for Windows, Linux and macOS, in Rust. Set up, but without any feature yet. See [its README](apps/desktop/README.md). |
+| [`libs/obdii-rust/`](libs/obdii-rust/) | The Rust OBD library, `obdii` on crates.io, that the desktop app is built on. Nothing is implemented yet: it will be a port of the Kotlin library. |
 
-`libs/obd-kotlin/` is self-contained: it never depends on anything in `apps/`, so it can be split
-into its own repository later.
+The libraries are self-contained: they never depend on anything in `apps/`, so each can be split into its
+own repository later. The rest of this page is about the Android app and the Kotlin library.
 
-## The app
+## The Android app
 
 - **Connect**: paired Bluetooth Classic adapters, a scan for Bluetooth LE adapters, Wi-Fi adapters
   (192.168.0.10:35000 by default, editable), and demo adapters backed by the simulator, so you can
@@ -123,5 +125,5 @@ described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[Apache License 2.0](LICENSE), for the app and the library. The library keeps its own copy in
-[libs/obd-kotlin/LICENSE](libs/obd-kotlin/LICENSE), so it stays licensed if it is moved to its own repository.
+[Apache License 2.0](LICENSE), for the apps and the libraries. Each library keeps its own copy, so it
+stays licensed if it is moved to its own repository.

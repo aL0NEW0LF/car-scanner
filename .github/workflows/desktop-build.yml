@@ -1,0 +1,189 @@
+name: Desktop build
+
+# Builds the desktop app for every supported platform and uploads the archives as
+# artifacts named release-<target>. It publishes nothing: the app release
+# (app-release.yml) will call it to put them next to the Android APK, once the
+# desktop app has something to release. Until then, run it by hand to try it.
+# See "Desktop builds" in apps/desktop/CONTRIBUTING.md.
+#
+# The archive names are a contract with the in-app updater, which picks the
+# asset for its platform by target triple:
+#   car-scanner-<version>-<target>.zip     (Windows: car-scanner.exe;
+#                                           macOS: Car Scanner.app)
+#   car-scanner-<version>-<target>.tar.gz  (Linux: car-scanner)
+# each holding one folder of the same name. Don't rename them.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Read the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - id: version
+        run: |
+          # The first `version =` line of the manifest is the package's.
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' apps/desktop/Cargo.toml | head -1)"
+          if [ -z "$version" ]; then echo "::error::No version in apps/desktop/Cargo.toml."; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: version
+    uses: ./.github/workflows/desktop-ci.yml
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: [version, ci]
+    runs-on: ${{ matrix.os }}
+    # Windows waits for the signing request to be approved by hand in SignPath.
+    timeout-minutes: ${{ matrix.timeout || 60 }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-msvc, os: windows-latest, timeout: 240 }
+          - { target: aarch64-pc-windows-msvc, os: windows-11-arm, timeout: 240 }
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-24.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          # Intel Macs: cross-compiled on the Apple silicon runner.
+          - { target: x86_64-apple-darwin, os: macos-latest }
+    env:
+      TARGET: ${{ matrix.target }}
+      VERSION: ${{ needs.version.outputs.version }}
+      NAME: car-scanner-${{ needs.version.outputs.version }}-${{ matrix.target }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: sh apps/desktop/scripts/install-linux-deps.sh
+
+      # The Arm runner images don't all ship rustup.
+      - name: Install rustup if missing
+        run: |
+          if command -v rustup >/dev/null; then exit 0; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            curl -sSfL -o "$RUNNER_TEMP/rustup-init.exe" \
+              "https://static.rust-lang.org/rustup/dist/$TARGET/rustup-init.exe"
+            "$RUNNER_TEMP/rustup-init.exe" -y --default-toolchain none --profile minimal
+            echo "$USERPROFILE\\.cargo\\bin" >> "$GITHUB_PATH"
+          else
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Toolchain
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+
+      # Read-only: a release build should not write the cache CI builds reuse.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          save-if: false
+
+      - name: Build
+        run: cargo build -p car-scanner --release --locked --target "$TARGET"
+
+      # Generated once by CI (job "Third-party licenses") for every platform.
+      - uses: actions/download-artifact@v5
+        with:
+          name: third-party-licenses
+
+      # Windows: signed through SignPath (see apps/desktop/CONTRIBUTING.md,
+      # "Windows signing"). Off until the repository variable SIGNPATH_PROJECT_SLUG is
+      # set; until then the executable ships unsigned.
+      - name: Upload the unsigned executable for signing
+        id: unsigned
+        if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
+        uses: actions/upload-artifact@v5
+        with:
+          name: unsigned-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/car-scanner.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign with SignPath
+        if: steps.unsigned.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # Each release is approved by hand in SignPath: leave time for it.
+          wait-for-completion-timeout-in-seconds: 10800
+          output-artifact-directory: signed
+
+      - name: Check the Windows signature
+        if: steps.unsigned.outcome == 'success'
+        shell: pwsh
+        run: |
+          $signature = Get-AuthenticodeSignature signed/car-scanner.exe
+          $signature | Format-List Status, StatusMessage, SignerCertificate
+          if ($signature.Status -ne 'Valid') { throw 'car-scanner.exe is not validly signed.' }
+          Copy-Item signed/car-scanner.exe "target/$env:TARGET/release/car-scanner.exe" -Force
+
+      # macOS: an app bundle, ad-hoc signed, or signed with a Developer ID and
+      # notarized once the Apple secrets exist (see apps/desktop/packaging/macos/sign.sh).
+      - name: Bundle and sign the macOS app
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "dist/$NAME"
+          sh apps/desktop/packaging/macos/bundle.sh "target/$TARGET/release/car-scanner" "$VERSION" "dist/$NAME" \
+            LICENSE THIRD_PARTY_LICENSES.html
+          sh apps/desktop/packaging/macos/sign.sh "dist/$NAME/Car Scanner.app"
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+
+      # Every archive holds one folder: the app, LICENSE, README.md and
+      # THIRD_PARTY_LICENSES.html. Layout and names are read by the updater.
+      - name: Package
+        run: |
+          mkdir -p "dist/$NAME"
+          case "$RUNNER_OS" in
+            Windows) cp "target/$TARGET/release/car-scanner.exe" "dist/$NAME/" ;;
+            Linux) cp "target/$TARGET/release/car-scanner" "dist/$NAME/" ;;
+            macOS) ;; # Car Scanner.app is already there.
+          esac
+          cp LICENSE apps/desktop/README.md THIRD_PARTY_LICENSES.html "dist/$NAME/"
+          cd dist
+          case "$RUNNER_OS" in
+            Windows) 7z a -tzip "$NAME.zip" "$NAME" >/dev/null ;;
+            # ditto keeps the bundle's signature and metadata intact.
+            macOS) ditto -c -k --keepParent "$NAME" "$NAME.zip" ;;
+            Linux) tar -czf "$NAME.tar.gz" "$NAME" ;;
+          esac
+          rm -r "$NAME"
+          ls -l
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error

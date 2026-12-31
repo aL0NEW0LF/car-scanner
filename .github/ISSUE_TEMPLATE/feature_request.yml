@@ -12,9 +12,11 @@ body:
     attributes:
       label: Component
       options:
-        - App
-        - Library
-        - Both
+        - Android app
+        - Desktop app
+        - Library (Kotlin)
+        - Library (Rust)
+        - Several of them
     validations:
       required: true
   - type: textarea
