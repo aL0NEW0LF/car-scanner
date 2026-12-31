@@ -1,7 +1,7 @@
 # obdii
 
-> Work in progress: it connects, reads live values and fault codes, and sends requests of your own, but can't clear codes
-> or read the freeze frame yet. Tested with simulated and scripted adapters only, not on a real car.
+> Work in progress: it reads live values, fault codes, the freeze frame and the self-tests, and sends requests of your own,
+> but can't clear codes yet. Tested with simulated and scripted adapters only, not on a real car.
 
 A Rust library for talking to cars through ELM327-compatible OBD-II adapters (USB, Bluetooth,
 Wi-Fi), built for the quirks of cheap clone adapters. It is a port of the
@@ -15,6 +15,9 @@ dependency on the app and can be used on its own.
   values. Up to 6 values share a request on CAN. One lost reply doesn't hide a value or the VIN.
 - Fault codes: stored, pending and permanent (modes 03, 07 and 0A), from every ECU, with offline descriptions of the
   common generic ones. An ECU that doesn't answer is reported, never taken for one without codes.
+- Freeze frame (mode 02): the values that the car saved with a fault code.
+- Readiness: whether the check-engine light is on, which self-tests have run, and the distance since the codes were
+  cleared.
 - Requests of your own: `request` asks every ECU, `module` one of them (engine, gearbox, ABS…) with UDS, at 11-bit,
   29-bit and extended addresses, and `send_raw` sends a command as typed, for a console.
 - A write guard for all of those: what could change something in the car is refused, unless you allow it (see
@@ -64,6 +67,25 @@ if !codes.stored_known() {
 
 An empty list only means "no codes" if nothing is `missing` from it. If the car doesn't answer at all, that is an error.
 Codes that each car maker defines (`P1…`) have no description, only the system they belong to.
+
+### Freeze frame and readiness
+
+```rust
+if let Some(frame) = client.read_freeze_frame(0).await? {
+    for value in &frame.values {
+        println!("{}: {} {}", value.name, value.text, value.unit); // Engine speed: 2140 rpm
+    }
+}
+
+if let Some(readiness) = client.read_readiness().await? {
+    println!("Check-engine light: {}", if readiness.mil_on { "on" } else { "off" });
+    for monitor in readiness.incomplete() {
+        println!("{} hasn't run since the codes were cleared", monitor.name);
+    }
+}
+```
+
+Both have a `missing` too, for ECUs that should have answered and didn't. `all_complete` is only true without any.
 
 ### Requests of your own
 
@@ -119,7 +141,7 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 
 ## Planned
 
-- Freeze frame (mode 02), readiness monitors, fault codes of single modules.
+- Fault codes of single modules, detailed test results (mode 06).
 - Clearing fault codes, behind the write guard.
 - More transports: serial (USB and Bluetooth COM ports), Bluetooth LE.
 - Session recording and replay.

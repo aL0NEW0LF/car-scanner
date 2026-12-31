@@ -7,7 +7,7 @@ use super::*;
 use crate::MissingReason::{CodesNotListed, Damaged, NoAnswer, Refused};
 use crate::{Dtc, MissingAnswer, MissingReason, TroubleCodes};
 
-type Lines<'a> = (&'a str, &'a [&'a str]);
+pub(super) type Lines<'a> = (&'a str, &'a [&'a str]);
 
 fn codes(codes: &[&str]) -> Vec<Dtc> {
     codes.iter().map(|code| code.parse().unwrap()).collect()
@@ -21,7 +21,7 @@ fn fails(client: &ObdClient) -> ObdError {
     block_on(client.read_trouble_codes()).unwrap_err()
 }
 
-fn missing(ecu: &str, service: u8, reason: MissingReason) -> MissingAnswer {
+pub(super) fn missing(ecu: &str, service: u8, reason: MissingReason) -> MissingAnswer {
     MissingAnswer::new(ecu, service, reason)
 }
 
@@ -246,13 +246,13 @@ fn a_late_reply_is_not_taken_for_the_next_one() {
 // ---- Several ECUs ----
 
 /// Engine and gearbox both say that they have a status (PID 01).
-const BOTH: [&str; 2] = ["7E8 06 41 00 BE 3E B8 10", "7E9 06 41 00 98 18 00 00"];
+pub(super) const BOTH: [&str; 2] = ["7E8 06 41 00 BE 3E B8 10", "7E9 06 41 00 98 18 00 00"];
 
-const THREE_IN_THE_ENGINE: Lines = (
+pub(super) const THREE_IN_THE_ENGINE: Lines = (
     "0101",
     &["7E8 06 41 01 83 07 65 04", "7E9 06 41 01 00 00 00 00"],
 );
-const NONE_IN_BOTH: Lines = (
+pub(super) const NONE_IN_BOTH: Lines = (
     "0101",
     &["7E8 06 41 01 00 07 65 04", "7E9 06 41 01 00 00 00 00"],
 );
@@ -274,7 +274,7 @@ const K_LINE_ECUS: [&str; 2] = [
 ];
 
 /// A connected car whose ECUs answer 0100 with `ecus`, on the adapter's protocol number.
-fn car_on(protocol: &str, ecus: &[&str], adapter: Adapter) -> (ObdClient, Log) {
+pub(super) fn car_on(protocol: &str, ecus: &[&str], adapter: Adapter) -> (ObdClient, Log) {
     let (client, log) = adapter
         .with("0100", ecus)
         .first("ATDPN", &[Some(&[protocol])])
@@ -284,7 +284,7 @@ fn car_on(protocol: &str, ecus: &[&str], adapter: Adapter) -> (ObdClient, Log) {
     (client, log)
 }
 
-fn car(replies: &[Lines]) -> ObdClient {
+pub(super) fn car(replies: &[Lines]) -> ObdClient {
     car_on("6", &BOTH, Adapter::new(replies)).0
 }
 
@@ -550,7 +550,7 @@ fn on_29_bit_can_too() {
 }
 
 /// An adapter that can't show who answers, with two ECUs.
-fn without_headers(adapter: Adapter) -> ObdClient {
+pub(super) fn without_headers(adapter: Adapter) -> ObdClient {
     let ecus = ["41 00 BE 3E B8 10", "41 00 98 18 00 00"];
     car_on("6", &ecus, adapter.with("ATH1", &["?"])).0
 }

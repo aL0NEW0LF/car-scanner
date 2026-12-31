@@ -6,15 +6,15 @@ use super::{Car, ObdClient, optional};
 use crate::ecus::{Answers, NO_SUCH_SERVICE, tidy};
 use crate::{Dtc, EcuResponse, MissingAnswer, MissingReason, ObdError, TroubleCodes};
 
-const STORED: [u8; 1] = [0x03];
+pub(super) const STORED: [u8; 1] = [0x03];
 const PENDING: [u8; 1] = [0x07];
 const PERMANENT: [u8; 1] = [0x0A];
 
 /// The status since the codes were cleared, which has the number of stored codes.
-const STATUS: [u8; 2] = [0x01, 0x01];
+pub(super) const STATUS: [u8; 2] = [0x01, 0x01];
 
 /// How many stored codes each ECU counts, by address.
-type Counts = BTreeMap<String, usize>;
+pub(super) type Counts = BTreeMap<String, usize>;
 
 impl ObdClient {
     /// Reads the stored, pending and permanent fault codes from every ECU that answers.
@@ -227,7 +227,7 @@ impl Car {
     /// The number of stored codes that each ECU counts in `status`, the answers to PID 01, and
     /// whether every ECU that should has counted. Without addresses, the sum of all, or nothing if
     /// one is missing.
-    fn stored_code_counts(&self, status: Option<&Answers>) -> (Counts, bool) {
+    pub(super) fn stored_code_counts(&self, status: Option<&Answers>) -> (Counts, bool) {
         let mut counts = Counts::new();
         let Some(status) = status else {
             return (counts, false);

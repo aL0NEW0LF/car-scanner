@@ -17,6 +17,8 @@ use crate::{
     ObdTransport, PidSpec, PidValue, ProtocolAttempt,
 };
 
+mod freeze_frame;
+mod readiness;
 mod target;
 mod trouble_codes;
 
@@ -283,14 +285,7 @@ impl ObdClient {
         if let Some(failure) = answers.failure {
             return Err(failure);
         }
-        let reply = {
-            let car = self.car();
-            let first = answers
-                .positive
-                .into_iter()
-                .min_by(|a, b| a.ecu.cmp(&b.ecu));
-            first.filter(|reply| car.ecus.is_engines(pid, reply))
-        };
+        let reply = self.car().ecus.engines_reply(pid, answers.positive);
         let reply = reply.ok_or_else(|| ObdError::NoData { command: command() })?;
         spec.decode(&reply.data[2..])
             .ok_or_else(|| ObdError::Adapter {

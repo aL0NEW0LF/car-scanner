@@ -51,9 +51,10 @@ The app toolchain is pinned in `rust-toolchain.toml`. Linux needs `apps/desktop/
 Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names, so read the Kotlin file first. Done:
 `Elm327.kt`, `ObdTransport.kt`, `WifiConnector.kt`, `FrameParser.kt`, `AdapterSetup.kt`, `Pids.kt` (`pid.rs`),
 `ObdOptions.kt`, the simulator (`libs/obd-kotlin/simulator`) as the module `simulator`, and of `ObdClient.kt` and
-`EveryEcu.kt` (`client.rs`, `ecus.rs`) connecting, live values, fault codes (`client/trouble_codes.rs`), requests and
-the write guard; `DtcDescriptions.kt` (`dtc.rs`), `ModuleAddressing.kt` (`module_address.rs`), and `DiagnosticModule.kt`
-(`module.rs`) without identification and fault codes. The Kotlin tests are the specification: port them with the code.
+`EveryEcu.kt` (`client.rs`, `ecus.rs`) connecting, live values, fault codes (`client/trouble_codes.rs`), freeze frame,
+readiness, requests and the write guard; `Readiness.kt`, `DtcDescriptions.kt` (`dtc.rs`), `ModuleAddressing.kt`
+(`module_address.rs`), and `DiagnosticModule.kt` (`module.rs`) without identification and fault codes. The Kotlin
+tests are the specification: port them with the code.
 
 **The write guard is `guard.rs`, and its rules must stay the same as Kotlin's** (`isWrite`, `isUnknown` and what
 `sendRaw` refuses in `ObdClient.kt`, `requireNoHiddenWrite` and `flowControlFor` in `ModuleAddressing.kt`): when one side
