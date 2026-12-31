@@ -5,7 +5,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-const TEMPLATE: &str = "../packaging/windows/app.rc.in";
+const TEMPLATE: &str = "packaging/windows/app.rc.in";
 
 fn main() {
     println!("cargo:rerun-if-changed={TEMPLATE}");

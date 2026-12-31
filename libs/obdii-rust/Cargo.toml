@@ -15,7 +15,7 @@ categories = ["hardware-support"]
 include = ["src/**/*.rs", "README.md", "LICENSE"]
 
 # This crate must never depend on the app (or on GPUI): it is released on its
-# own to crates.io, see CONTRIBUTING.md.
+# own to crates.io, see apps/desktop/CONTRIBUTING.md.
 [dependencies]
 
 [lints.rust]

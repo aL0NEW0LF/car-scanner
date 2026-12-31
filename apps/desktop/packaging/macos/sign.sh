@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Signs "Car Scanner.app". Run on macOS after bundle.sh.
 #
-#   sh packaging/macos/sign.sh "<path>/Car Scanner.app"
+#   sh apps/desktop/packaging/macos/sign.sh "<path>/Car Scanner.app"
 #
 # Without APPLE_SIGNING_IDENTITY: ad-hoc signature (free, no account). The app
 # runs, but Gatekeeper asks users to allow it once (System Settings > Privacy &

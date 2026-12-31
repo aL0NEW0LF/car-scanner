@@ -27,3 +27,11 @@ build/
 # App signing keys: never commit them (the release key is a repository secret)
 *.jks
 *.keystore
+# Rust: build output, release archives and generated license notices
+/target
+/dist/
+/THIRD_PARTY_LICENSES.html
+# Session logs and trip files saved while testing: they can hold the VIN
+/session-logs/
+/trips/
+/.vscode/

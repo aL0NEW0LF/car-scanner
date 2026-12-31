@@ -6,13 +6,13 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version = "1.99"
-# An application: never published to crates.io. Releases are GitHub Releases
-# archives (tag app-vX.Y.Z), see CONTRIBUTING.md.
+# An application: never published to crates.io. Its archives are built by
+# desktop-build.yml, see CONTRIBUTING.md.
 publish = false
 
 [dependencies]
 gpui-kit = "0.9.1"
-obdii = { path = "../obd" }
+obdii = { path = "../../libs/obdii-rust" }
 
 [build-dependencies]
 # Embeds the Windows version information, see build.rs.

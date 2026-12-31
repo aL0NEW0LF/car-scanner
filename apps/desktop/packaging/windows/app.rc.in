@@ -1,4 +1,4 @@
-// Windows resources of car-scanner.exe, compiled by app/build.rs.
+// Windows resources of car-scanner.exe, compiled by apps/desktop/build.rs.
 // build.rs replaces @VERSION@ (e.g. 0.2.0-rc.1) and @VERSION_NUMBERS@
 // (0,2,0,0) before compiling.
 //

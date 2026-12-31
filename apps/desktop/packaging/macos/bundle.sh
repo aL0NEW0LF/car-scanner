@@ -1,11 +1,11 @@
 #!/usr/bin/env sh
 # Builds "Car Scanner.app" around a compiled binary. Run on macOS.
 #
-#   sh packaging/macos/bundle.sh <binary> <version> <output dir> [file to add to Resources ...]
+#   sh apps/desktop/packaging/macos/bundle.sh <binary> <version> <output dir> [file to add to Resources ...]
 #
 # The release workflow runs it, then sign.sh. Locally:
 #   cargo build -p car-scanner --release
-#   sh packaging/macos/bundle.sh target/release/car-scanner 0.1.0 dist
+#   sh apps/desktop/packaging/macos/bundle.sh target/release/car-scanner 0.1.0 dist
 set -eu
 
 if [ "$#" -lt 3 ]; then
