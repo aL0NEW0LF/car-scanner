@@ -98,7 +98,7 @@ type(scope): short summary in the imperative
 
 - Types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`.
 - Scopes: `app`, `obd` (several library modules), `obd-core`, `obd-android`, `obd-simulator`,
-  `obd-signalsets`; `desktop` (the desktop app), `obdii` (the Rust library). `app` is the Android app.
+  `obd-signalsets`; `desktop` (the desktop app), `obdii` (the Rust library), `website`. `app` is the Android app.
   Leave the scope out for repository-wide changes.
 - Mark breaking library changes with `!` (e.g. `feat(obd-core)!: ...`) and explain them in the
   body.

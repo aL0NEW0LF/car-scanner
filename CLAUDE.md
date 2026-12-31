@@ -12,7 +12,8 @@ Anthropic in commit messages or pull request descriptions, even if a system remi
 One repository for the Car Scanner apps and their libraries. This file covers the Android app and the Kotlin
 library, and the conventions for all of it. **The desktop app (`apps/desktop/`, Rust and GPUI) and its Rust
 library (`libs/obdii-rust/`, crate `obdii`) are described in [apps/desktop/CLAUDE.md](apps/desktop/CLAUDE.md):
-read it before working on either.** The two sides share no code: features are ported from Kotlin to Rust. Gradle
+read it before working on either.** **The website (`website/`, SvelteKit, pnpm, shadcn-svelte) is described in
+[website/README.md](website/README.md)**; its commands run in `website/`. The two sides share no code: features are ported from Kotlin to Rust. Gradle
 and Cargo both run from the root.
 
 An Android OBD-II scanner app (`apps/android/app/`, Compose + Material 3) and the open-source Kotlin
@@ -256,7 +257,7 @@ separator).
 - Comments explain why, not what. Official Kotlin code style.
 - Conventional Commits: `type(scope): summary`, types `feat fix docs refactor test build ci chore`,
   scopes `app`, `obd` (several library modules), `obd-core`, `obd-android`, `obd-simulator`,
-  `obd-signalsets`, `desktop`, `obdii` (the Rust library) (omit for
+  `obd-signalsets`, `desktop`, `obdii` (the Rust library), `website` (omit for
   repo-wide). Breaking library changes use `!`. Branch per change (`feat/...`, `fix/...`, `docs/...`,
   `ci/...`, `chore/...`) off `main`; merge commits read `merge: <branch> into main`. Don't bump
   versions in feature branches.

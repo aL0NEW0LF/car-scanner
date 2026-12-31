@@ -13,6 +13,7 @@ open-source libraries they are built on.
 | [`apps/android/app/`](apps/android/app/) | The Android app (Jetpack Compose, Material 3), a client of the library. |
 | [`apps/desktop/`](apps/desktop/) | The desktop app for Windows, Linux and macOS, in Rust. Set up, but without any feature yet. See [its README](apps/desktop/README.md). |
 | [`libs/obdii-rust/`](libs/obdii-rust/) | The Rust OBD library, `obdii` on crates.io, that the desktop app is built on. Nothing is implemented yet: it will be a port of the Kotlin library. |
+| [`website/`](website/) | The website (SvelteKit), for <https://obd.fakhreeddine.dev>. Just started. See [its README](website/README.md). |
 
 The libraries are self-contained: they never depend on anything in `apps/`, so each can be split into its
 own repository later. The rest of this page is about the Android app and the Kotlin library.
