@@ -49,7 +49,8 @@ The app toolchain is pinned in `rust-toolchain.toml`. Linux needs `apps/desktop/
 ## Library (`obdii`)
 
 Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names, so read the Kotlin file first. Done:
-`Elm327.kt`, `ObdTransport.kt`, `WifiConnector.kt`, `FrameParser.kt`. The Kotlin tests are the specification: port
+`Elm327.kt`, `ObdTransport.kt`, `WifiConnector.kt`, `FrameParser.kt`, and the simulator (`libs/obd-kotlin/simulator`)
+as the module `simulator`. The Kotlin tests are the specification: port
 them with the code. What differs on purpose:
 
 - Kotlin finishes a cancelled exchange in `NonCancellable`. A Rust future can be dropped wherever it waits, so `Link`
@@ -57,6 +58,8 @@ them with the code. What differs on purpose:
   must be in `Link` before each `await`**; `futures_dropped_at_random_never_shift_a_reply` watches over that.
 - A simulated transport has its own clock (`ObdTransport::now` and `poll_time`), so tests with timeouts of seconds
   take none.
+- The simulated cars must stay the same as Kotlin's, to the byte: when one changes, change the other. `SimulatedTime`
+  takes the place of the `clock` parameter. `DemoScenario.moduleAddresses` comes with the client's `ModuleAddress`.
 - Nothing panics on what an adapter sends: a reply that can't be read is reported as damaged.
 
 `frame_parser` is private and unused outside tests until the client is ported: `lib.rs` has an `expect(dead_code)` that

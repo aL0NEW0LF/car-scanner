@@ -2,10 +2,10 @@
 //! quirks of cheap clone adapters.
 //!
 //! **Work in progress.** So far there is the driver, [`Elm327`], which sends one
-//! command at a time and returns the adapter's reply lines, and a transport for
-//! Wi-Fi adapters, [`TcpTransport`]. The client that reads values and fault codes
-//! comes next. See the [repository](https://github.com/aL0NEW0LF/car-scanner)
-//! for the plan.
+//! command at a time and returns the adapter's reply lines, a transport for Wi-Fi
+//! adapters, [`TcpTransport`], and a [`simulator`] to try them without a car. The
+//! client that reads values and fault codes comes next. See the
+//! [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
 //!
 //! ```no_run
 //! use std::time::Duration;
@@ -36,6 +36,7 @@
 //! the car, such as `04`, which clears the fault codes. Ask the user first.
 
 pub mod blocking;
+mod dtc;
 mod elm327;
 mod error;
 #[cfg_attr(
@@ -44,6 +45,7 @@ mod error;
 )]
 mod frame_parser;
 mod hex;
+pub mod simulator;
 mod stream;
 mod tcp;
 #[cfg(test)]
