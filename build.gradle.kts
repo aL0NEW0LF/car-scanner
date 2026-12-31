@@ -7,41 +7,16 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     // Only its task classes are used, by obd-android (see there).
     alias(libs.plugins.kotlinx.binary.compatibility.validator) apply false
-    // Applied here too: `./gradlew :dokkaGenerate` builds one API site for all obd-* modules,
-    // in build/dokka/html.
-    alias(libs.plugins.dokka)
     // Applied by the obd-* modules; configured for all of them below.
     alias(libs.plugins.vanniktech.maven.publish) apply false
 }
 
-dependencies {
-    dokka(project(":obd-core"))
-    dokka(project(":obd-android"))
-    dokka(project(":obd-simulator"))
-    dokka(project(":obd-signalsets"))
-}
-
-dokka {
-    moduleName.set("OBD library")
-    // Shown in the header of the site (published at https://obd.fakhreeddine.dev/kotlin/api/).
-    moduleVersion.set(providers.gradleProperty("OBD_VERSION"))
-}
-
-// Shared Maven coordinates, POM metadata and docs for the OBD library modules (libs/obd-kotlin/*).
+// Shared Maven coordinates and POM metadata for the OBD library modules (libs/obd-kotlin/*).
 // Coordinates come from gradle.properties (OBD_GROUP, OBD_VERSION).
 subprojects {
     if (!name.startsWith("obd-")) return@subprojects
     group = providers.gradleProperty("OBD_GROUP").get()
     version = providers.gradleProperty("OBD_VERSION").get()
-
-    pluginManager.apply("org.jetbrains.dokka")
-    extensions.configure<org.jetbrains.dokka.gradle.DokkaExtension> {
-        // Module.md holds the module description shown on the docs front page.
-        dokkaSourceSets.configureEach {
-            val moduleDoc = project.file("Module.md")
-            if (moduleDoc.exists()) includes.from(moduleDoc)
-        }
-    }
 
     // Releases go to a static Maven repository served from GitHub Pages
     // (https://obd.fakhreeddine.dev/maven), not to Maven Central: Central's free tier
@@ -61,9 +36,9 @@ subprojects {
     }
 
     // com.vanniktech.maven.publish (applied by each obd module) picks what to publish from the
-    // module's plugins (Kotlin Multiplatform, or the Android release variant) and adds a sources jar
-    // and a -javadoc.jar packaged from the Dokka HTML. A release passes the signing key as the Gradle
-    // properties signingInMemoryKey and signingInMemoryKeyPassword.
+    // module's plugins (Kotlin Multiplatform, or the Android release variant) and adds a sources jar.
+    // The API reference is on the website, made from the sources. A release passes the signing key as the
+    // Gradle properties signingInMemoryKey and signingInMemoryKeyPassword.
     pluginManager.withPlugin("com.vanniktech.maven.publish") {
         extensions.configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {
             // Signed so users can check the artifacts came from this project. Only when a key is

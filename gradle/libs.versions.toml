@@ -12,7 +12,6 @@ coroutines = "1.11.0"
 serialization = "1.13.0"
 reorderable = "3.1.0"
 annotation = "1.11.0"
-dokka = "2.3.1"
 binaryCompatibilityValidator = "0.18.2"
 mavenPublish = "0.37.0"
 
@@ -43,6 +42,5 @@ android-test = { id = "com.android.test", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
-dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 kotlinx-binary-compatibility-validator = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "binaryCompatibilityValidator" }
 vanniktech-maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }
