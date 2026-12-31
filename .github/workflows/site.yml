@@ -6,6 +6,10 @@ name: Site
 #
 # Runs when the website changes on main, and is called by release.yml after a release of the library.
 # A deployment replaces the whole site, so every one of them has both parts.
+#
+# GitHub ignores a second deployment of the same commit, and still reports success
+# (https://github.com/actions/deploy-pages/issues/383). A release is a tag on the commit that sets its version, so
+# that commit must not be deployed when it reaches main: only the release deploys it.
 on:
   push:
     branches: [main]
@@ -26,6 +30,9 @@ jobs:
     name: Build the site
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.maven.outputs.version }}
+      deploy: ${{ steps.release.outputs.pending != 'true' }}
 
     steps:
       # Always main, also after a release from a tag: the website isn't tied to a version of the library.
@@ -56,6 +63,20 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Also keeps the docs from naming a version that can't be downloaded yet.
+      - name: Check for a release that is about to come
+        id: release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          next="$(sed -n 's/^OBD_VERSION=//p' gradle.properties | tr -d '\r')"
+          case "$next" in
+            *-SNAPSHOT) exit 0 ;;
+          esac
+          if [ ! -e "$RUNNER_TEMP/maven/io/github/al0new0lf/obd/obd-core/$next" ]; then
+            echo "::notice::Not deployed: version $next of the library isn't released yet, and its release deploys the site."
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+          fi
 
       # The API reference describes what can be downloaded, not what is on main.
       - name: Get the library's latest release
@@ -119,6 +140,7 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # One deployment at a time; a newer one waits instead of cancelling the running one.
@@ -135,3 +157,16 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+      # GitHub's "success" doesn't mean that the new files are there.
+      - name: Check that the library's latest release can be downloaded
+        run: |
+          pom="https://obd.fakhreeddine.dev/maven/io/github/al0new0lf/obd/obd-core/$VERSION/obd-core-$VERSION.pom"
+          for attempt in $(seq 1 20); do
+            curl -sf -o /dev/null --max-time 20 "$pom" && exit 0
+            sleep "${RETRY_SECONDS:-15}"
+          done
+          echo "::error::The site doesn't have version $VERSION. Run the Site workflow by hand on main."
+          exit 1
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
