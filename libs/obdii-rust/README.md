@@ -15,6 +15,7 @@ dependency on the app and can be used on its own.
   dropped half way, so that no reply is taken for the answer to another command.
 - `TcpTransport`: Wi-Fi adapters, and anything else that speaks ELM327 over TCP. `StreamTransport` takes any other
   stream with `AsyncRead` and `AsyncWrite`; for the rest, implement `ObdTransport`.
+- `simulator`: a simulated adapter with a car behind it, to develop and test without either.
 
 ```rust
 use std::time::Duration;
@@ -27,6 +28,22 @@ println!("{:?}", elm.send("ATI").await?); // ["ELM327 v1.5"]
 ```
 
 It works with any async runtime (Tokio, smol, a GUI's own) and needs none.
+
+### Without a car
+
+`SimulatedElm327` takes the place of a connection. It has an engine that warms up and drives, fault codes, self-tests
+and six more modules. `DemoScenario` picks what is wrong with the car, or with the adapter.
+
+```rust
+use obdii::Elm327;
+use obdii::simulator::{DemoScenario, SimulatedElm327, SimulatedTime};
+
+let car = SimulatedElm327::new(DemoScenario::IbizaRunning)
+    .with_time(SimulatedTime::new()); // for tests: nobody has to wait. Leave it out to feel like a real adapter
+let elm = Elm327::new(car);
+elm.send("ATSP6").await?;
+assert_eq!(elm.send("03").await?, ["43 02 03 01 01 71"]); // P0301 and P0171
+```
 
 ### Without async
 
@@ -52,8 +69,7 @@ println!("{:?}", elm.send("ATI")?);
 - A write guard: requests that change the car's state (clearing codes and similar) are refused
   unless explicitly enabled.
 - More transports: serial (USB and Bluetooth COM ports), Bluetooth LE.
-- Session recording and replay, and a simulated ELM327 + engine ECU to develop and test without a
-  car.
+- Session recording and replay.
 
 ## Installation
 
