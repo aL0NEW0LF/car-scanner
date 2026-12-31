@@ -40,10 +40,27 @@ The app toolchain is pinned in `rust-toolchain.toml`. Linux needs `apps/desktop/
 - `missing_docs` is on and `unsafe_code` forbidden in `obdii`; every public item needs rustdoc.
 - Before 1.0, breaking API changes need a minor bump at release; `cargo-semver-checks` enforces
   it in `obdii-release.yml`. Avoid breaking changes unless agreed.
-- Keep library dependencies few and light. Whether its API is async (runtime-agnostic) or
-  blocking is still to be decided; GPUI has its own executor, so the app must not block the UI
-  thread either way.
+- Keep library dependencies few and light (`async-io`, `async-lock` and `futures-io`, which GPUI brings anyway).
+- The library's API is **async and works with any runtime**: never use Tokio's types in it, as GPUI doesn't run on
+  Tokio. `obdii::blocking` wraps it for programs without async code: every public async function gets its wrapper
+  there, a line or two each. Logic and its tests belong in the async part.
 - The app depends on `obdii` by path, so app releases don't need library releases.
+
+## Library (`obdii`)
+
+Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names, so read the Kotlin file first. Done:
+`Elm327.kt`, `ObdTransport.kt`, `WifiConnector.kt`, `FrameParser.kt`. The Kotlin tests are the specification: port
+them with the code. What differs on purpose:
+
+- Kotlin finishes a cancelled exchange in `NonCancellable`. A Rust future can be dropped wherever it waits, so `Link`
+  keeps how far a command got, and the next command first reads the rest. **Whatever the next command has to know
+  must be in `Link` before each `await`**; `futures_dropped_at_random_never_shift_a_reply` watches over that.
+- A simulated transport has its own clock (`ObdTransport::now` and `poll_time`), so tests with timeouts of seconds
+  take none.
+- Nothing panics on what an adapter sends: a reply that can't be read is reported as damaged.
+
+`frame_parser` is private and unused outside tests until the client is ported: `lib.rs` has an `expect(dead_code)` that
+fails the build when it no longer applies.
 
 ## Layout (app)
 

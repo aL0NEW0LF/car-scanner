@@ -10,7 +10,7 @@ sibling of the Android app and Kotlin library in the [same repository](https://g
 
 | Path | What it is |
 | --- | --- |
-| [`libs/obdii-rust/`](../../libs/obdii-rust/) | The OBD library, published on crates.io as [`obdii`](https://crates.io/crates/obdii): ELM327 driver, reply parser, decoders, transports and a simulator. A port of the Kotlin library. See [its README](../../libs/obdii-rust/README.md). |
+| [`libs/obdii-rust/`](../../libs/obdii-rust/) | The OBD library, published on crates.io as [`obdii`](https://crates.io/crates/obdii): a port of the Kotlin library, in progress. See [its README](../../libs/obdii-rust/README.md). |
 | [`apps/desktop/`](.) | The desktop app, written with [GPUI](https://www.gpui.rs/) (through `gpui-kit`), a client of the library. |
 
 The library is self-contained: it never depends on anything in `apps/`, and is released on its own, so

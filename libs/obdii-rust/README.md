@@ -1,6 +1,7 @@
 # obdii
 
-> Work in progress: nothing is implemented yet.
+> Work in progress: the driver is there, the client that reads values and fault codes isn't yet. Tested with
+> scripted adapters only, not on a real car.
 
 A Rust library for talking to cars through ELM327-compatible OBD-II adapters (USB, Bluetooth,
 Wi-Fi), built for the quirks of cheap clone adapters. It is a port of the
@@ -8,17 +9,49 @@ Wi-Fi), built for the quirks of cheap clone adapters. It is a port of the
 [Car Scanner desktop app](https://github.com/aL0NEW0LF/car-scanner/tree/main/apps/desktop), but it has no
 dependency on the app and can be used on its own.
 
+## What works
+
+- `Elm327`: a driver that sends one command at a time and stays in step, after a timeout and when a future is
+  dropped half way, so that no reply is taken for the answer to another command.
+- `TcpTransport`: Wi-Fi adapters, and anything else that speaks ELM327 over TCP. `StreamTransport` takes any other
+  stream with `AsyncRead` and `AsyncWrite`; for the rest, implement `ObdTransport`.
+
+```rust
+use std::time::Duration;
+use obdii::{Elm327, TcpTransport};
+
+let timeout = Duration::from_secs(5);
+let transport = TcpTransport::connect(TcpTransport::DEFAULT_ADDRESS, timeout).await?; // 192.168.0.10:35000
+let elm = Elm327::new(transport);
+println!("{:?}", elm.send("ATI").await?); // ["ELM327 v1.5"]
+```
+
+It works with any async runtime (Tokio, smol, a GUI's own) and needs none.
+
+### Without async
+
+`obdii::blocking` has the same driver with calls that wait. In an app with a user interface, call them from a
+background thread.
+
+```rust
+use std::time::Duration;
+use obdii::{TcpTransport, blocking};
+
+let transport = blocking::connect_tcp(TcpTransport::DEFAULT_ADDRESS, Duration::from_secs(5))?;
+let elm = blocking::Elm327::new(transport);
+println!("{:?}", elm.send("ATI")?);
+```
+
 ## Planned
 
-- ELM327 driver that serializes commands and stays in sync after timeouts (no replies shifted by
-  one).
-- Reply parsing per ECU, CAN ISO-TP multi-frame reassembly, "response pending" handling.
+- Replies as data: the parser (one answer per ECU, CAN ISO-TP multi-frame reassembly, "response pending") is
+  written, and becomes usable with the client.
 - Protocol detection, supported PIDs, VIN.
 - Live values (mode 01), fault codes (modes 03, 07, 0A) with descriptions, freeze frame (mode 02),
   readiness monitors.
 - A write guard: requests that change the car's state (clearing codes and similar) are refused
   unless explicitly enabled.
-- Transports: serial (USB and Bluetooth COM ports), TCP (Wi-Fi adapters), Bluetooth LE.
+- More transports: serial (USB and Bluetooth COM ports), Bluetooth LE.
 - Session recording and replay, and a simulated ELM327 + engine ECU to develop and test without a
   car.
 
@@ -33,8 +66,9 @@ API documentation: <https://docs.rs/obdii>.
 
 ## Safety
 
-Use it while parked. Requests that change the car's state must stay behind the write guard, and
-an application should ask its user before enabling them.
+Use it while parked. `Elm327` sends whatever it is given, also commands that change something in the car, such as
+`04`, which clears the fault codes: ask the user first. The client will refuse such requests unless they are
+explicitly enabled.
 
 ## License
 
