@@ -24,6 +24,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test -p obdii                                      # library only (fast, no GPUI)
 cargo test -p obdii <name>                               # tests whose name contains <name>
+cargo run -p obdii --example check_car -- demo           # all it can read; a COM port or IP:port for a real car
 cargo +1.85 check -p obdii                               # library MSRV (CI job "obdii library")
 RUSTDOCFLAGS="-D warnings" cargo doc -p obdii --no-deps  # docs.rs docs, warnings as errors
 cargo publish -p obdii --dry-run                         # package check (CI runs it)
@@ -40,7 +41,8 @@ The app toolchain is pinned in `rust-toolchain.toml`. Linux needs `apps/desktop/
 - `missing_docs` is on and `unsafe_code` forbidden in `obdii`; every public item needs rustdoc.
 - Before 1.0, breaking API changes need a minor bump at release; `cargo-semver-checks` enforces
   it in `obdii-release.yml`. Avoid breaking changes unless agreed.
-- Keep library dependencies few and light (`async-io`, `async-lock` and `futures-io`, which GPUI brings anyway).
+- Keep library dependencies few and light (`async-io`, `async-lock` and `futures-io`, which GPUI
+  brings anyway, and `serial2`).
 - The library's API is **async and works with any runtime**: never use Tokio's types in it, as GPUI doesn't run on
   Tokio. `obdii::blocking` wraps it for programs without async code: every public async function gets its wrapper
   there, a line or two each. Logic and its tests belong in the async part.
@@ -82,6 +84,10 @@ What differs on purpose:
 - A fault code is a type, `Dtc`, which knows its description and system. The texts are Kotlin's: when one changes, change
   the other. `pending_known` isn't stored, it follows from `missing`, and a refusal's code is in `MissingReason`.
 - `Debug` of `AdapterInfo` masks the VIN.
+- `SerialTransport` (`serial.rs`) has no Kotlin counterpart: on a computer, Bluetooth Classic is a serial port. Its calls
+  block, so two threads do them (`serial/threads.rs`). They can outlive the transport for a moment, and Linux and macOS
+  let two readers open one port: `IN_USE` keeps a new connection from losing its first reply to the last one's thread.
+- `examples/check_car.rs` is for real cars and **must stay read-only**: no `allow_writes`, no clear, no session.
 - Nothing panics on what an adapter sends: a reply that can't be read is reported as damaged.
 
 ## Layout (app)
