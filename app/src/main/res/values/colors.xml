@@ -2,4 +2,7 @@
 <resources>
     <!-- Behind the icon while the app starts. Android looks it up by id there: a literal in the theme is ignored. -->
     <color name="window_background">#FFFFFF</color>
+    <!-- The app icon: primaryContainer and onPrimaryContainer of Material 3's baseline colours. -->
+    <color name="ic_launcher_background">#EADDFF</color>
+    <color name="ic_launcher_foreground">#4F378B</color>
 </resources>
