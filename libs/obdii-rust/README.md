@@ -1,7 +1,7 @@
 # obdii
 
-> Work in progress: it connects and reads live values, but no fault codes yet. Tested with simulated and scripted
-> adapters only, not on a real car.
+> Work in progress: it connects, reads live values and sends requests of your own, but has no fault codes yet. Tested
+> with simulated and scripted adapters only, not on a real car.
 
 A Rust library for talking to cars through ELM327-compatible OBD-II adapters (USB, Bluetooth,
 Wi-Fi), built for the quirks of cheap clone adapters. It is a port of the
@@ -13,6 +13,10 @@ dependency on the app and can be used on its own.
 
 - `ObdClient`: resets the adapter, finds the car's protocol, its VIN and the values it supports, then reads live
   values. Up to 6 values share a request on CAN. One lost reply doesn't hide a value or the VIN.
+- Requests of your own: `request` asks every ECU, `module` one of them (engine, gearbox, ABS…) with UDS, at 11-bit,
+  29-bit and extended addresses, and `send_raw` sends a command as typed, for a console.
+- A write guard for all of those: what could change something in the car is refused, unless you allow it (see
+  [Safety](#safety)).
 - `PidSpec`: what the library can decode, 40 of the standard values (mode 01), with their names and units.
 - `Elm327`: the driver below it. It sends one command at a time and stays in step, after a timeout and when a future
   is dropped half way, so that no reply is taken for the answer to another command.
@@ -42,6 +46,28 @@ for value in client.read_pids(&[0x0C, 0x05, 0x42]).await? {
 `Timeout` if the adapter itself doesn't. After `ConnectionLost`, make a new client for a new connection.
 
 It works with any async runtime (Tokio, smol, a GUI's own) and needs none.
+
+### Requests of your own
+
+```rust
+use obdii::ModuleAddress;
+
+// Every ECU that answers, with its address and the bytes it sent.
+for answer in client.request(&[0x09, 0x04]).await? {
+    println!("{}: {:02X?}", answer.ecu, answer.data);
+}
+
+// One module: its request and response address.
+let gearbox = client.module(ModuleAddress::new(0x7E1, 0x7E9).unwrap());
+let name = gearbox.read_identifier(0xF197).await?;
+
+// A command as typed, with the adapter's reply lines.
+let lines = client.send_raw("ATRV").await?;
+```
+
+They can be mixed with live values. Each request goes where it should: the client points the adapter at the module, and
+back at every ECU before the next request to the whole car. Settings typed for `send_raw` (`ATSH7E1`) apply to what is
+typed after them, and to nothing else.
 
 ### Without a car
 
@@ -76,9 +102,7 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 ## Planned
 
 - Fault codes (modes 03, 07, 0A) with descriptions, freeze frame (mode 02), readiness monitors.
-- Requests of your own, to all ECUs or to one module.
-- A write guard for those: requests that change the car's state (clearing codes and similar) are refused
-  unless explicitly enabled.
+- Clearing fault codes, behind the write guard.
 - More transports: serial (USB and Bluetooth COM ports), Bluetooth LE.
 - Session recording and replay.
 
@@ -96,9 +120,16 @@ API documentation: <https://docs.rs/obdii>.
 
 ## Safety
 
-Use it while parked. `ObdClient` only reads so far: nothing it sends changes something in the car. Once it can send
-such requests, it will refuse them unless they are explicitly enabled. `Elm327` sends whatever it is given, also
-commands that change something in the car, such as `04`, which clears the fault codes: ask the user first.
+Use it while parked. `ObdClient` refuses requests that change something in the car (clearing codes, tests of actuators,
+writes, routines, resets, security access) with `WriteNotAllowed`, before anything is sent. To send them, set
+`allow_writes` in `ObdOptions`, and ask the user before each one: `ObdClient::is_write` tells for a command as typed, and
+`ObdClient::is_unknown` when the library can't know.
+
+Some commands are refused in any case with `InvalidCommand`: those after which a harmless request could change something
+in the car, and those that would take away a setting the client relies on.
+
+`Elm327`, the driver without a client, has no guard: it sends whatever it is given, also `04`, which clears the fault
+codes.
 
 The VIN is personal data. `AdapterInfo` hides most of it in its `Debug` output, so that it doesn't end up in a log by
 accident.
