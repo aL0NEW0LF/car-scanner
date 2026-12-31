@@ -79,6 +79,12 @@ pub struct ObdOptions {
     /// more reliable with clone adapters than the search), then falls back to the
     /// adapter's automatic search.
     pub protocols: Vec<ObdProtocol>,
+    /// Allows requests that change something in the car: clearing fault codes (mode 04), on-board
+    /// tests (mode 08), and UDS writes, routines, resets and security access. Off by default, so
+    /// that a program or its user can't do this by accident; without it, they fail with
+    /// [`ObdError::WriteNotAllowed`](crate::ObdError::WriteNotAllowed). If you turn it on, ask the
+    /// user before each one: [`ObdClient::is_write`](crate::ObdClient::is_write) tells which.
+    pub allow_writes: bool,
     /// How long to wait for a reply to a normal request. An ECU can ask for more time.
     pub command_timeout: Duration,
     /// How long the adapter's automatic protocol search may take (it tries each protocol
@@ -90,6 +96,7 @@ impl Default for ObdOptions {
     fn default() -> Self {
         Self {
             protocols: vec![ObdProtocol::Iso15765Can11Bit500, ObdProtocol::Auto],
+            allow_writes: false,
             command_timeout: Duration::from_secs(5),
             search_timeout: Duration::from_secs(20),
         }

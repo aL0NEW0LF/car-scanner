@@ -84,6 +84,11 @@ impl Log {
         self.with(|record| record.sent.clone())
     }
 
+    /// Forgets the commands so far.
+    pub(crate) fn clear(&self) {
+        self.with(|record| record.sent.clear());
+    }
+
     /// Every character that the adapter got.
     pub(crate) fn written(&self) -> String {
         self.with(|record| record.written.clone())

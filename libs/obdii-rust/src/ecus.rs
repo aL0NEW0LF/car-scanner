@@ -3,8 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::EcuResponse;
 use crate::ObdError;
-use crate::frame_parser::EcuResponse;
 use crate::pid::supported_pids;
 
 /// The refusal "busy, repeat request".
@@ -23,6 +23,11 @@ pub(crate) struct Answers {
 }
 
 impl Answers {
+    /// The positive answers, or why there is none.
+    pub fn into_positive(self) -> Result<Vec<EcuResponse>, ObdError> {
+        self.failure.map_or(Ok(self.positive), Err)
+    }
+
     fn count(&self) -> usize {
         self.positive.len() + self.refused.len()
     }
