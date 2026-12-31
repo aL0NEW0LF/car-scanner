@@ -55,7 +55,7 @@ Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names,
 `ObdOptions.kt`, the simulator (`libs/obd-kotlin/simulator`) as the module `simulator`, and of `ObdClient.kt` and
 `EveryEcu.kt` (`client.rs`, `ecus.rs`) connecting, live values, reading and clearing fault codes (`client/trouble_codes.rs`), freeze frame,
 readiness, requests and the write guard; `Readiness.kt`, `DtcDescriptions.kt` (`dtc.rs`), `ModuleAddressing.kt`
-(`module_address.rs`), and `DiagnosticModule.kt` (`module.rs`) without identification and fault codes. The Kotlin
+(`module_address.rs`), and `DiagnosticModule.kt` (`module.rs`, `uds_codes.rs`) without identification. The Kotlin
 tests are the specification: port them with the code.
 
 **The write guard is `guard.rs`, and its rules must stay the same as Kotlin's** (`isWrite`, `isUnknown` and what

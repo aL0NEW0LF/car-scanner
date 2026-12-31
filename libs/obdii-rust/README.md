@@ -16,6 +16,7 @@ dependency on the app and can be used on its own.
 - Fault codes: stored, pending and permanent (modes 03, 07 and 0A), from every ECU, with offline descriptions of the
   common generic ones. An ECU that doesn't answer is reported, never taken for one without codes.
 - Clearing the fault codes (mode 04), if you allow it. Every ECU that keeps codes has to confirm it.
+- Fault codes of single modules (ABS, airbag…), with UDS: reading them with their status, and clearing them.
 - Freeze frame (mode 02): the values that the car saved with a fault code.
 - Readiness: whether the check-engine light is on, which self-tests have run, and the distance since the codes were
   cleared.
@@ -135,6 +136,30 @@ match client.clear_trouble_codes().await {
 It is sent once and never repeated, whatever happens to the answers. A fault that is still there comes back, so read the
 codes again afterwards in any case.
 
+### Fault codes of one module
+
+The car's OBD-II codes are about emissions. The ABS, the airbags or the instrument cluster have fault codes of their own,
+which have to be asked for at the module's address:
+
+```rust
+use obdii::{DtcStatus, ModuleAddress};
+
+let abs = client.module(ModuleAddress::new(0x760, 0x768).unwrap());
+for fault in abs.read_fault_codes().await? {
+    let now = if fault.status.test_failed() { "now" } else { "earlier" };
+    println!("{}, failed {now}", fault.code); // C0035, failed earlier
+}
+
+// Also those whose test hasn't run since the last clear, or passed.
+let all = abs.read_fault_codes_with(DtcStatus::ANY).await?;
+```
+
+The addresses depend on the make. A module that doesn't answer is an error, `NoData`, not an empty list. This works on
+CAN, with modules that speak UDS; those of older cars often speak something else.
+
+`abs.clear_fault_codes()` clears those of this module only. The same goes for it as for `clear_trouble_codes`: it needs
+`allow_writes`, **ask the user first**, and read the codes again afterwards.
+
 ### Freeze frame and readiness
 
 ```rust
@@ -208,7 +233,7 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 
 ## Planned
 
-- Fault codes and identification of single modules, detailed test results (mode 06).
+- Identification of single modules, a scan for them, detailed test results (mode 06).
 - Bluetooth LE adapters.
 - Session recording and replay.
 
