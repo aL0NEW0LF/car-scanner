@@ -57,9 +57,12 @@ println!("{:?}", elm.send("ATI")?);
 
 ## Installation
 
+**What is described here isn't on crates.io yet**: the version there, `0.1.0`, is empty. Until the next release, take it
+from the repository:
+
 ```toml
 [dependencies]
-obdii = "0.1"
+obdii = { git = "https://github.com/aL0NEW0LF/car-scanner" }
 ```
 
 API documentation: <https://docs.rs/obdii>.
