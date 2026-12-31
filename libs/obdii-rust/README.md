@@ -4,8 +4,8 @@
 
 A Rust library for talking to cars through ELM327-compatible OBD-II adapters (USB, Bluetooth,
 Wi-Fi), built for the quirks of cheap clone adapters. It is a port of the
-[Kotlin OBD library](https://github.com/aL0NEW0LF/obd-kotlin) and powers the
-[Car Scanner desktop app](https://github.com/aL0NEW0LF/car-scanner-desktop), but it has no
+[Kotlin OBD library](https://github.com/aL0NEW0LF/obd-kotlin/tree/main/libs/obd-kotlin) and powers the
+[Car Scanner desktop app](https://github.com/aL0NEW0LF/obd-kotlin/tree/main/apps/desktop), but it has no
 dependency on the app and can be used on its own.
 
 ## Planned

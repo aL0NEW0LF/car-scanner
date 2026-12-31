@@ -2,19 +2,19 @@
 
 A desktop OBD-II scanner for Windows, Linux and macOS, and the open-source Rust library it is
 built on, for cheap ELM327-compatible adapters (USB, Bluetooth and Wi-Fi). It is the desktop
-sibling of the [Android app and Kotlin library](https://github.com/aL0NEW0LF/obd-kotlin).
+sibling of the Android app and Kotlin library in the [same repository](https://github.com/aL0NEW0LF/obd-kotlin).
 
 > Work in progress: the project is set up (build, CI, releases), but no feature is implemented yet.
 
-## What's in this repository
+## Where things are
 
 | Path | What it is |
 | --- | --- |
-| [`obd/`](obd/) | The OBD library, published on crates.io as [`obdii`](https://crates.io/crates/obdii): ELM327 driver, reply parser, decoders, transports and a simulator. A port of the Kotlin library. See [obd/README.md](obd/README.md). |
-| [`app/`](app/) | The desktop app, written with [GPUI](https://www.gpui.rs/) (through `gpui-kit`), a client of the library. |
+| [`libs/obdii-rust/`](../../libs/obdii-rust/) | The OBD library, published on crates.io as [`obdii`](https://crates.io/crates/obdii): ELM327 driver, reply parser, decoders, transports and a simulator. A port of the Kotlin library. See [its README](../../libs/obdii-rust/README.md). |
+| [`apps/desktop/`](.) | The desktop app, written with [GPUI](https://www.gpui.rs/) (through `gpui-kit`), a client of the library. |
 
-`obd/` is self-contained: it never depends on `app/`, and is released on its own, so you can use it
-in your own projects.
+The library is self-contained: it never depends on anything in `apps/`, and is released on its own, so
+you can use it in your own projects.
 
 ## The app
 
@@ -32,8 +32,9 @@ Planned, following the Android app:
 
 ### Installing
 
-Download the archive for your system from the
-[latest release](https://github.com/aL0NEW0LF/car-scanner-desktop/releases/latest) and extract it:
+There is no desktop release yet. The archives will be in the
+[app's releases](https://github.com/aL0NEW0LF/obd-kotlin/releases), next to the Android APK. Download the one for your
+system and extract it:
 
 | System | Archive | Run |
 | --- | --- | --- |
@@ -60,14 +61,15 @@ is built with.
 obdii = "0.1"
 ```
 
-API documentation: <https://docs.rs/obdii>. See [obd/README.md](obd/README.md).
+API documentation: <https://docs.rs/obdii>. See [the library's README](../../libs/obdii-rust/README.md).
 
 ## Building
 
 You need Rust (through [rustup](https://rustup.rs/): it installs the version pinned in
 `rust-toolchain.toml` by itself) and, for the app, your platform's native toolchain: on Windows,
 Visual Studio Build Tools with the *Desktop development with C++* workload; on macOS, Xcode; on
-Linux, the libraries listed in [`scripts/install-linux-deps.sh`](scripts/install-linux-deps.sh).
+Linux, the libraries listed in [`scripts/install-linux-deps.sh`](scripts/install-linux-deps.sh). Run these from the root of the
+repository:
 
 ```shell
 cargo run                  # the app, debug build
@@ -78,7 +80,7 @@ cargo doc -p obdii --open  # library API docs
 
 The first build of the app compiles the whole GPUI stack and takes a few minutes. CI (GitHub
 Actions) runs format, lint and tests on Windows, Linux and macOS, and the library's release checks,
-on every push to `main` and on every pull request.
+on every push to `main` and every pull request that changes them.
 
 ## Safety
 
@@ -112,12 +114,12 @@ The VIN is personal data in the EU, so redact it when you share logs, screenshot
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Everyone taking part is
-expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+expected to follow the [code of conduct](../../CODE_OF_CONDUCT.md).
 
 Found a way to bypass the write guard, or another security issue? Report it privately, as
-described in [SECURITY.md](SECURITY.md).
+described in [SECURITY.md](../../SECURITY.md).
 
 ## License
 
-[Apache License 2.0](LICENSE), for the app and the library. The library keeps its own copy in
-[obd/LICENSE](obd/LICENSE), so the published crate carries it.
+[Apache License 2.0](../../LICENSE), for the app and the library. The library keeps its own copy in
+[libs/obdii-rust/LICENSE](../../libs/obdii-rust/LICENSE), so the published crate carries it.

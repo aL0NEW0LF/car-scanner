@@ -1,3 +1,5 @@
+# The Android app opens this form with fields filled in (issueUrl in Diagnostics.kt): installed versions rely on
+# this file's name and on the ids of its fields.
 name: Adapter or car test report
 description: Tell us how the app or library worked with your car and adapter, including "it works".
 labels: [compatibility]
@@ -20,7 +22,7 @@ body:
     id: adapter
     attributes:
       label: Adapter
-      description: Brand or listing name, Bluetooth Classic or LE.
+      description: Brand or listing name, and how it is connected (Bluetooth Classic or LE, Wi-Fi, USB).
     validations:
       required: true
   - type: input
@@ -38,7 +40,7 @@ body:
   - type: input
     id: phone
     attributes:
-      label: Phone and Android version
+      label: Phone and Android version, or computer and operating system
   - type: input
     id: version
     attributes:

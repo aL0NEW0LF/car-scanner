@@ -92,7 +92,7 @@ Not planned in any order yet. An issue that says how you would use one helps to 
 | Item | What it involves |
 |---|---|
 | **Module scan on K-line cars** | The scan and the OBDb values only reach modules on CAN. It would mostly help the scan, as hardly any OBDb definitions use K-line. |
-| **Desktop app** | A separate app in Rust, with its own OBD library written from scratch: [car-scanner-desktop](https://github.com/aL0NEW0LF/car-scanner-desktop). Features are ported to it once they have settled here. |
+| **Desktop app** | A separate app in Rust, with its own OBD library written from scratch: [`apps/desktop/`](apps/desktop/). Features are ported to it once they have settled here. |
 | **USB adapters on Android** | A USB serial transport in its own module, so the published library doesn't gain extra dependencies. |
 | **Long requests and bus monitoring** | ISO-TP requests longer than 7 bytes and filtered bus monitoring, on adapters that support them (STN chips). |
 | **More Kotlin Multiplatform targets** | iOS or native targets for `obd-core`, if someone needs them and can test them. |

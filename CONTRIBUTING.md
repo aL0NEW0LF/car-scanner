@@ -4,13 +4,17 @@ Thanks for helping. Bug reports, adapter and car test results, and pull requests
 
 Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
+Setting up, making a change and releasing are described here for the Android app and the Kotlin library. For
+the desktop app and the Rust library, they are in
+[apps/desktop/CONTRIBUTING.md](apps/desktop/CONTRIBUTING.md); the rest of this page applies to both.
+
 ## Reporting a problem
 
 Open an issue (there are templates for bugs, adapter and car test reports, and feature requests)
 and include:
 
 - what you did, what you expected, and what happened;
-- your phone and Android version;
+- your phone and Android version, or your computer's operating system;
 - your adapter (brand or listing name, the version it reports, Bluetooth Classic or LE);
 - your car (make, model, year, engine) and the protocol shown on the Connect screen;
 - the relevant console output or log lines, if any.
@@ -94,7 +98,7 @@ type(scope): short summary in the imperative
 
 - Types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`.
 - Scopes: `app`, `obd` (several library modules), `obd-core`, `obd-android`, `obd-simulator`,
-  `obd-signalsets`.
+  `obd-signalsets`; `desktop` (the desktop app), `obdii` (the Rust library). `app` is the Android app.
   Leave the scope out for repository-wide changes.
 - Mark breaking library changes with `!` (e.g. `feat(obd-core)!: ...`) and explain them in the
   body.
@@ -115,7 +119,8 @@ Don't bump versions in your pull request; that is done when changes are merged a
 - Open the pull request against `main` and fill in the template: what changed and why, and the
   linked issue.
 - Say how you tested it: unit tests, simulator, or a real car and adapter (which ones).
-- CI must pass: `./gradlew check`, the app build, and the tests of the release build on emulators, which go
+- CI must pass. For the desktop app and the Rust library: format, clippy and tests on Windows, Linux and macOS,
+  and the library checks. For the Android app and the Kotlin library: `./gradlew check`, the app build, and the tests of the release build on emulators, which go
   through its tabs with the demo car. They find things by their English texts: if you change one of
   those, `apps/android/screen-tests/` may need the same change.
 - Keep pull requests focused. Unrelated clean-ups go in a separate pull request.
@@ -233,6 +238,6 @@ puts the artifacts in `~/.m2` to try them in another project.
 
 ## License
 
-The whole repository, app and library, is licensed under the Apache License 2.0. By contributing,
+The whole repository, apps and libraries, is licensed under the Apache License 2.0. By contributing,
 you agree that your contribution is licensed under the same terms (section 5 of the
 [license](LICENSE)).

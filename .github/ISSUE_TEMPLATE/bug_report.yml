@@ -12,11 +12,13 @@ body:
     attributes:
       label: Component
       options:
-        - App
+        - Android app
+        - Desktop app
         - Library (obd-core)
         - Library (obd-android)
         - Library (obd-simulator)
         - Library (obd-signalsets)
+        - Rust library (obdii)
         - Not sure
     validations:
       required: true
@@ -43,13 +45,13 @@ body:
   - type: input
     id: phone
     attributes:
-      label: Phone and Android version
-      placeholder: e.g. Galaxy S21 FE, Android 16
+      label: Phone and Android version, or operating system
+      placeholder: e.g. Galaxy S21 FE, Android 16, or Windows 11 24H2 x64
   - type: input
     id: adapter
     attributes:
       label: Adapter
-      description: Brand or listing name, version it reports (ATI), Bluetooth Classic or LE. "Demo adapter" if you used the simulator.
+      description: Brand or listing name, version it reports (ATI), and how it is connected (Bluetooth Classic or LE, Wi-Fi, USB). "Demo adapter" if you used the simulator.
       placeholder: e.g. ELM327 v2.1 mini clone, Bluetooth Classic
   - type: input
     id: car
