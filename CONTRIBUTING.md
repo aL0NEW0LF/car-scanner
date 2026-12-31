@@ -122,7 +122,8 @@ Don't bump versions in your pull request; that is done when changes are merged a
 - CI must pass. For the desktop app and the Rust library: format, clippy and tests on Windows, Linux and macOS,
   and the library checks. For the Android app and the Kotlin library: `./gradlew check`, the app build, and the tests of the release build on emulators, which go
   through its tabs with the demo car. They find things by their English texts: if you change one of
-  those, `apps/android/screen-tests/` may need the same change.
+  those, `apps/android/screen-tests/` may need the same change. For the website: `pnpm check`, `pnpm lint` and
+  `pnpm build`.
 - Keep pull requests focused. Unrelated clean-ups go in a separate pull request.
 
 ## Releasing the app (maintainers)
