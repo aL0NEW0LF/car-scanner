@@ -1,0 +1,156 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* The site is dark only: <html> always has the `dark` class, so shadcn-svelte components pick their dark styles. */
+@custom-variant dark (&:is(.dark *));
+
+/* Inter (variable weight, Latin subset). */
+@font-face {
+	font-family: 'Inter Variable';
+	src: url('./lib/assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+
+@theme {
+	--font-sans: 'Inter Variable', system-ui, sans-serif;
+	--font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+	/* Colours of the icons. */
+	--color-azure: #4b83ff;
+	--color-sky: #7cc4ff;
+	--color-coral: #e5765b;
+	--color-amber: #ffc53d;
+	--color-leaf: #46b97c;
+	--color-violet: #a78bfa;
+	--color-bone: #f1ece4;
+	--color-steel: #8e8e96;
+	--color-iron: #45454c;
+}
+
+/* Black page, near-black surfaces, one blue for the things you can act on. */
+:root {
+	color-scheme: dark;
+
+	--background: #000;
+	--foreground: #f5f5f5;
+	--muted: #1d1d1f;
+	--muted-foreground: #a3a3a3;
+	/* Second voice of large headings. Too dim for small text on anything lighter than the page. */
+	--faint: #7d7d82;
+
+	/* Surfaces, from the lowest up: windows and dialogs, tiles and cards, chips inside them. */
+	--popover: #0d0d0e;
+	--popover-foreground: var(--foreground);
+	--card: #111;
+	--card-foreground: var(--foreground);
+	--secondary: #232326;
+	--secondary-foreground: var(--foreground);
+	--accent: #1d1d1f;
+	--accent-foreground: var(--foreground);
+
+	--border: rgb(255 255 255 / 0.08);
+	/* Outline of tiles, windows and buttons. */
+	--edge: rgb(255 255 255 / 0.14);
+	--input: var(--edge);
+
+	--primary: oklch(57.1% 0.21 264);
+	/* Darker, not lighter: a lighter blue drops white text below 4.5:1. */
+	--primary-hover: oklch(52% 0.21 264);
+	--primary-foreground: #fff;
+	--ring: oklch(68% 0.17 264);
+	--success: #4ade80;
+	--destructive: #e5484d;
+	--destructive-foreground: #fff;
+
+	--radius: 0.625rem;
+
+	/* Size of section headings. */
+	--display: clamp(2.375rem, 6.1vw, 5.5rem);
+
+	/* The hero is drawn for a 1440px screen, where --u is 1px, and shrinks as a whole below that. */
+	--u: min(0.0695vw, 1px);
+	--hero-height: calc(var(--u) * 800);
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-faint: var(--faint);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-border: var(--border);
+	--color-edge: var(--edge);
+	--color-input: var(--input);
+	--color-primary: var(--primary);
+	--color-primary-hover: var(--primary-hover);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-ring: var(--ring);
+	--color-success: var(--success);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+}
+
+@layer base {
+	* {
+		@apply border-border;
+	}
+	html {
+		/* Keeps section titles clear of the sticky header. */
+		scroll-padding-top: 6rem;
+	}
+	body {
+		@apply bg-background text-foreground antialiased;
+	}
+	::selection {
+		@apply bg-primary text-primary-foreground;
+	}
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+	/* Tailwind v4 dropped the pointer cursor on buttons; keep the v3 behaviour. */
+	button:not(:disabled),
+	[role='button']:not(:disabled) {
+		cursor: pointer;
+	}
+}
+
+/* Page gutter: content is centred and at most 1240px wide. */
+@utility gutter {
+	padding-inline: max(1.25rem, (100% - 77.5rem) / 2);
+	@media (width >= 48rem) {
+		padding-inline: max(2rem, (100% - 77.5rem) / 2);
+	}
+}
+
+/* Section headings. */
+@utility display {
+	font-size: var(--display);
+	font-weight: 600;
+	line-height: 1;
+	letter-spacing: -0.045em;
+	text-wrap: balance;
+}
+
+/* Headings one step below `display`. */
+@utility subdisplay {
+	font-size: clamp(2.125rem, 4.3vw, 3.875rem);
+	font-weight: 600;
+	line-height: 1.02;
+	letter-spacing: -0.045em;
+	text-wrap: balance;
+}
