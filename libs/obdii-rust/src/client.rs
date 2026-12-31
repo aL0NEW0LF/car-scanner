@@ -8,12 +8,18 @@ use async_lock::Mutex;
 
 use crate::adapter_setup::AdapterSetup;
 use crate::ecus::{Answers, KnownEcus};
-use crate::frame_parser::{self, Bus, EcuResponse};
+use crate::frame_parser::{self, Bus};
+use crate::guard;
 use crate::hex::is_hex;
 use crate::pid::{split_multi_pid_reply, supported_pids};
 use crate::{
-    Elm327, ObdError, ObdOptions, ObdProtocol, ObdTransport, PidSpec, PidValue, ProtocolAttempt,
+    DiagnosticModule, EcuResponse, Elm327, ModuleAddress, ObdError, ObdOptions, ObdProtocol,
+    ObdTransport, PidSpec, PidValue, ProtocolAttempt,
 };
+
+mod target;
+
+use target::{Adapter, Pointer, Setting, Target};
 
 /// SAE J1979 limit for one mode 01 request on CAN (7 data bytes with the service byte).
 const MAX_PIDS_PER_REQUEST: usize = 6;
@@ -23,12 +29,6 @@ const MAX_GROUPING_STRIKES: u8 = 3;
 
 /// The refusals that mean "I don't have that", as opposed to "not now".
 const NO_SUCH_SERVICE: [u8; 4] = [0x11, 0x12, 0x7E, 0x7F];
-
-/// What undoes each setting of where requests go and which replies are shown, apart from the
-/// header and the filter.
-const UNDO_TARGET_SETTINGS: [&str; 7] = [
-    "ATCFC1", "ATCRA", "ATCP18", "ATTAF1", "ATFCSM0", "ATCEA", "STCAF0",
-];
 
 /// What [`ObdClient::connect`] found out about the adapter and the car.
 #[derive(Clone, PartialEq)]
@@ -84,7 +84,8 @@ pub enum ConnectStep {
     ReadingVehicleInfo,
 }
 
-/// OBD-II client for ELM327 adapters: connects to the car and reads its live values.
+/// OBD-II client for ELM327 adapters: connects to the car, reads its live values, and sends
+/// requests of yours.
 ///
 /// ```
 /// use obdii::ObdClient;
@@ -111,7 +112,11 @@ pub enum ConnectStep {
 /// that, a future can be dropped at any time. [`ObdError::ConnectionLost`] means that the link is
 /// gone: make a new client for a new connection.
 ///
-/// So far it only reads: nothing it sends can change something in the car.
+/// # Safety for the car
+///
+/// What would change something in the car, such as clearing the fault codes, fails with
+/// [`ObdError::WriteNotAllowed`] unless [`ObdOptions::allow_writes`] is set. Everything that is
+/// sent goes through this guard.
 ///
 /// Programs without async code use [`blocking::ObdClient`](crate::blocking::ObdClient).
 #[derive(Debug)]
@@ -120,8 +125,8 @@ pub struct ObdClient {
     options: ObdOptions,
     /// What is known about the car. Never held across an `await`.
     car: SyncMutex<Car>,
-    /// Held from pointing the adapter at all ECUs until the request to them is answered.
-    target: Mutex<Target>,
+    /// Held from pointing the adapter at a target until the request to it is answered.
+    pointer: Mutex<Pointer>,
 }
 
 #[derive(Debug)]
@@ -154,16 +159,6 @@ impl Default for Car {
     }
 }
 
-/// Where the adapter sends requests and which replies it shows.
-#[derive(Debug)]
-enum Target {
-    /// All ECUs (7DF), replies from the OBD range: the adapter's defaults.
-    AllEcus,
-    /// It may still have the header, filter or address of a module from an earlier connection.
-    /// These commands take them back, before the header and the filter are set.
-    Unknown { undo: Vec<&'static str> },
-}
-
 impl ObdClient {
     /// A client for the adapter at the other end of `transport`, with the default options.
     pub fn new(transport: impl ObdTransport + 'static) -> Self {
@@ -176,7 +171,7 @@ impl ObdClient {
             elm: Elm327::new(transport),
             options,
             car: SyncMutex::default(),
-            target: Mutex::new(Target::AllEcus),
+            pointer: Mutex::new(Pointer::at_defaults()),
         }
     }
 
@@ -206,9 +201,7 @@ impl ObdClient {
         on_step(ConnectStep::ResettingAdapter);
         *self.car() = Car::default();
         // Until the adapter is known to be back at its defaults.
-        *self.target.lock().await = Target::Unknown {
-            undo: UNDO_TARGET_SETTINGS.into(),
-        };
+        *self.pointer.lock().await = Pointer::in_doubt();
         let mut setup = AdapterSetup::new(&self.elm, self.options.command_timeout);
         setup.reset().await?;
 
@@ -216,7 +209,7 @@ impl ObdClient {
         setup.configure().await?;
         self.car().headers = setup.headers_on;
         // Even in doubt: which header is the default isn't known before the protocol is.
-        *self.target.lock().await = Target::AllEcus;
+        *self.pointer.lock().await = Pointer::at_defaults();
 
         let mut attempts = Vec::new();
         let mut answer = None;
@@ -231,9 +224,7 @@ impl ObdClient {
             }
         }
         if !setup.at_defaults {
-            *self.target.lock().await = Target::Unknown {
-                undo: UNDO_TARGET_SETTINGS.into(),
-            };
+            *self.pointer.lock().await = Pointer::in_doubt();
         }
         let Some((protocol, reply)) = answer else {
             return Err(ObdError::EcuNotResponding { attempts });
@@ -375,6 +366,136 @@ impl ObdClient {
         Ok(lines.iter().find_map(|line| parse_voltage(line)))
     }
 
+    /// Sends any OBD-II or UDS request to all ECUs, e.g. `[0x01, 0x0C]` or `[0x22, 0xF1, 0x90]`,
+    /// and returns the positive reply of each that answered.
+    ///
+    /// # Errors
+    ///
+    /// - [`ObdError::NoData`] if no ECU answered, [`ObdError::NegativeResponse`] if they only
+    ///   refused.
+    /// - [`ObdError::WriteNotAllowed`] for a request that changes something in the car, unless
+    ///   [`ObdOptions::allow_writes`] is set.
+    /// - [`ObdError::Adapter`], [`ObdError::Timeout`] or [`ObdError::ConnectionLost`] if the
+    ///   adapter or the link has a problem.
+    pub async fn request(&self, request: &[u8]) -> Result<Vec<EcuResponse>, ObdError> {
+        self.request_timeout(request, self.options.command_timeout)
+            .await
+    }
+
+    /// The same with another time to wait for the reply.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`request`](Self::request).
+    pub async fn request_timeout(
+        &self,
+        request: &[u8],
+        timeout: Duration,
+    ) -> Result<Vec<EcuResponse>, ObdError> {
+        self.exchange_with(Target::AllEcus, request, timeout)
+            .await?
+            .into_positive()
+    }
+
+    /// One control module, at its own address. That needs a CAN bus of the kind the address is
+    /// for: see [`can_reach`](Self::can_reach).
+    pub fn module(&self, address: ModuleAddress) -> DiagnosticModule<'_> {
+        DiagnosticModule::new(self, address)
+    }
+
+    /// Whether requests to `address` can be sent on the bus that this car uses for OBD-II, known
+    /// after [`connect`](Self::connect): 11-bit addresses need 11-bit CAN, and 29-bit ones 29-bit
+    /// CAN. It doesn't tell whether there is a module.
+    pub fn can_reach(&self, address: ModuleAddress) -> bool {
+        let car = self.car();
+        // J1939 (A) has 29-bit IDs too, but its messages aren't laid out like these requests.
+        address.bus() == car.bus && car.protocol_number != Some('A')
+    }
+
+    /// Sends a command typed by a user, e.g. `ATRV` or `09 02`, and returns the adapter's reply
+    /// lines. Spaces and case don't matter.
+    ///
+    /// Requests go to all ECUs, as with [`request`](Self::request), also after one to a module. A
+    /// header, a filter or another setting of where requests go, e.g. `ATSH7E0`, only applies to
+    /// what is sent here, until [`connect`](Self::connect): the client's other requests put the
+    /// adapter's defaults back first, and the next one sent here sets it again.
+    ///
+    /// # Errors
+    ///
+    /// - [`ObdError::WriteNotAllowed`] if the command [`is_write`](Self::is_write), unless
+    ///   [`ObdOptions::allow_writes`] is set.
+    /// - [`ObdError::InvalidCommand`] for adapter commands that would change settings this client
+    ///   relies on (reset, headers off, another protocol): reconnect instead. Also for those after
+    ///   which a harmless request could change something in the car (raw frames, several commands
+    ///   per line, the CAN extended addresses 01 to 07), and if it is empty or holds something
+    ///   else than plain ASCII characters.
+    /// - [`ObdError::Adapter`] if the adapter refuses to be pointed where the request goes.
+    /// - [`ObdError::Timeout`] or [`ObdError::ConnectionLost`].
+    ///
+    /// What the adapter or the car says otherwise is in the lines: `?`, `NO DATA`, a refusal.
+    pub async fn send_raw(&self, command: &str) -> Result<Vec<String>, ObdError> {
+        self.send_raw_timeout(command, self.options.command_timeout)
+            .await
+    }
+
+    /// The same with another time to wait for the reply.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`send_raw`](Self::send_raw).
+    pub async fn send_raw_timeout(
+        &self,
+        command: &str,
+        timeout: Duration,
+    ) -> Result<Vec<String>, ObdError> {
+        let command = guard::normalise(command);
+        if let Some(reason) = guard::refusal(&command) {
+            return Err(ObdError::InvalidCommand { command, reason });
+        }
+        if !self.options.allow_writes && guard::is_write(&command) {
+            return Err(ObdError::WriteNotAllowed { command });
+        }
+        let setting = Setting::changed_by(&command);
+        let mut pointer = self.pointer.lock().await;
+        // A request to a module leaves its header and filter in the adapter. A typed request must
+        // not go to that module, and a typed header must not keep its filter. Commands about the
+        // adapter itself, such as ATRV, depend on neither.
+        if setting.is_some() || !command.starts_with("AT") {
+            let target = pointer.typed_target();
+            pointer.point_at(self.adapter(), target).await?;
+        }
+        match setting {
+            Some(setting) => pointer.change(&self.elm, setting, &command, timeout).await,
+            None => self.send_as_pointed(&command, timeout).await,
+        }
+    }
+
+    /// Whether `command`, as typed for [`send_raw`](Self::send_raw), changes something in the car:
+    /// `04` clears the fault codes, for example. Also true for adapter commands that carry a
+    /// message of their own, such as `ATWM`, whatever the message. A program that sets
+    /// [`ObdOptions::allow_writes`] can use this to ask the user before sending it. What it can't
+    /// tell is in [`is_unknown`](Self::is_unknown).
+    ///
+    /// ```
+    /// use obdii::ObdClient;
+    ///
+    /// assert!(ObdClient::is_write("04"));
+    /// assert!(!ObdClient::is_write("01 0C"));
+    /// ```
+    pub fn is_write(command: &str) -> bool {
+        guard::is_write(&guard::normalise(command))
+    }
+
+    /// Whether this library can't tell if `command`, as typed for [`send_raw`](Self::send_raw),
+    /// changes something in the car: a request for a service that is neither in the standards nor
+    /// among the makers' that it knows, or a command for the adapter that is neither ELM327's
+    /// (`AT…`) nor OBDLink's (`ST…`). Such a command is sent even without
+    /// [`ObdOptions::allow_writes`]: a program that lets its user type commands should ask first,
+    /// as for [`is_write`](Self::is_write).
+    pub fn is_unknown(command: &str) -> bool {
+        guard::is_unknown(&guard::normalise(command))
+    }
+
     /// Closes the link to the adapter: see [`Elm327::close`].
     pub fn close(&self) {
         self.elm.close();
@@ -394,7 +515,7 @@ impl ObdClient {
             _ => self.options.command_timeout,
         };
         for _ in 0..2 {
-            let error = match self.send("0100", timeout).await {
+            let error = match self.send(Target::AllEcus, "0100", timeout).await {
                 Ok(lines) => {
                     let is_data = |line: &String| {
                         let line = line.replace(' ', "");
@@ -572,6 +693,7 @@ impl ObdClient {
     async fn request_pids(&self, group: &[u8]) -> Result<Vec<PidValue>, ObdError> {
         let lines = self
             .send(
+                Target::AllEcus,
                 &hex_command(&[&[0x01], group].concat()),
                 self.options.command_timeout,
             )
@@ -619,14 +741,77 @@ impl ObdClient {
         }))
     }
 
-    /// Sends a request to all ECUs, once. Only an adapter that doesn't finish its reply and a lost
-    /// connection are errors here; the others are in [`Answers::failure`].
+    /// Sends a request to all ECUs, once: see [`exchange_with`](Self::exchange_with).
     async fn exchange(&self, request: &[u8]) -> Result<Answers, ObdError> {
+        self.exchange_with(Target::AllEcus, request, self.options.command_timeout)
+            .await
+    }
+
+    /// Sends a request to the module at `address` and returns its positive reply.
+    pub(crate) async fn request_module(
+        &self,
+        address: ModuleAddress,
+        request: &[u8],
+        timeout: Duration,
+    ) -> Result<Vec<u8>, ObdError> {
+        if !self.can_reach(address) {
+            return Err(ObdError::WrongBus { address });
+        }
+        if let Some(reason) = address.refusal(request) {
+            return Err(ObdError::InvalidCommand {
+                command: hex_command(request),
+                reason,
+            });
+        }
+        let answers = self
+            .exchange_with(Target::Module(address), request, timeout)
+            .await?;
+        let mut replies = answers.into_positive()?;
+        // With headers on, the filter only lets this module's replies through.
+        let ecu = address.response_hex();
+        let position = replies
+            .iter()
+            .position(|reply| reply.ecu == ecu)
+            .unwrap_or(0);
+        Ok(replies.swap_remove(position).data)
+    }
+
+    pub(crate) fn options(&self) -> &ObdOptions {
+        &self.options
+    }
+
+    /// Sends a request, once. Only one that isn't sent, an adapter that doesn't finish its reply
+    /// and a lost connection are errors here; the others are in [`Answers::failure`].
+    async fn exchange_with(
+        &self,
+        target: Target,
+        request: &[u8],
+        timeout: Duration,
+    ) -> Result<Answers, ObdError> {
         let command = hex_command(request);
-        let lines = self.send(&command, self.options.command_timeout).await?;
-        let reply = {
+        if request.is_empty() {
+            return Err(ObdError::InvalidCommand {
+                command,
+                reason: "it is empty",
+            });
+        }
+        if !self.options.allow_writes && guard::is_write_request(request) {
+            return Err(ObdError::WriteNotAllowed { command });
+        }
+        let lines = self.send(target, &command, timeout).await?;
+        let (extended, needs_flow_control) = match target {
+            Target::Module(address) => (
+                address.extended_reply_address(),
+                address.needs_own_flow_control(),
+            ),
+            _ => (None, false),
+        };
+        let (reply, is_cut) = {
             let car = self.car();
-            frame_parser::read(&lines, car.bus, car.headers, None)
+            let reply = frame_parser::read(&lines, car.bus, car.headers, extended);
+            let is_cut = needs_flow_control
+                && frame_parser::has_first_frame(&lines, car.bus, car.headers, extended);
+            (reply, is_cut)
         };
         let is_empty = reply.responses.is_empty();
         let mut answers = Answers {
@@ -646,7 +831,12 @@ impl ObdClient {
         }
 
         if !answers.positive.is_empty() {
-            self.car().ecus.see(request, &answers.positive);
+            if target == Target::AllEcus {
+                self.car().ecus.see(request, &answers.positive);
+            }
+        } else if is_empty && is_cut {
+            let reply = lines.join(" / ");
+            answers.failure = Some(ObdError::LongReply { command, reply });
         } else if is_empty {
             answers.failure = Some(error_for(&command, &lines));
         } else if let Some(refusal) = answers.refused.first() {
@@ -664,13 +854,30 @@ impl ObdClient {
 
     /// The reply to a command, `None` if there is none.
     async fn send_or_none(&self, command: &str) -> Result<Option<Vec<String>>, ObdError> {
-        optional(self.send(command, self.options.command_timeout).await)
+        optional(
+            self.send(Target::AllEcus, command, self.options.command_timeout)
+                .await,
+        )
     }
 
-    /// Points the adapter at all ECUs if needed, then sends `command`, as one step.
-    async fn send(&self, command: &str, timeout: Duration) -> Result<Vec<String>, ObdError> {
-        let mut target = self.target.lock().await;
-        self.point_at_all_ecus(&mut target).await?;
+    /// Points the adapter at `target` if needed, then sends `command`, as one step.
+    async fn send(
+        &self,
+        target: Target,
+        command: &str,
+        timeout: Duration,
+    ) -> Result<Vec<String>, ObdError> {
+        let mut pointer = self.pointer.lock().await;
+        pointer.point_at(self.adapter(), target).await?;
+        self.send_as_pointed(command, timeout).await
+    }
+
+    /// Sends `command` wherever the adapter points. The caller holds the lock on the pointer.
+    async fn send_as_pointed(
+        &self,
+        command: &str,
+        timeout: Duration,
+    ) -> Result<Vec<String>, ObdError> {
         let (bus, headers) = {
             let car = self.car();
             (car.bus, car.headers)
@@ -679,50 +886,13 @@ impl ObdClient {
         self.elm.exchange(command, timeout, announces).await
     }
 
-    async fn point_at_all_ecus(&self, target: &mut Target) -> Result<(), ObdError> {
-        let Target::Unknown { undo } = target else {
-            return Ok(());
-        };
-        let timeout = self.options.command_timeout;
-        // Until every setting is confirmed, the target stays unknown: with the address of a module
-        // still in front, a request would mean something else.
-        while let Some(command) = undo.first() {
-            match self.elm.send_timeout(command, timeout).await {
-                Ok(lines) if is_accepted(&lines) || lines.iter().any(|line| line == "?") => {}
-                Ok(lines) => return Err(rejected(command, &lines)),
-                // It doesn't know the command, and doesn't even show a prompt.
-                Err(ObdError::Timeout { .. }) => {}
-                Err(error) => return Err(error),
-            }
-            undo.remove(0);
-        }
-        let mut commands = vec!["ATAR".to_owned()];
-        if let Some(header) = self.functional_header() {
-            commands.insert(0, format!("ATSH{header}"));
-        }
-        for command in commands {
-            let lines = self.elm.send_timeout(&command, timeout).await?;
-            if !is_accepted(&lines) {
-                return Err(rejected(&command, &lines));
-            }
-        }
-        *target = Target::AllEcus;
-        Ok(())
-    }
-
-    /// The header the adapter uses by default for OBD requests on this protocol. `None` if it
-    /// couldn't say which K-line or J1850 protocol it is: a wrong one would reach no ECU.
-    fn functional_header(&self) -> Option<&'static str> {
+    fn adapter(&self) -> Adapter<'_> {
         let car = self.car();
-        match (car.bus, car.protocol_number) {
-            (Bus::Can11, _) => Some("7DF"),
-            (Bus::Can29, _) => Some("DB33F1"),
-            (Bus::Legacy, Some('1')) => Some("616AF1"),
-            (Bus::Legacy, Some('2' | '3')) => Some("686AF1"),
-            // The adapter puts the length in place of the 1. With a 0 there, it would add a fourth
-            // byte for it.
-            (Bus::Legacy, Some('4' | '5')) => Some("C133F1"),
-            (Bus::Legacy, _) => None,
+        Adapter {
+            elm: &self.elm,
+            timeout: self.options.command_timeout,
+            bus: car.bus,
+            protocol_number: car.protocol_number,
         }
     }
 
@@ -809,13 +979,30 @@ fn error_for(command: &str, lines: &[String]) -> ObdError {
     rejected(command, lines)
 }
 
-/// Whether `reply` is a positive one to `request`: service + 0x40, and the PID it asked for,
-/// where replies repeat it. That also catches a reply that belongs to another request.
+/// Whether `reply` is a positive one to `request`: service + 0x40, and the PID or identifier it
+/// asked for, where replies repeat it. That also catches a reply that belongs to another request.
 fn is_positive_for(request: &[u8], reply: &EcuResponse) -> bool {
-    match *request {
-        [service @ (0x01 | 0x09), pid, ..] => reply.data.starts_with(&[service + 0x40, pid]),
-        [service, ..] => reply.data.starts_with(&[service + 0x40]),
-        [] => false,
+    let Some((&service, parameters)) = request.split_first() else {
+        return false;
+    };
+    let Some((&answered, data)) = reply.data.split_first() else {
+        return false;
+    };
+    if service.checked_add(0x40) != Some(answered) {
+        return false;
+    }
+    // UDS leaves out bit 80, which only asks for no reply. In KWP2000 it is part of the number,
+    // also of the makers' own sessions: C0, 92.
+    let repeats = |parameter: u8| matches!(data, [first, ..] if *first == parameter || *first == parameter & 0x7F);
+    match (service, parameters) {
+        // 1A and 21 are KWP2000's reads by local identifier, which older modules have in place of
+        // 22.
+        (0x01 | 0x02 | 0x05 | 0x06 | 0x09 | 0x1A | 0x21, [pid, ..]) => data.first() == Some(pid),
+        (0x22, [high, low, ..]) => data.starts_with(&[*high, *low]),
+        (0x10 | 0x19, [sub_function, ..]) => repeats(*sub_function),
+        // KWP2000's tester present, 3E 01, has nothing to repeat: its answer is 7E alone.
+        (0x3E, [sub_function, ..]) => data.is_empty() || repeats(*sub_function),
+        _ => true,
     }
 }
 

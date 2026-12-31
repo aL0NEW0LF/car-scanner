@@ -19,7 +19,7 @@ use crate::hex::{hex_bytes, is_hex};
 
 /// One ECU's answer to a request.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct EcuResponse {
+pub struct EcuResponse {
     /// The ECU's address as the adapter shows it: `7E8` (CAN 11-bit), `18DAF110` (CAN
     /// 29-bit), `10` (K-line / J1850), or empty if the adapter can't show headers.
     pub ecu: String,
@@ -169,13 +169,6 @@ pub(crate) fn announces_answer(lines: &[String], bus: Bus, headers: bool) -> boo
 }
 
 /// Whether `lines` hold the first frame of a longer message.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "used by requests to one module, which aren't ported yet"
-    )
-)]
 pub(crate) fn has_first_frame(
     lines: &[String],
     bus: Bus,

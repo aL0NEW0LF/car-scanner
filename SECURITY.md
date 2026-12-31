@@ -8,9 +8,9 @@ anything that could change a car's state without the user meaning to.
 - A way to bypass the library's write guard: a request that changes the car's state (clearing
   codes, mode 08, UDS writes, routines, resets, security access, authentication, response on event, secured
   requests, GM device control)
-  that gets sent without `ObdOptions(allowWrites = true)`, for example through `sendRaw`, `request` or
-  the client's adapter driver (`client.elm`). An `Elm327` created without a client has no guard, so that
-  isn't a bypass.
+  that gets sent without `ObdOptions(allowWrites = true)` (`allow_writes` in Rust), for example through
+  `sendRaw`, `request` or the client's adapter driver (`client.elm`, Kotlin only). An `Elm327` created
+  without a client has no guard, so that isn't a bypass.
 - An app sending a state-changing request without asking the user first, including from the console.
 - An OBDb file (`obd-signalsets`) that makes the library send anything but a harmless read, even with
   `allowWrites = true`: a write, or a switch to a programming session.

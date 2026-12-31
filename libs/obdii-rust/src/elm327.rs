@@ -129,6 +129,7 @@ impl Elm327 {
         if command.contains(['\r', '\n']) {
             return Err(ObdError::InvalidCommand {
                 command: command.to_owned(),
+                reason: "it holds a line break, so it is more than one command",
             });
         }
         let mut link = self.link.lock().await;

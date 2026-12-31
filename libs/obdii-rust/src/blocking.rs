@@ -22,7 +22,10 @@ use std::time::Duration;
 
 use async_io::block_on;
 
-use crate::{AdapterInfo, ConnectStep, ObdError, ObdOptions, ObdTransport, PidValue, TcpTransport};
+use crate::{
+    AdapterInfo, ConnectStep, EcuResponse, ModuleAddress, ObdError, ObdOptions, ObdTransport,
+    PidValue, TcpTransport, UdsSession,
+};
 
 /// [`TcpTransport::connect`], but waits for the connection.
 ///
@@ -156,10 +159,128 @@ impl ObdClient {
         block_on(self.inner.read_battery_voltage())
     }
 
+    /// Sends any request to all ECUs: see [`crate::ObdClient::request`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::request`].
+    pub fn request(&self, request: &[u8]) -> Result<Vec<EcuResponse>, ObdError> {
+        block_on(self.inner.request(request))
+    }
+
+    /// The same with another time to wait: see [`crate::ObdClient::request_timeout`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::request`].
+    pub fn request_timeout(
+        &self,
+        request: &[u8],
+        timeout: Duration,
+    ) -> Result<Vec<EcuResponse>, ObdError> {
+        block_on(self.inner.request_timeout(request, timeout))
+    }
+
+    /// One control module, at its own address: see [`crate::ObdClient::module`].
+    pub fn module(&self, address: ModuleAddress) -> DiagnosticModule<'_> {
+        DiagnosticModule {
+            inner: self.inner.module(address),
+        }
+    }
+
+    /// Whether requests to `address` can be sent in this car: see
+    /// [`crate::ObdClient::can_reach`].
+    pub fn can_reach(&self, address: ModuleAddress) -> bool {
+        self.inner.can_reach(address)
+    }
+
+    /// Sends a command typed by a user: see [`crate::ObdClient::send_raw`]. Ask first if it
+    /// changes something in the car: [`crate::ObdClient::is_write`] and
+    /// [`crate::ObdClient::is_unknown`] tell.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::send_raw`].
+    pub fn send_raw(&self, command: &str) -> Result<Vec<String>, ObdError> {
+        block_on(self.inner.send_raw(command))
+    }
+
+    /// The same with another time to wait: see [`crate::ObdClient::send_raw_timeout`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::send_raw`].
+    pub fn send_raw_timeout(
+        &self,
+        command: &str,
+        timeout: Duration,
+    ) -> Result<Vec<String>, ObdError> {
+        block_on(self.inner.send_raw_timeout(command, timeout))
+    }
+
     /// Closes the link, which ends a wait in another thread: see
     /// [`crate::ObdClient::close`].
     pub fn close(&self) {
         self.inner.close();
+    }
+}
+
+/// [`crate::DiagnosticModule`] with calls that wait for the adapter. Get one with
+/// [`ObdClient::module`].
+#[derive(Debug, Clone, Copy)]
+pub struct DiagnosticModule<'a> {
+    inner: crate::DiagnosticModule<'a>,
+}
+
+impl DiagnosticModule<'_> {
+    /// Where the module is.
+    pub fn address(&self) -> ModuleAddress {
+        self.inner.address()
+    }
+
+    /// Sends any request: see [`crate::DiagnosticModule::request`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::DiagnosticModule`].
+    pub fn request(&self, request: &[u8]) -> Result<Vec<u8>, ObdError> {
+        block_on(self.inner.request(request))
+    }
+
+    /// The same with another time to wait: see [`crate::DiagnosticModule::request_timeout`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::DiagnosticModule`].
+    pub fn request_timeout(&self, request: &[u8], timeout: Duration) -> Result<Vec<u8>, ObdError> {
+        block_on(self.inner.request_timeout(request, timeout))
+    }
+
+    /// Switches the module to `session`: see [`crate::DiagnosticModule::start_session`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::DiagnosticModule`].
+    pub fn start_session(&self, session: UdsSession) -> Result<(), ObdError> {
+        block_on(self.inner.start_session(session))
+    }
+
+    /// Keeps the module in its session: see [`crate::DiagnosticModule::tester_present`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::DiagnosticModule`].
+    pub fn tester_present(&self) -> Result<(), ObdError> {
+        block_on(self.inner.tester_present())
+    }
+
+    /// Reads a data identifier: see [`crate::DiagnosticModule::read_identifier`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::DiagnosticModule`].
+    pub fn read_identifier(&self, identifier: u16) -> Result<Vec<u8>, ObdError> {
+        block_on(self.inner.read_identifier(identifier))
     }
 }
 

@@ -1,4 +1,7 @@
 mod busy_adapter;
+mod modules;
+mod typed_settings;
+mod write_guard;
 
 use std::collections::{HashMap, VecDeque};
 
@@ -55,14 +58,26 @@ impl Adapter {
             .fold(self, |adapter, command| adapter.first(command, &[None; 9]))
     }
 
-    fn client(mut self) -> (ObdClient, Log) {
+    fn client(self) -> (ObdClient, Log) {
+        self.client_with(ObdOptions::default())
+    }
+
+    fn client_with(mut self, options: ObdOptions) -> (ObdClient, Log) {
+        let mut header = "7DF".to_owned();
         let (transport, log) = ScriptedTransport::new(move |command| {
-            let first = self.first.get_mut(command).and_then(VecDeque::pop_front);
+            // "760 3E00" only answers while the header is 760.
+            let keys = [format!("{header} {command}"), command.to_owned()];
+            if let Some(new) = command.strip_prefix("ATSH") {
+                header = new.to_owned();
+            }
+            let first = keys
+                .iter()
+                .find_map(|key| self.first.get_mut(key)?.pop_front());
             let lines = match first {
                 Some(None) => return vec![],
                 Some(Some(lines)) => lines,
                 None if command == " " => return vec![],
-                None => match self.replies.get(command) {
+                None => match keys.iter().find_map(|key| self.replies.get(key)) {
                     Some(lines) => lines.clone(),
                     None if command.starts_with("AT") => vec!["OK".into()],
                     None => vec!["NO DATA".into()],
@@ -71,7 +86,7 @@ impl Adapter {
             let text: String = lines.iter().map(|line| format!("{line}\r")).collect();
             vec![(Duration::ZERO, text + "\r>")]
         });
-        (ObdClient::new(transport), log)
+        (ObdClient::with_options(transport, options), log)
     }
 
     fn connect(self) -> (AdapterInfo, Log) {

@@ -2,7 +2,8 @@ use std::error::Error;
 use std::fmt;
 use std::io;
 
-use crate::ObdProtocol;
+use crate::frame_parser::Bus;
+use crate::{ModuleAddress, ObdProtocol};
 
 /// Every error reported by this library.
 ///
@@ -21,14 +22,22 @@ pub enum ObdError {
         /// The command it was the reply to.
         command: String,
     },
-    /// The command can't be sent as it is: it holds a line break, so it would be
-    /// more than one command. Nothing was sent.
+    /// The command or request can't be sent, whatever the options. Nothing was sent.
     InvalidCommand {
-        /// The command that was refused.
+        /// What was refused.
+        command: String,
+        /// Why, in English.
+        reason: &'static str,
+    },
+    /// The command can change something in the car, and
+    /// [`ObdOptions::allow_writes`](crate::ObdOptions::allow_writes) isn't set. Nothing was sent.
+    WriteNotAllowed {
+        /// The command or request.
         command: String,
     },
     /// The adapter answered `NO DATA`: no ECU replied while it waited, because the car
-    /// doesn't have what was asked for, or the ignition is off.
+    /// doesn't have what was asked for, or the ignition is off. An ECU may still have
+    /// carried the request out, and answered too late.
     NoData {
         /// The request.
         command: String,
@@ -47,6 +56,33 @@ pub enum ObdError {
         service: u8,
         /// Why it was refused, e.g. 0x11 for "service not supported".
         code: u8,
+    },
+    /// The adapter doesn't know a command that only some kinds of [`ModuleAddress`] need,
+    /// for example `ATCEA` for extended addresses. The request wasn't sent. Modules at
+    /// other kinds of address can still answer.
+    UnsupportedAddress {
+        /// Where the module is.
+        address: ModuleAddress,
+        /// The adapter command.
+        command: String,
+        /// The adapter's lines, separated by " / ".
+        reply: String,
+    },
+    /// The address is for another kind of bus than this car has: 11-bit addresses need
+    /// 11-bit CAN, and 29-bit ones 29-bit CAN. Nothing was sent.
+    WrongBus {
+        /// Where the module would be.
+        address: ModuleAddress,
+    },
+    /// Only the start of a module's reply arrived. The rest needs a flow control message,
+    /// which isn't sent to this module (see
+    /// [`DiagnosticModule`](crate::DiagnosticModule)), or which the adapter can't send as
+    /// it is needed here.
+    LongReply {
+        /// The request.
+        command: String,
+        /// The adapter's lines, separated by " / ".
+        reply: String,
     },
     /// The adapter works, but no ECU gave a usable answer on any protocol tried.
     /// Usually the ignition is off.
@@ -90,11 +126,33 @@ impl fmt::Display for ObdError {
             // The cause is left to `source`, as error reporters print it too.
             Self::ConnectionLost { .. } => f.write_str("the connection to the adapter was lost"),
             Self::Timeout { command } => write!(f, "no complete reply to {command} in time"),
-            Self::InvalidCommand { command } => {
-                write!(f, "not one single command: {command:?}")
+            Self::InvalidCommand { command, reason } => {
+                write!(f, "{command:?} can't be sent: {reason}")
             }
+            Self::WriteNotAllowed { command } => write!(
+                f,
+                "{command} can change something in the car; set ObdOptions::allow_writes to send it"
+            ),
             Self::NoData { command } => write!(f, "NO DATA for {command}"),
             Self::Adapter { command, reply } => write!(f, "{command}: {reply}"),
+            Self::UnsupportedAddress {
+                address,
+                command,
+                reply,
+            } => write!(
+                f,
+                "the adapter can't reach a module at {address}: {command}: {reply}"
+            ),
+            Self::WrongBus { address } => {
+                let bits = if address.bus() == Bus::Can11 { 11 } else { 29 };
+                write!(
+                    f,
+                    "{address} needs {bits}-bit CAN, and this car uses another protocol"
+                )
+            }
+            Self::LongReply { command, reply } => {
+                write!(f, "{command}: only the start of a long reply: {reply}")
+            }
             Self::NegativeResponse { service, code } => {
                 let reason = describe_refusal(*code);
                 write!(

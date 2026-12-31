@@ -51,8 +51,16 @@ The app toolchain is pinned in `rust-toolchain.toml`. Linux needs `apps/desktop/
 Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names, so read the Kotlin file first. Done:
 `Elm327.kt`, `ObdTransport.kt`, `WifiConnector.kt`, `FrameParser.kt`, `AdapterSetup.kt`, `Pids.kt` (`pid.rs`),
 `ObdOptions.kt`, the simulator (`libs/obd-kotlin/simulator`) as the module `simulator`, and of `ObdClient.kt` and
-`EveryEcu.kt` (`client.rs`, `ecus.rs`) what connecting and live values need. The Kotlin tests are the specification:
-port them with the code. What differs on purpose:
+`EveryEcu.kt` (`client.rs`, `ecus.rs`) connecting, live values, requests and the write guard; `ModuleAddressing.kt`
+(`module_address.rs`), and `DiagnosticModule.kt` (`module.rs`) without identification and fault codes. The Kotlin tests
+are the specification: port them with the code.
+
+**The write guard is `guard.rs`, and its rules must stay the same as Kotlin's** (`isWrite`, `isUnknown` and what
+`sendRaw` refuses in `ObdClient.kt`, `requireNoHiddenWrite` and `flowControlFor` in `ModuleAddressing.kt`): when one side
+changes, change the other, with the tests. Everything that `ObdClient` sends for a caller goes through it, and what
+changes something in the car needs `ObdOptions::allow_writes`. A way around it is a security issue (`SECURITY.md`).
+
+What differs on purpose:
 
 - Kotlin finishes a cancelled exchange in `NonCancellable`. A Rust future can be dropped wherever it waits, so `Link`
   keeps how far a command got, and the next command first reads the rest. **Whatever the next command has to know
@@ -60,18 +68,16 @@ port them with the code. What differs on purpose:
 - A simulated transport has its own clock (`ObdTransport::now` and `poll_time`), so tests with timeouts of seconds
   take none.
 - The simulated cars must stay the same as Kotlin's, to the byte: when one changes, change the other. `SimulatedTime`
-  takes the place of the `clock` parameter. `DemoScenario.moduleAddresses` comes with the client's `ModuleAddress`.
-- `ObdClient` can't send a request of the caller's yet, so it has no write guard. **Don't add a way to do so without
-  the guard** (`isWrite`, `requireNoHiddenWrite` and `flowControlFor` in Kotlin).
-- `Target::Unknown` keeps the commands that take back a module's settings until each is answered; Kotlin has a map for
-  it, `undoModule`, and sends `ATFCSM0` twice.
+  takes the place of the `clock` parameter.
+- There is no `client.elm`: Kotlin's driver behind the guard has no use here that `send_raw` doesn't cover. `Elm327`
+  without a client is the bare adapter, without a guard, as in Kotlin.
+- `Pointer` (`client/target.rs`) knows where the adapter sends requests and which settings must be taken back. As with
+  `Link`, **it must be up to date before each `await`**: a setting counts as made before it is sent, and as taken back
+  only once the adapter confirmed it. Otherwise a dropped future could send the next request to the wrong module.
 - The adapter's version is also taken from a banner that comes late, among the settings. If the engine isn't found and
   the adapter can't show addresses, the list of every ECU counts, not only the first.
 - `Debug` of `AdapterInfo` masks the VIN.
 - Nothing panics on what an adapter sends: a reply that can't be read is reported as damaged.
-
-`has_first_frame` in `frame_parser.rs` is unused until requests to one module are ported: its `expect(dead_code)` fails
-the build when it no longer applies.
 
 ## Layout (app)
 

@@ -1,10 +1,11 @@
 //! OBD-II for ELM327-compatible adapters (USB, Bluetooth, Wi-Fi), built for the
 //! quirks of cheap clone adapters.
 //!
-//! **Work in progress.** So far, [`ObdClient`] connects to the car and reads its live
-//! values. Below it is the driver, [`Elm327`], which sends one command at a time and
-//! returns the adapter's reply lines. [`TcpTransport`] is for Wi-Fi adapters, and the
-//! [`simulator`] to try it all without a car. Fault codes come next. See the
+//! **Work in progress.** So far, [`ObdClient`] connects to the car, reads its live values
+//! and sends requests of your own, to every ECU or to [one module](DiagnosticModule).
+//! Below it is the driver, [`Elm327`], which sends one command at a time and returns the
+//! adapter's reply lines. [`TcpTransport`] is for Wi-Fi adapters, and the [`simulator`]
+//! to try it all without a car. Fault codes come next. See the
 //! [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
 //!
 //! ```no_run
@@ -33,8 +34,10 @@
 //!
 //! # Safety for the car
 //!
-//! [`ObdClient`] only reads. [`Elm327`] sends whatever it is given, also commands that change something in
-//! the car, such as `04`, which clears the fault codes. Ask the user first.
+//! [`ObdClient`] refuses requests that change something in the car, such as `04`, which
+//! clears the fault codes, unless [`ObdOptions::allow_writes`] is set. If you set it, ask
+//! the user before each one: [`ObdClient::is_write`] and [`ObdClient::is_unknown`] tell
+//! which. [`Elm327`] on its own has no such guard and sends whatever it is given.
 
 mod adapter_setup;
 pub mod blocking;
@@ -44,7 +47,10 @@ mod ecus;
 mod elm327;
 mod error;
 mod frame_parser;
+mod guard;
 mod hex;
+mod module;
+mod module_address;
 mod options;
 mod pid;
 pub mod simulator;
@@ -57,6 +63,9 @@ mod transport;
 pub use client::{AdapterInfo, ConnectStep, ObdClient};
 pub use elm327::Elm327;
 pub use error::{ObdError, ProtocolAttempt};
+pub use frame_parser::EcuResponse;
+pub use module::{DiagnosticModule, UdsSession};
+pub use module_address::ModuleAddress;
 pub use options::{ObdOptions, ObdProtocol};
 pub use pid::{PidSpec, PidValue};
 pub use stream::StreamTransport;

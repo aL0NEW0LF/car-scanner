@@ -20,7 +20,9 @@ use std::time::{Duration, Instant};
 
 pub use adapter::SimulatedElm327;
 
+use crate::ModuleAddress;
 use crate::dtc::encode_dtc;
+use modules::Car;
 
 /// The cars and adapters that can be simulated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -63,6 +65,23 @@ impl DemoScenario {
             Self::Can29Bit => "Demo · car on 29-bit CAN",
             Self::GearboxFault => "Demo · gearbox fault",
         }
+    }
+
+    /// Where the car's modules are: engine, gearbox, ABS and others. Outside 7E0-7E7 the
+    /// addresses are made up for the demo, not taken from a real car.
+    ///
+    /// The cars on 11-bit CAN have one module more, not listed here, to try extended addresses
+    /// with: `6F1:40/640:F1`.
+    pub fn module_addresses(self) -> Vec<ModuleAddress> {
+        let car = match self {
+            Self::Can29Bit => Car::on_29_bit_can(0),
+            _ => Car::on_11_bit_can(0, false),
+        };
+        car.modules
+            .iter()
+            .filter(|module| module.extended_address.is_none())
+            .filter_map(|module| ModuleAddress::new(module.request_id, module.response_id))
+            .collect()
     }
 
     /// What it shows, in English.

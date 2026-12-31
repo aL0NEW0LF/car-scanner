@@ -134,7 +134,8 @@ access) and unsafe AT commands throw `WriteNotAllowedException` unless
 `ObdOptions(allowWrites = true)`. `sendRaw` and `client.elm` go through the same guard (an `Elm327`
 created without a client has none). Anything new that changes
 the car's state must stay behind this guard and must ask the user in the app. Bypasses are treated
-as security issues (`SECURITY.md`).
+as security issues (`SECURITY.md`). The Rust library has the same rules in `libs/obdii-rust/src/guard.rs` and
+`module_address.rs`: when they change here, change them there.
 
 Values are decoded to numbers and formatted locale-independently (always `.` as the decimal
 separator).
