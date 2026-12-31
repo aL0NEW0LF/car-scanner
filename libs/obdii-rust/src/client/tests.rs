@@ -1,5 +1,7 @@
 mod busy_adapter;
+mod freeze_frame;
 mod modules;
+mod readiness;
 mod trouble_codes;
 mod typed_settings;
 mod write_guard;
@@ -702,6 +704,8 @@ fn a_client_can_be_sent_and_shared() {
     check_send(client.connect());
     check_send(client.read_pids(&[0x0C]));
     check_send(client.read_trouble_codes());
+    check_send(client.read_freeze_frame(0));
+    check_send(client.read_readiness());
 }
 
 #[test]

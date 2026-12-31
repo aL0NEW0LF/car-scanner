@@ -2,12 +2,12 @@
 //! quirks of cheap clone adapters.
 //!
 //! **Work in progress.** So far, [`ObdClient`] connects to the car, reads its live values
-//! and [fault codes](TroubleCodes), and sends requests of your own, to every ECU or to
+//! and [fault codes](TroubleCodes), the values [saved with one](FreezeFrame) and the
+//! [self-tests](Readiness), and sends requests of your own, to every ECU or to
 //! [one module](DiagnosticModule). Below it is the driver, [`Elm327`], which sends one
 //! command at a time and returns the adapter's reply lines. [`TcpTransport`] is for Wi-Fi
-//! adapters, and the [`simulator`] to try it all without a car. Freeze frame, readiness and
-//! clearing codes come next. See the [repository](https://github.com/aL0NEW0LF/car-scanner)
-//! for the plan.
+//! adapters, and the [`simulator`] to try it all without a car. Clearing codes comes next.
+//! See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
 //!
 //! ```no_run
 //! use std::time::Duration;
@@ -48,12 +48,14 @@ mod ecus;
 mod elm327;
 mod error;
 mod frame_parser;
+mod freeze_frame;
 mod guard;
 mod hex;
 mod module;
 mod module_address;
 mod options;
 mod pid;
+mod readiness;
 pub mod simulator;
 mod stream;
 mod tcp;
@@ -67,10 +69,12 @@ pub use dtc::{Dtc, ParseDtcError};
 pub use elm327::Elm327;
 pub use error::{ObdError, ProtocolAttempt};
 pub use frame_parser::EcuResponse;
+pub use freeze_frame::FreezeFrame;
 pub use module::{DiagnosticModule, UdsSession};
 pub use module_address::ModuleAddress;
 pub use options::{ObdOptions, ObdProtocol};
 pub use pid::{PidSpec, PidValue};
+pub use readiness::{Monitor, MonitorStatus, Readiness};
 pub use stream::StreamTransport;
 pub use tcp::TcpTransport;
 pub use transport::ObdTransport;

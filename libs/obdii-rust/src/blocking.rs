@@ -23,8 +23,8 @@ use std::time::Duration;
 use async_io::block_on;
 
 use crate::{
-    AdapterInfo, ConnectStep, EcuResponse, ModuleAddress, ObdError, ObdOptions, ObdTransport,
-    PidValue, TcpTransport, TroubleCodes, UdsSession,
+    AdapterInfo, ConnectStep, EcuResponse, FreezeFrame, ModuleAddress, ObdError, ObdOptions,
+    ObdTransport, PidValue, Readiness, TcpTransport, TroubleCodes, UdsSession,
 };
 
 /// [`TcpTransport::connect`], but waits for the connection.
@@ -166,6 +166,25 @@ impl ObdClient {
     /// Those of [`crate::ObdClient::read_trouble_codes`].
     pub fn read_trouble_codes(&self) -> Result<TroubleCodes, ObdError> {
         block_on(self.inner.read_trouble_codes())
+    }
+
+    /// Reads the values saved with a fault code: see [`crate::ObdClient::read_freeze_frame`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::read_freeze_frame`].
+    pub fn read_freeze_frame(&self, frame: u8) -> Result<Option<FreezeFrame>, ObdError> {
+        block_on(self.inner.read_freeze_frame(frame))
+    }
+
+    /// Reads the check-engine light and the self-tests: see
+    /// [`crate::ObdClient::read_readiness`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::read_readiness`].
+    pub fn read_readiness(&self) -> Result<Option<Readiness>, ObdError> {
+        block_on(self.inner.read_readiness())
     }
 
     /// Sends any request to all ECUs: see [`crate::ObdClient::request`].

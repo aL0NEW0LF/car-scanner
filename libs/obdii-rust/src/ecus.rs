@@ -200,6 +200,12 @@ impl KnownEcus {
             .is_none_or(|owner| reply.ecu.as_str() <= owner)
     }
 
+    /// Of `replies` to a request for `pid`, the engine's; another ECU's doesn't stand in for it.
+    pub fn engines_reply(&self, pid: u8, replies: Vec<EcuResponse>) -> Option<EcuResponse> {
+        let first = replies.into_iter().min_by(|a, b| a.ecu.cmp(&b.ecu));
+        first.filter(|reply| self.is_engines(pid, reply))
+    }
+
     /// Whether some answer may be missing that is worth asking for again.
     pub fn may_lack(&self, request: &[u8], answers: &Answers) -> bool {
         !self.is_empty()
