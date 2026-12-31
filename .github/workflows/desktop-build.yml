@@ -1,26 +1,20 @@
-name: App release
+name: Desktop build
 
-# Builds the app for every supported platform and publishes the archives as a
-# GitHub Release when a tag app-vX.Y.Z is pushed. The tag must match `version`
-# in app/Cargo.toml. See "Releasing the app" in CONTRIBUTING.md.
+# Builds the desktop app for every supported platform and uploads the archives as
+# artifacts named release-<target>. It publishes nothing: the app release
+# (app-release.yml) will call it to put them next to the Android APK, once the
+# desktop app has something to release. Until then, run it by hand to try it.
+# See "Desktop builds" in apps/desktop/CONTRIBUTING.md.
 #
 # The archive names are a contract with the in-app updater, which picks the
 # asset for its platform by target triple:
 #   car-scanner-<version>-<target>.zip     (Windows: car-scanner.exe;
 #                                           macOS: Car Scanner.app)
 #   car-scanner-<version>-<target>.tar.gz  (Linux: car-scanner)
-# each holding one folder of the same name, plus SHA256SUMS, which it checks
-# before installing. Don't rename them.
-# App releases are marked "latest" on GitHub; library releases (obd-v*) never
-# are, so the updater can rely on the latest release being the app's.
+# each holding one folder of the same name. Don't rename them.
 on:
-  push:
-    tags: ['app-v*']
-
-# Never cancel a release half way through.
-concurrency:
-  group: app-release-${{ github.ref }}
-  cancel-in-progress: false
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,7 +24,7 @@ env:
 
 jobs:
   version:
-    name: Check the tag matches app/Cargo.toml
+    name: Read the version
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -40,19 +34,15 @@ jobs:
 
       - id: version
         run: |
-          tag_version="${GITHUB_REF_NAME#app-v}"
           # The first `version =` line of the manifest is the package's.
-          version="$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml | head -1)"
-          if [ "$tag_version" != "$version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match version = \"$version\" in app/Cargo.toml."
-            exit 1
-          fi
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' apps/desktop/Cargo.toml | head -1)"
+          if [ -z "$version" ]; then echo "::error::No version in apps/desktop/Cargo.toml."; exit 1; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   ci:
     name: CI
     needs: version
-    uses: ./.github/workflows/ci.yml
+    uses: ./.github/workflows/desktop-ci.yml
 
   build:
     name: Build (${{ matrix.target }})
@@ -83,7 +73,7 @@ jobs:
 
       - name: Linux system libraries
         if: runner.os == 'Linux'
-        run: sh scripts/install-linux-deps.sh
+        run: sh apps/desktop/scripts/install-linux-deps.sh
 
       # The Arm runner images don't all ship rustup.
       - name: Install rustup if missing
@@ -118,8 +108,8 @@ jobs:
         with:
           name: third-party-licenses
 
-      # Windows: signed through SignPath (see CONTRIBUTING.md, "Windows
-      # signing"). Off until the repository variable SIGNPATH_PROJECT_SLUG is
+      # Windows: signed through SignPath (see apps/desktop/CONTRIBUTING.md,
+      # "Windows signing"). Off until the repository variable SIGNPATH_PROJECT_SLUG is
       # set; until then the executable ships unsigned.
       - name: Upload the unsigned executable for signing
         id: unsigned
@@ -155,14 +145,14 @@ jobs:
           Copy-Item signed/car-scanner.exe "target/$env:TARGET/release/car-scanner.exe" -Force
 
       # macOS: an app bundle, ad-hoc signed, or signed with a Developer ID and
-      # notarized once the Apple secrets exist (see packaging/macos/sign.sh).
+      # notarized once the Apple secrets exist (see apps/desktop/packaging/macos/sign.sh).
       - name: Bundle and sign the macOS app
         if: runner.os == 'macOS'
         run: |
           mkdir -p "dist/$NAME"
-          sh packaging/macos/bundle.sh "target/$TARGET/release/car-scanner" "$VERSION" "dist/$NAME" \
+          sh apps/desktop/packaging/macos/bundle.sh "target/$TARGET/release/car-scanner" "$VERSION" "dist/$NAME" \
             LICENSE THIRD_PARTY_LICENSES.html
-          sh packaging/macos/sign.sh "dist/$NAME/Car Scanner.app"
+          sh apps/desktop/packaging/macos/sign.sh "dist/$NAME/Car Scanner.app"
         env:
           APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -181,7 +171,7 @@ jobs:
             Linux) cp "target/$TARGET/release/car-scanner" "dist/$NAME/" ;;
             macOS) ;; # Car Scanner.app is already there.
           esac
-          cp LICENSE README.md THIRD_PARTY_LICENSES.html "dist/$NAME/"
+          cp LICENSE apps/desktop/README.md THIRD_PARTY_LICENSES.html "dist/$NAME/"
           cd dist
           case "$RUNNER_OS" in
             Windows) 7z a -tzip "$NAME.zip" "$NAME" >/dev/null ;;
@@ -197,69 +187,3 @@ jobs:
           name: release-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
-
-  publish:
-    name: Publish the GitHub Release
-    needs: [version, build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      # To create the GitHub Release.
-      contents: write
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          # The previous app-v* tag, for the release notes.
-          fetch-depth: 0
-
-      # Only the archives: the run also holds the license notices and the
-      # unsigned Windows executables.
-      - uses: actions/download-artifact@v5
-        with:
-          pattern: release-*
-          path: dist
-          merge-multiple: true
-
-      - name: Checksums
-        working-directory: dist
-        run: |
-          sha256sum car-scanner-* > SHA256SUMS
-          cat SHA256SUMS
-
-      # A version with a pre-release part (1.0.0-rc.1) is published as a
-      # pre-release, never "latest": the updater only offers full releases.
-      # Notes list the changes since the previous app release, not since the
-      # last library release.
-      - name: Create the release
-        run: |
-          set -- --latest
-          case "$VERSION" in *-*) set -- --latest=false --prerelease ;; esac
-          previous="$(git describe --tags --abbrev=0 --match 'app-v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)"
-          if [ -n "$previous" ]; then set -- "$@" --notes-start-tag "$previous"; fi
-          cat > notes.md <<'EOF'
-          Download the archive for your system, extract it and run the app: `car-scanner.exe` on
-          Windows, `Car Scanner.app` on macOS (move it to Applications), `car-scanner` on Linux.
-          Check the download against `SHA256SUMS` if you like.
-
-          **First launch.** If Windows shows "Windows protected your PC", choose *More info* then
-          *Run anyway*. If macOS says it can't check the app for malicious software, open System
-          Settings > Privacy & Security and choose *Open Anyway* (needed once).
-
-          **Code signing.** The project uses [SignPath Foundation](https://signpath.org)'s free code
-          signing for open-source projects for its Windows builds (free code signing provided by
-          [SignPath.io](https://about.signpath.io), certificate by SignPath Foundation). Until the
-          project is approved, Windows builds are unsigned. Details:
-          [code signing policy](https://github.com/aL0NEW0LF/car-scanner-desktop#code-signing-policy).
-
-          Third-party licenses: `THIRD_PARTY_LICENSES.html` in each archive.
-          EOF
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --verify-tag \
-            --title "Car Scanner $VERSION" \
-            --notes-file notes.md \
-            --generate-notes \
-            "$@"
-        env:
-          GH_TOKEN: ${{ github.token }}

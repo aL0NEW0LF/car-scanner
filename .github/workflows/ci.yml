@@ -1,9 +1,21 @@
 name: CI
 
+# The Android app and the Kotlin library. The desktop app and the Rust library have desktop-ci.yml: a change
+# that only touches those doesn't start this one.
 on:
   push:
     branches: [main]
+    paths-ignore: &rust
+      - 'apps/desktop/**'
+      - 'libs/obdii-rust/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.cargo/**'
+      - '.github/workflows/desktop-*.yml'
+      - '.github/workflows/obdii-release.yml'
   pull_request:
+    paths-ignore: *rust
   workflow_dispatch:
 
 concurrency:

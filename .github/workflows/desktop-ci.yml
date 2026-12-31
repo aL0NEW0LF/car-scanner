@@ -1,17 +1,27 @@
-name: CI
+name: Desktop CI
 
-# Format, lint and tests on Windows, Linux and macOS, plus the obdii library's
-# release checks, on every push to main and every pull request. Both release
-# workflows call it too, so a tag is never released without passing it.
+# The desktop app and the Rust library: format, lint and tests on Windows, Linux
+# and macOS, plus the obdii library's release checks, on pushes to main and pull
+# requests that change them. desktop-build.yml and obdii-release.yml call it
+# too, so nothing is released without passing it.
 on:
   push:
     branches: [main]
+    paths: &rust
+      - 'apps/desktop/**'
+      - 'libs/obdii-rust/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.cargo/**'
+      - '.github/workflows/desktop-ci.yml'
   pull_request:
+    paths: *rust
   workflow_dispatch:
   workflow_call:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: desktop-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -19,7 +29,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # Keep in step with rust-version in obd/Cargo.toml.
+  # Keep in step with rust-version in libs/obdii-rust/Cargo.toml.
   OBD_MSRV: "1.85"
 
 jobs:
@@ -50,7 +60,7 @@ jobs:
 
       - name: Linux system libraries
         if: runner.os == 'Linux'
-        run: sh scripts/install-linux-deps.sh
+        run: sh apps/desktop/scripts/install-linux-deps.sh
 
       - name: Toolchain
         run: rustup toolchain install
@@ -80,7 +90,7 @@ jobs:
 
       # Released on its own: it must never pull in the app or GPUI. Compares
       # package names only: the tree also prints paths, and the checkout
-      # folder (car-scanner-desktop) would match.
+      # folder (car-scanner) would match.
       - name: Independent of the app
         run: |
           cargo tree -p obdii -e normal,build --locked
@@ -120,9 +130,11 @@ jobs:
 
       # Fails when a dependency uses a license not accepted in about.toml.
       - name: Generate
-        run: cargo about generate --locked -m app/Cargo.toml about.hbs -o THIRD_PARTY_LICENSES.html
+        run: |
+          cargo about generate --locked -c apps/desktop/about.toml -m apps/desktop/Cargo.toml \
+            apps/desktop/about.hbs -o THIRD_PARTY_LICENSES.html
 
-      # The app release workflow puts it in every archive.
+      # desktop-build.yml puts it in every archive.
       - uses: actions/upload-artifact@v5
         with:
           name: third-party-licenses

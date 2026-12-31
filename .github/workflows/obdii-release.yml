@@ -1,16 +1,17 @@
-name: Library release
+name: Rust library release
 
-# Publishes the obdii library (obd/) to crates.io when a tag obd-vX.Y.Z is
+# Publishes the obdii library (libs/obdii-rust/) to crates.io when a tag obdii-vX.Y.Z is
 # pushed, then creates a GitHub Release for it. The tag must match `version` in
-# obd/Cargo.toml. See "Releasing the library" in CONTRIBUTING.md for the steps
-# and the one-time setup (trusted publishing on crates.io).
+# libs/obdii-rust/Cargo.toml. See "Releasing the library" in
+# apps/desktop/CONTRIBUTING.md for the steps and the one-time setup (trusted
+# publishing on crates.io). Tags obd-v* are the Kotlin library's (release.yml).
 on:
   push:
-    tags: ['obd-v*']
+    tags: ['obdii-v*']
 
 # Never cancel a release half way through.
 concurrency:
-  group: obd-release-${{ github.ref }}
+  group: obdii-release-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -21,7 +22,7 @@ env:
 
 jobs:
   version:
-    name: Check the tag matches obd/Cargo.toml
+    name: Check the tag matches libs/obdii-rust/Cargo.toml
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -31,11 +32,11 @@ jobs:
 
       - id: version
         run: |
-          tag_version="${GITHUB_REF_NAME#obd-v}"
+          tag_version="${GITHUB_REF_NAME#obdii-v}"
           # The first `version =` line of the manifest is the package's.
-          version="$(sed -n 's/^version = "\(.*\)"/\1/p' obd/Cargo.toml | head -1)"
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' libs/obdii-rust/Cargo.toml | head -1)"
           if [ "$tag_version" != "$version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match version = \"$version\" in obd/Cargo.toml."
+            echo "::error::Tag $GITHUB_REF_NAME does not match version = \"$version\" in libs/obdii-rust/Cargo.toml."
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -43,7 +44,7 @@ jobs:
   ci:
     name: CI
     needs: version
-    uses: ./.github/workflows/ci.yml
+    uses: ./.github/workflows/desktop-ci.yml
 
   publish:
     name: Publish to crates.io
@@ -62,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # The previous obd-v* tag, for the release notes.
+          # The previous obdii-v* tag, for the release notes.
           fetch-depth: 0
 
       - name: Toolchain
@@ -73,7 +74,7 @@ jobs:
         id: registry
         run: |
           api="https://crates.io/api/v1/crates/obdii"
-          code() { curl -s -o /dev/null -w '%{http_code}' -A "car-scanner-desktop-release" "$1"; }
+          code() { curl -s -o /dev/null -w '%{http_code}' -A "obdii-release" "$1"; }
           echo "crate=$(code "$api")" >> "$GITHUB_OUTPUT"
           echo "version=$(code "$api/$VERSION")" >> "$GITHUB_OUTPUT"
 
@@ -106,7 +107,7 @@ jobs:
         run: |
           set -- --latest=false
           case "$VERSION" in *-*) set -- "$@" --prerelease ;; esac
-          previous="$(git describe --tags --abbrev=0 --match 'obd-v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)"
+          previous="$(git describe --tags --abbrev=0 --match 'obdii-v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)"
           if [ -n "$previous" ]; then set -- "$@" --notes-start-tag "$previous"; fi
           {
             echo "\`obdii\` $VERSION on crates.io: <https://crates.io/crates/obdii/$VERSION>"
