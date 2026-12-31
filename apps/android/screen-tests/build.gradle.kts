@@ -3,7 +3,7 @@ plugins {
 }
 
 // Goes through the screens of the app as it is installed, by the texts on them. A module of its own, not
-// app/src/androidTest: those tests run inside the app, so they need its signing key and a build that R8
+// apps/android/app/src/androidTest: those tests run inside the app, so they need its signing key and a build that R8
 // left alone, and the APK that users get is neither. See .github/scripts/test-screens.sh.
 android {
     namespace = "io.github.al0new0lf.carscanner.screentests"

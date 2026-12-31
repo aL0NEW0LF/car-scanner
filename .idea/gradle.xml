@@ -9,11 +9,11 @@
         <option name="modules">
           <set>
             <option value="$PROJECT_DIR$" />
-            <option value="$PROJECT_DIR$/app" />
-            <option value="$PROJECT_DIR$/obd/android" />
-            <option value="$PROJECT_DIR$/obd/core" />
-            <option value="$PROJECT_DIR$/obd/signalsets" />
-            <option value="$PROJECT_DIR$/obd/simulator" />
+            <option value="$PROJECT_DIR$/apps/android/app" />
+            <option value="$PROJECT_DIR$/libs/obd-kotlin/android" />
+            <option value="$PROJECT_DIR$/libs/obd-kotlin/core" />
+            <option value="$PROJECT_DIR$/libs/obd-kotlin/signalsets" />
+            <option value="$PROJECT_DIR$/libs/obd-kotlin/simulator" />
           </set>
         </option>
       </GradleProjectSettings>
