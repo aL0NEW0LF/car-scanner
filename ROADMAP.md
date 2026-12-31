@@ -10,8 +10,8 @@ before work starts; comment there if you want to take it on.
   behind the library's write guard and asks the user in the app (see [SECURITY.md](SECURITY.md)).
 - **Real adapters, real cars.** Cheap clone adapters are the main target. Every quirk fixed gets a
   test built from the adapter's actual replies.
-- **The library stays independent.** `obd/` never depends on `app/`, and `obd-core` stays
-  Kotlin Multiplatform.
+- **The library stays independent.** `libs/obd-kotlin/` never depends on anything in `apps/`, and
+  `obd-core` stays Kotlin Multiplatform.
 - **Privacy.** Nothing read from the car leaves the phone unless the user sends it, and the VIN is
   always redacted in logs and shared files. Downloads (OBDb definitions) happen only when the user
   asks for them.
@@ -55,7 +55,7 @@ All of them are rare. A session log from a car or an adapter that shows one help
 |---|---|
 | **Some clones never connect to older K-line cars** | They answer `OK` to `ATH1` (show the sender's address) but leave the address out, so the reply is misread. To fix. |
 | **A CAN error may be blamed on the ignition** | In the detailed self-tests (mode 06). Not confirmed yet: to check, then fix. |
-| **A slow module's answer can get lost on CAN** | With adapters older than ELM327 v2.1, which stop listening too early. This comes from the adapter, so no fix is planned; see the [library's README](obd/README.md). |
+| **A slow module's answer can get lost on CAN** | With adapters older than ELM327 v2.1, which stop listening too early. This comes from the adapter, so no fix is planned; see the [library's README](libs/obd-kotlin/README.md). |
 
 ## Now: real-world testing and reach
 

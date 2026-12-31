@@ -4,12 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-An Android OBD-II scanner app (`app/`, Compose + Material 3) and the open-source Kotlin library it
-is built on (`obd/`), for ELM327-compatible adapters over Bluetooth Classic and Bluetooth LE. The
-library is published as `io.github.al0new0lf.obd` (version in `gradle.properties`, `OBD_VERSION`) to
-a Maven repository on GitHub Pages (`https://al0new0lf.github.io/obd-kotlin/maven`, files on the
-`maven-repo` branch), not Maven Central: Central's free tier allows too few releases a month, so
-only `0.2.0` is there. Its public repo/docs live under the name `obd-kotlin`.
+An Android OBD-II scanner app (`apps/android/app/`, Compose + Material 3) and the open-source Kotlin
+library it is built on (`libs/obd-kotlin/`), for ELM327-compatible adapters over Bluetooth Classic
+and Bluetooth LE. The library is published as `io.github.al0new0lf.obd` (version in
+`gradle.properties`, `OBD_VERSION`) to a Maven repository on GitHub Pages
+(`https://al0new0lf.github.io/obd-kotlin/maven`, files on the `maven-repo` branch), not Maven
+Central: Central's free tier allows too few releases a month, so only `0.2.0` is there. Its public
+repo/docs live under the name `obd-kotlin`.
 
 ## Commands
 
@@ -23,7 +24,7 @@ Windows use `gradlew.bat`. Configuration cache is on.
 ./gradlew :dokkaGenerate        # library API docs -> build/dokka/html
 ./gradlew publishToMavenLocal   # all library artifacts/POMs/javadoc jars into ~/.m2, unsigned
 ./gradlew publishAllPublicationsToGithubPagesRepository  # the release's repo layout into build/maven-repo
-./gradlew updateKotlinAbi       # accept an intended public API change in obd/*/api/*.api
+./gradlew updateKotlinAbi       # accept an intended public API change in libs/obd-kotlin/*/api/*.api
 ```
 
 The tests of the app's screens run on an emulator or a phone (`ANDROID_SERIAL` picks one of several), on
@@ -32,7 +33,7 @@ whatever APK of the app is installed. `check` doesn't run them, CI does:
 ```shell
 ./gradlew :screen-tests:assembleDebug
 bash .github/scripts/start-app.sh <app.apk>   # installs and starts it
-bash .github/scripts/test-screens.sh screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
+bash .github/scripts/test-screens.sh apps/android/screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
 ```
 
 Per-module tests (KMP modules only have a JVM target, so their tests run as `jvmTest`):
@@ -51,16 +52,17 @@ Per-module tests (KMP modules only have a JVM target, so their tests run as `jvm
 
 ## Module layout and boundaries
 
-Gradle project paths don't match directories: `:obd-core` → `obd/core`, `:obd-android` →
-`obd/android`, `:obd-simulator` → `obd/simulator`, `:obd-signalsets` → `obd/signalsets` (see
-`settings.gradle.kts`).
+Gradle project paths don't match directories: `:app` → `apps/android/app`, `:screen-tests` →
+`apps/android/screen-tests`, `:obd-core` → `libs/obd-kotlin/core`, `:obd-android` →
+`libs/obd-kotlin/android`, `:obd-simulator` → `libs/obd-kotlin/simulator`, `:obd-signalsets` →
+`libs/obd-kotlin/signalsets` (see `settings.gradle.kts`).
 
 - **`screen-tests`** goes through the app's tabs with the demo car, using UiAutomator and the English texts
   on screen: when you change one of those texts, or a tab, check `ScreensTest`. It is a module that runs in
   its own process so that it can test the release APK, whatever key signed it (tests in
-  `app/src/androidTest` can't). It must never confirm a write.
-- **`obd/` must never depend on `app/`.** It is designed to be split out with
-  `git subtree split --prefix=obd` and keeps its own `LICENSE` and `README.md`.
+  `apps/android/app/src/androidTest` can't). It must never confirm a write.
+- **`libs/obd-kotlin/` must never depend on anything in `apps/`.** It is designed to be split out with
+  `git subtree split --prefix=libs/obd-kotlin` and keeps its own `LICENSE` and `README.md`.
 - **`obd-core`** is Kotlin Multiplatform (JVM target only for now). `commonMain` must not use
   `java.*` or Android APIs; JVM-only code (e.g. `StreamTransport`) goes in `jvmMain`.
 - **`obd-android`** is an Android library with `minSdk 23` (the app is `minSdk 31`); don't raise it
@@ -74,9 +76,10 @@ Gradle project paths don't match directories: `:obd-core` → `obd/core`, `:obd-
 - Maven coordinates, POM metadata, Dokka and signing for all `obd-*` modules are configured once in
   the root `build.gradle.kts` `subprojects {}` block; each module only sets its `description`.
 - AGP 9 with built-in Kotlin (no `kotlin-android` plugin). Because Kotlin's ABI validation and Dokka
-  don't see AGP 9's built-in Kotlin compilation yet, `obd/android/build.gradle.kts` wires both up by
-  hand (standalone binary-compatibility-validator tasks on release classes; manual Dokka source set).
-  Keep the task names (`checkKotlinAbi`, `updateKotlinAbi`) consistent with the KMP modules.
+  don't see AGP 9's built-in Kotlin compilation yet, `libs/obd-kotlin/android/build.gradle.kts`
+  wires both up by hand (standalone binary-compatibility-validator tasks on release classes; manual
+  Dokka source set). Keep the task names (`checkKotlinAbi`, `updateKotlinAbi`) consistent with the
+  KMP modules.
 
 ## Library architecture (`obd-core`)
 
@@ -122,7 +125,7 @@ as security issues (`SECURITY.md`).
 Values are decoded to numbers and formatted locale-independently (always `.` as the decimal
 separator).
 
-## App architecture (`app/`)
+## App architecture (`apps/android/app/`)
 
 - **`CarScanner`** (`ui/CarScanner.kt`) is the single state holder: connection, live polling, trip
   recording, diagnostics, console. It exposes one `StateFlow<UiState>`. It is **application-scoped**
@@ -221,18 +224,19 @@ separator).
 - **Releases**: signed APKs on GitHub Releases, built by `.github/workflows/app-release.yml` from a
   tag `app-vX.Y.Z` matching `APP_VERSION` in `gradle.properties` (`versionCode` is derived from it).
   The signing key only comes from secrets / Gradle properties; never commit a keystore. Only the
-  release build goes through R8 (rules in `app/src/main/keepRules`), so CI and the release workflow
-  try it on Android 12 and 17 emulators (`start-app.yml`): it must start, then `screen-tests` goes through
-  every tab with the demo car. That leaves out real adapters, OBDb downloads, sharing and saving files, and
-  the other languages: try those by hand when a change could break them under R8.
+  release build goes through R8 (rules in `apps/android/app/src/main/keepRules`), so CI and the
+  release workflow try it on Android 12 and 17 emulators (`start-app.yml`): it must start, then
+  `screen-tests` goes through every tab with the demo car. That leaves out real adapters, OBDb
+  downloads, sharing and saving files, and the other languages: try those by hand when a change
+  could break them under R8.
 
 ## Conventions
 
 - Add tests for behaviour changes. Protocol behaviour can usually be tested against
   `SimulatedElm327`; when fixing a clone-adapter quirk, add a test using the adapter's actual reply.
-- Public API changes in `obd/` fail `checkKotlinAbi`. If intended, run `updateKotlinAbi` and commit
-  the `.api` file with the change; avoid breaking changes unless agreed. Update `obd/README.md` when
-  user-facing library behaviour changes.
+- Public API changes in `libs/obd-kotlin/` fail `checkKotlinAbi`. If intended, run `updateKotlinAbi`
+  and commit the `.api` file with the change; avoid breaking changes unless agreed. Update
+  `libs/obd-kotlin/README.md` when user-facing library behaviour changes.
 - Implement from SAE J1979 / ISO 15031-5 and the ELM327 datasheet, but don't copy text or tables;
   DTC descriptions are written in the project's own words.
 - Out of scope: coding or writing to modules (ABS, airbag…) and writes beyond what the guard
@@ -245,7 +249,7 @@ separator).
   repo-wide). Breaking library changes use `!`. Branch per change (`feat/...`, `fix/...`, `docs/...`,
   `ci/...`, `chore/...`) off `main`; merge commits read `merge: <branch> into main`. Don't bump
   versions in feature branches.
-- Releasing the library: set `OBD_VERSION` (no `-SNAPSHOT`) and the version in `obd/README.md` on
+- Releasing the library: set `OBD_VERSION` (no `-SNAPSHOT`) and the version in `libs/obd-kotlin/README.md` on
   `main`, then push an annotated tag `obd-vX.Y.Z`; `.github/workflows/release.yml` verifies the tag
   matches, runs `check`, commits the signed artifacts to the `maven-repo` branch and deploys Pages
   (docs plus that whole branch under `/maven`: a deployment replaces the site, so never deploy Pages

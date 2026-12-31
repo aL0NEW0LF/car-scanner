@@ -1,6 +1,6 @@
 ---
 name: verify-car-scanner
-description: Drives the Car Scanner Android app (app/, Compose) on a throwaway emulator with its simulated demo cars, and captures screenshots, screen texts, trip CSVs and settings as proof. Use to verify a change to the app, or to an obd-* library module the app uses, in the running app, or to reproduce a bug a user sees on a screen. No car, OBD adapter or phone needed.
+description: Drives the Car Scanner Android app (apps/android/app/, Compose) on a throwaway emulator with its simulated demo cars, and captures screenshots, screen texts, trip CSVs and settings as proof. Use to verify a change to the app, or to an obd-* library module the app uses, in the running app, or to reproduce a bug a user sees on a screen. No car, OBD adapter or phone needed.
 ---
 
 # Verify Car Scanner
@@ -92,7 +92,7 @@ To check quickly that nothing else broke, run the repository's own walk through 
 
 ```shell
 eval "$(drive env)"
-bash .github/scripts/test-screens.sh screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
+bash .github/scripts/test-screens.sh apps/android/screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
 drive start                                # it changed the app's process: tell the script
 ```
 

@@ -47,15 +47,15 @@ You don't need a car or an adapter: the Connect screen has demo adapters backed 
 ## Making a change
 
 - **Branch** from `main`, named after the change: `feat/...`, `fix/...`, `docs/...`, `chore/...`.
-- **Keep `obd/` independent of `app/`.** The library must never depend on the app. `obd-core` is
+- **Keep `libs/obd-kotlin/` independent of `apps/`.** The library must never depend on an app. `obd-core` is
   Kotlin Multiplatform: no `java.*` or Android APIs in its common code.
 - **Add tests** for behaviour changes. Parser and decoder changes need unit tests; protocol
   behaviour can usually be tested against `SimulatedElm327`. If you fix a clone-adapter quirk,
   add a test with the adapter's actual reply.
-- **Public API changes** in `obd/` fail `checkKotlinAbi`. If the change is intended, run
-  `./gradlew updateKotlinAbi` and commit the updated `obd/*/api/*.api` file with your change.
+- **Public API changes** in `libs/obd-kotlin/` fail `checkKotlinAbi`. If the change is intended, run
+  `./gradlew updateKotlinAbi` and commit the updated `libs/obd-kotlin/*/api/*.api` file with your change.
   Avoid breaking changes unless they were agreed in an issue.
-- **Document** new public library API with KDoc, and update `obd/README.md` when behaviour users
+- **Document** new public library API with KDoc, and update `libs/obd-kotlin/README.md` when behaviour users
   rely on changes.
 - **Style**: follow the existing code and the official Kotlin code style
   (`kotlin.code.style=official`). Comments explain why, not what.
@@ -64,8 +64,8 @@ You don't need a car or an adapter: the Connect screen has demo adapters backed 
 - **Safety**: anything that changes the car's state (clearing codes, mode 08, UDS writes, routines,
   resets, security access) must stay behind the library's write guard and must ask the user in the
   app.
-- **Text in the app** goes in `app/src/main/res/values*/strings_<area>.xml`, in English, French and
-  Arabic (see [Translations](#translations)).
+- **Text in the app** goes in `apps/android/app/src/main/res/values*/strings_<area>.xml`, in
+  English, French and Arabic (see [Translations](#translations)).
 
 ## Translations
 
@@ -117,7 +117,7 @@ Don't bump versions in your pull request; that is done when changes are merged a
 - Say how you tested it: unit tests, simulator, or a real car and adapter (which ones).
 - CI must pass: `./gradlew check`, the app build, and the tests of the release build on emulators, which go
   through its tabs with the demo car. They find things by their English texts: if you change one of
-  those, `screen-tests/` may need the same change.
+  those, `apps/android/screen-tests/` may need the same change.
 - Keep pull requests focused. Unrelated clean-ups go in a separate pull request.
 
 ## Releasing the app (maintainers)
@@ -149,7 +149,7 @@ by hand. To run the same tests on an emulator or a phone connected to your compu
 ```shell
 ./gradlew :screen-tests:assembleDebug
 bash .github/scripts/start-app.sh <app.apk>
-bash .github/scripts/test-screens.sh screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
+bash .github/scripts/test-screens.sh apps/android/screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
 ```
 
 They leave the app in English, with a short trip of the demo car.
@@ -190,7 +190,7 @@ The library (`obd-core`, `obd-android`, `obd-simulator`, `obd-signalsets`) is re
 on Maven Central: Central's free tier allows too few releases a month.) Pushing a tag starts it:
 
 1. On `main`, set `OBD_VERSION` in `gradle.properties` to the release version (no `-SNAPSHOT`) and
-   update the version in `obd/README.md`.
+   update the version in `libs/obd-kotlin/README.md`.
 2. Tag that commit and push the tag:
 
    ```shell

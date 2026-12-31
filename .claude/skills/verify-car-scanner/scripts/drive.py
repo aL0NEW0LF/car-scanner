@@ -20,8 +20,8 @@ import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[4]
 APP = "io.github.al0new0lf.carscanner"
-DEBUG_APK = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
-TESTS_APK = ROOT / "screen-tests/build/outputs/apk/debug/screen-tests-debug.apk"
+DEBUG_APK = ROOT / "apps/android/app/build/outputs/apk/debug/app-debug.apk"
+TESTS_APK = ROOT / "apps/android/screen-tests/build/outputs/apk/debug/screen-tests-debug.apk"
 BUILD_STAMP = ROOT / "build/verify/build.json"
 TABS = ["Connect", "Live", "Codes", "Modules", "Check", "Car data", "Trips", "Console"]
 WINDOWS = os.name == "nt"
