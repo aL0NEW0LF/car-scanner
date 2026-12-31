@@ -1,5 +1,5 @@
 export const SITE_URL = 'https://obd.fakhreeddine.dev';
-export const REPO_URL = 'https://github.com/aL0NEW0LF/obd-kotlin';
+export const REPO_URL = 'https://github.com/aL0NEW0LF/car-scanner';
 
 export const site = {
 	name: 'Car Scanner',

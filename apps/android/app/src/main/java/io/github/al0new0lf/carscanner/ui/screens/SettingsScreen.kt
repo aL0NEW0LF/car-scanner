@@ -53,7 +53,7 @@ import io.github.al0new0lf.carscanner.ui.fileSize
 import io.github.al0new0lf.carscanner.ui.languageName
 import java.util.Locale
 
-private const val SOURCE_URL = "https://github.com/aL0NEW0LF/obd-kotlin"
+private const val SOURCE_URL = "https://github.com/aL0NEW0LF/car-scanner"
 private const val OBDB_URL = "https://github.com/OBDb"
 
 @Composable

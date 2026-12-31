@@ -51,7 +51,7 @@ subprojects {
                 // Read late: the module script sets its description after applying the plugin.
                 description.set(provider { project.description })
                 inceptionYear.set("2026")
-                url.set("https://github.com/aL0NEW0LF/obd-kotlin")
+                url.set("https://github.com/aL0NEW0LF/car-scanner")
                 licenses {
                     license {
                         name.set("The Apache License, Version 2.0")
@@ -67,13 +67,13 @@ subprojects {
                     }
                 }
                 scm {
-                    url.set("https://github.com/aL0NEW0LF/obd-kotlin")
-                    connection.set("scm:git:https://github.com/aL0NEW0LF/obd-kotlin.git")
-                    developerConnection.set("scm:git:ssh://git@github.com/aL0NEW0LF/obd-kotlin.git")
+                    url.set("https://github.com/aL0NEW0LF/car-scanner")
+                    connection.set("scm:git:https://github.com/aL0NEW0LF/car-scanner.git")
+                    developerConnection.set("scm:git:ssh://git@github.com/aL0NEW0LF/car-scanner.git")
                 }
                 issueManagement {
                     system.set("GitHub Issues")
-                    url.set("https://github.com/aL0NEW0LF/obd-kotlin/issues")
+                    url.set("https://github.com/aL0NEW0LF/car-scanner/issues")
                 }
             }
         }

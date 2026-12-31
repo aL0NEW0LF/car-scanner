@@ -21,8 +21,12 @@ library it is built on (`libs/obd-kotlin/`), for ELM327-compatible adapters over
 and Bluetooth LE. The library is published as `io.github.al0new0lf.obd` (version in
 `gradle.properties`, `OBD_VERSION`) to a Maven repository on GitHub Pages
 (`https://obd.fakhreeddine.dev/maven`, files on the `maven-repo` branch), not Maven
-Central: Central's free tier allows too few releases a month, so only `0.2.0` is there. Its public
-repo/docs live under the name `obd-kotlin`.
+Central: Central's free tier allows too few releases a month, so only `0.2.0` is there.
+
+This repository was called `obd-kotlin` until 2026-12-31. Never create another one with that name: GitHub's redirects
+from the old links, which installed apps still have, would stop. The old Maven address
+(`https://al0new0lf.github.io/obd-kotlin/maven`) is served by a copy in the repository `aL0NEW0LF.github.io`, with the
+versions up to `0.10.1`.
 
 ## Commands
 

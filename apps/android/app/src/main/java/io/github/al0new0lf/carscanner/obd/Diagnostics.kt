@@ -6,7 +6,7 @@ import io.github.al0new0lf.obd.AdapterIdentity
 import java.net.URLEncoder
 
 /** The adapter report issue form, `.github/ISSUE_TEMPLATE/adapter_report.yml`. */
-const val ADAPTER_REPORT_FORM = "https://github.com/aL0NEW0LF/obd-kotlin/issues/new?template=adapter_report.yml"
+const val ADAPTER_REPORT_FORM = "https://github.com/aL0NEW0LF/car-scanner/issues/new?template=adapter_report.yml"
 
 /** How a connection attempt went, as far as an adapter report needs to know. */
 sealed interface SessionOutcome {

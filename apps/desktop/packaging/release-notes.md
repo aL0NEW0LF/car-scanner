@@ -11,6 +11,6 @@ Settings > Privacy & Security and choose *Open Anyway* (needed once).
 signing for open-source projects for its Windows builds (free code signing provided by
 [SignPath.io](https://about.signpath.io), certificate by SignPath Foundation). Until the
 project is approved, Windows builds are unsigned. Details:
-[code signing policy](https://github.com/aL0NEW0LF/obd-kotlin/tree/main/apps/desktop#code-signing-policy).
+[code signing policy](https://github.com/aL0NEW0LF/car-scanner/tree/main/apps/desktop#code-signing-policy).
 
 Third-party licenses: `THIRD_PARTY_LICENSES.html` in each archive.

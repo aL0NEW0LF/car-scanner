@@ -2,4 +2,4 @@
 //! quirks of cheap clone adapters.
 //!
 //! Work in progress: nothing is implemented yet. See the
-//! [repository](https://github.com/aL0NEW0LF/obd-kotlin) for the plan.
+//! [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.

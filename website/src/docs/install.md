@@ -2,7 +2,7 @@ You need a phone with Android 12 or later, and an ELM327-compatible adapter that
 
 ## Install the app
 
-1. On your phone, open the [latest release](https://github.com/aL0NEW0LF/obd-kotlin/releases/latest) and download `carscanner-X.Y.Z.apk`.
+1. On your phone, open the [latest release](https://github.com/aL0NEW0LF/car-scanner/releases/latest) and download `carscanner-X.Y.Z.apk`.
 2. Open the file. Android asks you to allow installs from your browser or file manager first.
 3. Open **Car Scanner**.
 
