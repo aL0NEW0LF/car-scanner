@@ -23,7 +23,7 @@ dependencies {
 
 dokka {
     moduleName.set("OBD library")
-    // Shown in the header of the site (published at https://al0new0lf.github.io/obd-kotlin/).
+    // Shown in the header of the site (published at https://obd.fakhreeddine.dev/kotlin/api/).
     moduleVersion.set(providers.gradleProperty("OBD_VERSION"))
 }
 
@@ -44,7 +44,7 @@ subprojects {
     }
 
     // Releases go to a static Maven repository served from GitHub Pages
-    // (https://al0new0lf.github.io/obd-kotlin/maven), not to Maven Central: Central's free tier
+    // (https://obd.fakhreeddine.dev/maven), not to Maven Central: Central's free tier
     // allows only a few releases a month. Its files live on the `maven-repo` branch; release.yml
     // checks that branch out and passes its path as `obdMavenRepo`, so Gradle adds the new version
     // next to the old ones and updates maven-metadata.xml. Without the property the repository is
