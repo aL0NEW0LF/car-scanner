@@ -169,6 +169,13 @@ pub(crate) fn announces_answer(lines: &[String], bus: Bus, headers: bool) -> boo
 }
 
 /// Whether `lines` hold the first frame of a longer message.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "used by requests to one module, which aren't ported yet"
+    )
+)]
 pub(crate) fn has_first_frame(
     lines: &[String],
     bus: Bus,

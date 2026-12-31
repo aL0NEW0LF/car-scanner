@@ -24,6 +24,12 @@ const MAX_ANNOUNCED_WAITS: usize = 5;
 /// Not a CR: that would make an idle adapter repeat its last command.
 const INTERRUPT: &str = " ";
 
+/// How long to wait for a sign of life when connecting. Most busy adapters stop within this. It
+/// is short because every connection pays for it: what comes later is recognised by the
+/// set-up.
+const QUIET: Duration = Duration::from_millis(150);
+const SETTLE_LIMIT: Duration = Duration::from_secs(2);
+
 /// Longer timeouts are cut to this one, so that adding one to a time can't overflow.
 const MAX_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -129,10 +135,42 @@ impl Elm327 {
         let result = link
             .exchange(command, timeout, announces_answer, &self.closed)
             .await;
+        self.let_go_if_closed(&mut link);
+        result
+    }
+
+    /// Called when a reply turned out to belong to another request: a late reply may still be on
+    /// its way, so it is swallowed before the next command.
+    pub(crate) async fn mark_desynchronised(&self) {
+        self.link.lock().await.desynchronised = true;
+    }
+
+    /// Stops what the adapter may still be doing for an earlier connection, whose replies this
+    /// driver doesn't know of, and drops what it has to say about that. An idle adapter costs
+    /// [`QUIET`] and does nothing.
+    pub(crate) async fn settle(&self) -> Result<(), ObdError> {
+        let mut link = self.link.lock().await;
+        let result = link.settle(&self.closed).await;
+        self.let_go_if_closed(&mut link);
+        result
+    }
+
+    /// The next reply without sending anything, for when the last one was the reply to something
+    /// earlier. `None` if none is complete within `timeout`.
+    pub(crate) async fn next_reply(
+        &self,
+        timeout: Duration,
+    ) -> Result<Option<Vec<String>>, ObdError> {
+        let mut link = self.link.lock().await;
+        let result = link.next_reply(timeout, &self.closed).await;
+        self.let_go_if_closed(&mut link);
+        result
+    }
+
+    fn let_go_if_closed(&self, link: &mut Link) {
         if self.closed.is_set() {
             link.transport = None;
         }
-        result
     }
 }
 
@@ -247,16 +285,7 @@ impl Link {
     /// Gets the adapter ready for a command: finishes the last one, if its future was
     /// dropped, and gets back in step after a timeout.
     async fn recover(&mut self, closed: &Closed) -> Result<(), ObdError> {
-        match &self.sending {
-            // None of it left, so the adapter knows nothing of it.
-            Some(sending) if sending.written == 0 => self.sending = None,
-            // Part of a command would be taken for the start of the next one.
-            Some(_) => self.finish_sending(closed).await?,
-            None => {}
-        }
-        if self.awaiting.is_some() {
-            self.finish_reply(&mut String::new(), closed).await?;
-        }
+        self.finish_last(closed).await?;
         if self.desynchronised {
             // Swallow the late reply to the command that timed out, if it comes.
             let wait = self.deadline(RESYNC_WAIT)?;
@@ -266,17 +295,75 @@ impl Link {
             {
                 // A busy adapter now stops and shows its prompt; an idle one ignores
                 // this, and stays silent.
-                self.sending = Some(Sending {
-                    bytes: INTERRUPT.into(),
-                    written: 0,
-                    timeout: None,
-                });
-                self.finish_sending(closed).await?;
+                self.interrupt(closed).await?;
                 let wait = self.deadline(INTERRUPT_WAIT)?;
                 self.read_until_prompt(&mut String::new(), wait, closed)
                     .await?;
             }
             self.desynchronised = false;
+        }
+        Ok(())
+    }
+
+    async fn settle(&mut self, closed: &Closed) -> Result<(), ObdError> {
+        self.finish_last(closed).await?;
+        // If this future is dropped, the next command gets back in step first.
+        let was_desynchronised = std::mem::replace(&mut self.desynchronised, true);
+        self.interrupt(closed).await?;
+        let limit = self.deadline(SETTLE_LIMIT)?;
+        let mut buffer = [0; 512];
+        loop {
+            let quiet = self.deadline(QUIET)?.min(limit);
+            if self.read_some(&mut buffer, quiet, closed).await?.is_none() {
+                self.desynchronised = was_desynchronised;
+                return Ok(());
+            }
+        }
+    }
+
+    async fn next_reply(
+        &mut self,
+        timeout: Duration,
+        closed: &Closed,
+    ) -> Result<Option<Vec<String>>, ObdError> {
+        self.finish_last(closed).await?;
+        let deadline = self.deadline(timeout)?;
+        // If this future is dropped, the next command reads the rest.
+        self.awaiting = Some(deadline);
+        let mut received = String::new();
+        let complete = self
+            .read_until_prompt(&mut received, deadline, closed)
+            .await?;
+        self.awaiting = None;
+        if complete {
+            return Ok(Some(reply_lines(&received, "")));
+        }
+        if !received.is_empty() {
+            self.desynchronised = true; // the rest may still come
+        }
+        Ok(None)
+    }
+
+    async fn interrupt(&mut self, closed: &Closed) -> Result<(), ObdError> {
+        self.sending = Some(Sending {
+            bytes: INTERRUPT.into(),
+            written: 0,
+            timeout: None,
+        });
+        self.finish_sending(closed).await
+    }
+
+    /// Finishes the last command, if its future was dropped.
+    async fn finish_last(&mut self, closed: &Closed) -> Result<(), ObdError> {
+        match &self.sending {
+            // None of it left, so the adapter knows nothing of it.
+            Some(sending) if sending.written == 0 => self.sending = None,
+            // Part of a command would be taken for the start of the next one.
+            Some(_) => self.finish_sending(closed).await?,
+            None => {}
+        }
+        if self.awaiting.is_some() {
+            self.finish_reply(&mut String::new(), closed).await?;
         }
         Ok(())
     }
@@ -335,10 +422,8 @@ impl Link {
         closed: &Closed,
     ) -> Result<bool, ObdError> {
         let mut buffer = [0; 512];
-        let mut timer = None;
         loop {
-            let read = poll_fn(|cx| self.poll_read(cx, &mut buffer, deadline, &mut timer, closed));
-            let Some(count) = read.await? else {
+            let Some(count) = self.read_some(&mut buffer, deadline, closed).await? else {
                 return Ok(false);
             };
             for &byte in &buffer[..count] {
@@ -351,7 +436,17 @@ impl Link {
         }
     }
 
-    /// Reads at least one byte; `None` if none came by `deadline`.
+    /// Reads at least one byte and returns how many; `None` if none came by `deadline`.
+    async fn read_some(
+        &mut self,
+        buffer: &mut [u8],
+        deadline: Instant,
+        closed: &Closed,
+    ) -> Result<Option<usize>, ObdError> {
+        let mut timer = None;
+        poll_fn(|cx| self.poll_read(cx, buffer, deadline, &mut timer, closed)).await
+    }
+
     fn poll_read(
         &mut self,
         cx: &mut Context<'_>,
