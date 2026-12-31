@@ -10,7 +10,7 @@
 	import FloatingTile from '../floating-tile.svelte';
 	import GithubIcon from '../icons/github.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { REPO_URL, site } from '#lib/data/site.js';
+	import { REPO_URL } from '#lib/data/site.js';
 
 	const tiles = [
 		{ name: 'gauge', Icon: GaugeIcon, colour: 'text-azure' },
@@ -34,7 +34,7 @@
 		</p>
 
 		<div class="actions">
-			<Button href={site.downloadUrl} size="lg"><DownloadIcon />Download for Android</Button>
+			<Button href="/download/" size="lg"><DownloadIcon />Download for Android</Button>
 			<Button href={REPO_URL} variant="outline" size="lg"><GithubIcon />Source code</Button>
 		</div>
 		<p class="mt-4 text-sm text-muted-foreground">

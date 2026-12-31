@@ -4,8 +4,10 @@
 	import Tile from './tile.svelte';
 
 	const links = [
+		{ label: 'Docs', href: '/docs/' },
+		{ label: 'Kotlin library', href: '/docs/kotlin/' },
+		{ label: 'Privacy', href: '/privacy/' },
 		{ label: 'Source code', href: REPO_URL },
-		{ label: 'Kotlin library', href: `${REPO_URL}/tree/main/libs/obd-kotlin` },
 		{ label: 'Roadmap', href: `${REPO_URL}/blob/main/ROADMAP.md` },
 		{ label: 'Report a problem', href: `${REPO_URL}/issues/new/choose` }
 	];

@@ -36,7 +36,15 @@
 				</li>
 				<li>
 					<a
-						href={site.downloadUrl}
+						href="/docs/"
+						class="block rounded-sm px-2.5 py-2 transition-colors hover:text-foreground"
+					>
+						Docs
+					</a>
+				</li>
+				<li class="max-[26rem]:hidden">
+					<a
+						href="/download/"
 						class="block rounded-sm px-2.5 py-2 transition-colors hover:text-foreground"
 					>
 						Download
@@ -47,7 +55,7 @@
 						href={REPO_URL}
 						class="flex items-center gap-1.5 rounded-sm py-2 pl-2.5 font-medium text-foreground"
 					>
-						<GithubIcon class="size-4" /><span class="max-[22rem]:sr-only">GitHub</span>
+						<GithubIcon class="size-4" /><span class="max-[26rem]:sr-only">GitHub</span>
 					</a>
 				</li>
 			</ul>

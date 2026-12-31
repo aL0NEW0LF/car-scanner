@@ -154,3 +154,11 @@
 	letter-spacing: -0.045em;
 	text-wrap: balance;
 }
+
+/* The docs use more of the screen than the other pages: they have a column on each side. */
+@utility docs-width {
+	padding-inline: max(1.25rem, (100% - 81rem) / 2);
+	@media (width >= 48rem) {
+		padding-inline: max(2rem, (100% - 81rem) / 2);
+	}
+}

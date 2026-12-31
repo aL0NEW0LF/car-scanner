@@ -2,8 +2,6 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import inter from '#lib/assets/fonts/inter-latin-wght-normal.woff2';
-	import SiteFooter from '#lib/components/site-footer.svelte';
-	import SiteHeader from '#lib/components/site-header.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -17,9 +15,4 @@
 	<link rel="preload" href={inter} as="font" type="font/woff2" crossorigin="anonymous" />
 </svelte:head>
 
-<!-- Clips the tiles of the home page, which can stand partly past the right edge. -->
-<div class="flex min-h-dvh flex-col overflow-x-clip">
-	<SiteHeader />
-	<main class="flex-1">{@render children()}</main>
-	<SiteFooter />
-</div>
+{@render children()}
