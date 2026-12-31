@@ -51,7 +51,7 @@ The app toolchain is pinned in `rust-toolchain.toml`. Linux needs `apps/desktop/
 Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names, so read the Kotlin file first. Done:
 `Elm327.kt`, `ObdTransport.kt`, `WifiConnector.kt`, `FrameParser.kt`, `AdapterSetup.kt`, `Pids.kt` (`pid.rs`),
 `ObdOptions.kt`, the simulator (`libs/obd-kotlin/simulator`) as the module `simulator`, and of `ObdClient.kt` and
-`EveryEcu.kt` (`client.rs`, `ecus.rs`) connecting, live values, fault codes (`client/trouble_codes.rs`), freeze frame,
+`EveryEcu.kt` (`client.rs`, `ecus.rs`) connecting, live values, reading and clearing fault codes (`client/trouble_codes.rs`), freeze frame,
 readiness, requests and the write guard; `Readiness.kt`, `DtcDescriptions.kt` (`dtc.rs`), `ModuleAddressing.kt`
 (`module_address.rs`), and `DiagnosticModule.kt` (`module.rs`) without identification and fault codes. The Kotlin
 tests are the specification: port them with the code.
@@ -75,11 +75,12 @@ What differs on purpose:
 - `Pointer` (`client/target.rs`) knows where the adapter sends requests and which settings must be taken back. As with
   `Link`, **it must be up to date before each `await`**: a setting counts as made before it is sent, and as taken back
   only once the adapter confirmed it. Otherwise a dropped future could send the next request to the wrong module.
+- **A clear is sent once**, also when its future is dropped or its answers are lost: never put it through
+  `ask_every_ecu`, which asks again.
 - The adapter's version is also taken from a banner that comes late, among the settings. If the engine isn't found and
   the adapter can't show addresses, the list of every ECU counts, not only the first.
 - A fault code is a type, `Dtc`, which knows its description and system. The texts are Kotlin's: when one changes, change
   the other. `pending_known` isn't stored, it follows from `missing`, and a refusal's code is in `MissingReason`.
-- `KnownEcus` has no `withoutLists` yet: only clearing codes needs it.
 - `Debug` of `AdapterInfo` masks the VIN.
 - Nothing panics on what an adapter sends: a reply that can't be read is reported as damaged.
 

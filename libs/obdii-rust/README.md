@@ -1,7 +1,7 @@
 # obdii
 
-> Work in progress: it reads live values, fault codes, the freeze frame and the self-tests, and sends requests of your own,
-> but can't clear codes yet. Tested with simulated and scripted adapters only, not on a real car.
+> Work in progress: it covers the standard OBD-II functions (see [Planned](#planned) for what is still missing), but was
+> tested with simulated and scripted adapters only, not on a real car.
 
 A Rust library for talking to cars through ELM327-compatible OBD-II adapters (USB, Bluetooth,
 Wi-Fi), built for the quirks of cheap clone adapters. It is a port of the
@@ -15,12 +15,13 @@ dependency on the app and can be used on its own.
   values. Up to 6 values share a request on CAN. One lost reply doesn't hide a value or the VIN.
 - Fault codes: stored, pending and permanent (modes 03, 07 and 0A), from every ECU, with offline descriptions of the
   common generic ones. An ECU that doesn't answer is reported, never taken for one without codes.
+- Clearing the fault codes (mode 04), if you allow it. Every ECU that keeps codes has to confirm it.
 - Freeze frame (mode 02): the values that the car saved with a fault code.
 - Readiness: whether the check-engine light is on, which self-tests have run, and the distance since the codes were
   cleared.
 - Requests of your own: `request` asks every ECU, `module` one of them (engine, gearbox, ABS…) with UDS, at 11-bit,
   29-bit and extended addresses, and `send_raw` sends a command as typed, for a console.
-- A write guard for all of those: what could change something in the car is refused, unless you allow it (see
+- A write guard for all of this: what could change something in the car is refused, unless you allow it (see
   [Safety](#safety)).
 - `PidSpec`: what the library can decode, 40 of the standard values (mode 01), with their names and units.
 - `Elm327`: the driver below it. It sends one command at a time and stays in step, after a timeout and when a future
@@ -67,6 +68,32 @@ if !codes.stored_known() {
 
 An empty list only means "no codes" if nothing is `missing` from it. If the car doesn't answer at all, that is an error.
 Codes that each car maker defines (`P1…`) have no description, only the system they belong to.
+
+### Clearing fault codes
+
+This changes something in the car, so it has to be allowed, and **the user should be asked first**. It also erases the
+freeze frame, and the self-tests that an inspection looks at start over, which can take days of driving.
+
+```rust
+use obdii::{ObdClient, ObdError, ObdOptions};
+
+let mut options = ObdOptions::default();
+options.allow_writes = true;
+let client = ObdClient::with_options(transport, options);
+client.connect().await?;
+
+match client.clear_trouble_codes().await {
+    Ok(()) => println!("Cleared"),
+    Err(error @ ObdError::NegativeResponse { .. }) => {
+        println!("Nothing was cleared: {error}"); // Often because the engine is running.
+    }
+    Err(error @ ObdError::IncompleteClear { .. }) => println!("Not every ECU did it: {error}"),
+    Err(error) => println!("It may have worked, read the codes again: {error}"),
+}
+```
+
+It is sent once and never repeated, whatever happens to the answers. A fault that is still there comes back, so read the
+codes again afterwards in any case.
 
 ### Freeze frame and readiness
 
@@ -141,8 +168,7 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 
 ## Planned
 
-- Fault codes of single modules, detailed test results (mode 06).
-- Clearing fault codes, behind the write guard.
+- Fault codes and identification of single modules, detailed test results (mode 06).
 - More transports: serial (USB and Bluetooth COM ports), Bluetooth LE.
 - Session recording and replay.
 

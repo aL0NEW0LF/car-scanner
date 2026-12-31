@@ -256,7 +256,7 @@ pub(super) const NONE_IN_BOTH: Lines = (
     "0101",
     &["7E8 06 41 01 00 07 65 04", "7E9 06 41 01 00 00 00 00"],
 );
-const NO_STORED: Lines = ("03", &["7E8 02 43 00", "7E9 02 43 00"]);
+pub(super) const NO_STORED: Lines = ("03", &["7E8 02 43 00", "7E9 02 43 00"]);
 const NO_PENDING: Lines = ("07", &["7E8 02 47 00", "7E9 02 47 00"]);
 const NO_PERMANENT: Lines = ("0A", &["7E8 02 4A 00", "7E9 02 4A 00"]);
 const THREE_CODES: Lines = (
@@ -268,17 +268,26 @@ const THREE_CODES: Lines = (
     ],
 );
 
-const K_LINE_ECUS: [&str; 2] = [
+pub(super) const K_LINE_ECUS: [&str; 2] = [
     "86 F1 10 41 00 BE 3E B8 10 00",
     "86 F1 18 41 00 98 18 00 00 00",
 ];
 
 /// A connected car whose ECUs answer 0100 with `ecus`, on the adapter's protocol number.
 pub(super) fn car_on(protocol: &str, ecus: &[&str], adapter: Adapter) -> (ObdClient, Log) {
+    car_with(protocol, ecus, adapter, ObdOptions::default())
+}
+
+pub(super) fn car_with(
+    protocol: &str,
+    ecus: &[&str],
+    adapter: Adapter,
+    options: ObdOptions,
+) -> (ObdClient, Log) {
     let (client, log) = adapter
         .with("0100", ecus)
         .first("ATDPN", &[Some(&[protocol])])
-        .client();
+        .client_with(options);
     block_on(client.connect()).unwrap();
     log.clear();
     (client, log)
@@ -551,8 +560,12 @@ fn on_29_bit_can_too() {
 
 /// An adapter that can't show who answers, with two ECUs.
 pub(super) fn without_headers(adapter: Adapter) -> ObdClient {
+    without_headers_with(adapter, ObdOptions::default())
+}
+
+pub(super) fn without_headers_with(adapter: Adapter, options: ObdOptions) -> ObdClient {
     let ecus = ["41 00 BE 3E B8 10", "41 00 98 18 00 00"];
-    car_on("6", &ecus, adapter.with("ATH1", &["?"])).0
+    car_with("6", &ecus, adapter.with("ATH1", &["?"]), options).0
 }
 
 /// The number of answers and of codes still tell.

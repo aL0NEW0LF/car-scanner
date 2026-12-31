@@ -3,7 +3,7 @@ use std::fmt;
 use std::io;
 
 use crate::frame_parser::Bus;
-use crate::{ModuleAddress, ObdProtocol};
+use crate::{MissingAnswer, ModuleAddress, ObdProtocol};
 
 /// Every error reported by this library.
 ///
@@ -56,6 +56,15 @@ pub enum ObdError {
         service: u8,
         /// Why it was refused, e.g. 0x11 for "service not supported".
         code: u8,
+    },
+    /// [`ObdClient::clear_trouble_codes`](crate::ObdClient::clear_trouble_codes) didn't reach
+    /// every ECU that keeps fault codes.
+    IncompleteClear {
+        /// The addresses of those that confirmed it. If there are none, at least one refused
+        /// while the answer of another got lost.
+        cleared: Vec<String>,
+        /// Those that refused, or may not have done it.
+        missing: Vec<MissingAnswer>,
     },
     /// The adapter doesn't know a command that only some kinds of [`ModuleAddress`] need,
     /// for example `ATCEA` for extended addresses. The request wasn't sent. Modules at
@@ -160,6 +169,26 @@ impl fmt::Display for ObdError {
                     "the ECU refused service {service:02X}: {reason} ({code:02X})"
                 )
             }
+            Self::IncompleteClear { cleared, missing } => {
+                let or_unknown = |ecu: &str| match ecu {
+                    "" => "an unknown ECU".to_owned(),
+                    ecu => ecu.to_owned(),
+                };
+                let cleared: Vec<_> = cleared.iter().map(|ecu| or_unknown(ecu)).collect();
+                let cleared = if cleared.is_empty() {
+                    "none".to_owned()
+                } else {
+                    cleared.join(", ")
+                };
+                let missing: Vec<_> = (missing.iter())
+                    .map(|answer| format!("{} ({})", or_unknown(&answer.ecu), answer.reason))
+                    .collect();
+                write!(
+                    f,
+                    "fault codes cleared by {cleared}, not confirmed by {}",
+                    missing.join(", ")
+                )
+            }
             Self::EcuNotResponding { attempts } => {
                 f.write_str("the adapter answered but no ECU did; is the ignition on?")?;
                 // A protocol is tried twice, mostly with the same result.
@@ -181,7 +210,7 @@ impl fmt::Display for ObdError {
     }
 }
 
-fn describe_refusal(code: u8) -> &'static str {
+pub(crate) fn describe_refusal(code: u8) -> &'static str {
     match code {
         0x10 => "general reject",
         0x11 => "service not supported",
@@ -218,6 +247,32 @@ impl From<io::Error> for ObdError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::MissingReason;
+
+    #[test]
+    fn who_did_not_clear_is_told() {
+        let missing = |ecu: &str, reason| MissingAnswer::new(ecu, 0x04, reason);
+        let error = |cleared: &[&str], missing: &[MissingAnswer]| {
+            let cleared = cleared.iter().map(|&ecu| ecu.to_owned()).collect();
+            let missing = missing.to_vec();
+            ObdError::IncompleteClear { cleared, missing }.to_string()
+        };
+        assert_eq!(
+            error(
+                &["7E8", "7EA"],
+                &[
+                    missing("7E9", MissingReason::NoAnswer),
+                    missing("7EB", MissingReason::Refused { code: 0x22 })
+                ]
+            ),
+            "fault codes cleared by 7E8, 7EA, not confirmed by 7E9 (no answer), \
+             7EB (refused: conditions not correct (22))"
+        );
+        assert_eq!(
+            error(&[], &[missing("", MissingReason::Damaged)]),
+            "fault codes cleared by none, not confirmed by an unknown ECU (damaged answer)"
+        );
+    }
 
     #[test]
     fn a_silent_car_says_what_was_tried() {

@@ -1,4 +1,5 @@
 mod busy_adapter;
+mod clear_codes;
 mod freeze_frame;
 mod modules;
 mod readiness;
@@ -102,6 +103,13 @@ impl Adapter {
             Err(ObdError::EcuNotResponding { attempts }) => attempts,
             other => panic!("{other:?}"),
         }
+    }
+}
+
+fn allowed() -> ObdOptions {
+    ObdOptions {
+        allow_writes: true,
+        ..ObdOptions::default()
     }
 }
 
@@ -704,6 +712,7 @@ fn a_client_can_be_sent_and_shared() {
     check_send(client.connect());
     check_send(client.read_pids(&[0x0C]));
     check_send(client.read_trouble_codes());
+    check_send(client.clear_trouble_codes());
     check_send(client.read_freeze_frame(0));
     check_send(client.read_readiness());
 }

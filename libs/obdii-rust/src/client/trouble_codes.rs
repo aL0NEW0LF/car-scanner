@@ -1,7 +1,9 @@
-//! Fault codes from every ECU, and whose are missing.
+//! Fault codes of every ECU, and whose are missing: reading and clearing them.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
+use super::target::Target;
 use super::{Car, ObdClient, optional};
 use crate::ecus::{Answers, NO_SUCH_SERVICE, tidy};
 use crate::{Dtc, EcuResponse, MissingAnswer, MissingReason, ObdError, TroubleCodes};
@@ -9,6 +11,10 @@ use crate::{Dtc, EcuResponse, MissingAnswer, MissingReason, ObdError, TroubleCod
 pub(super) const STORED: [u8; 1] = [0x03];
 const PENDING: [u8; 1] = [0x07];
 const PERMANENT: [u8; 1] = [0x0A];
+const CLEAR: [u8; 1] = [0x04];
+
+/// Some ECUs take long to clear their codes, and it must not be sent again.
+const CLEAR_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The status since the codes were cleared, which has the number of stored codes.
 pub(super) const STATUS: [u8; 2] = [0x01, 0x01];
@@ -71,6 +77,85 @@ impl ObdClient {
         })
     }
 
+    /// Clears the fault codes, freeze frames and self-tests of every ECU (mode 04).
+    ///
+    /// **This changes something in the car**: ask the user first. The self-tests that an inspection
+    /// looks at start over, and can take days of driving to complete. It needs
+    /// [`ObdOptions::allow_writes`](crate::ObdOptions::allow_writes).
+    ///
+    /// ```
+    /// # use obdii::simulator::{DemoScenario, SimulatedElm327, SimulatedTime};
+    /// use obdii::{ObdClient, ObdOptions};
+    ///
+    /// # async_io::block_on(async {
+    /// # let car = SimulatedElm327::new(DemoScenario::IbizaRunning).with_time(SimulatedTime::new());
+    /// let mut options = ObdOptions::default();
+    /// options.allow_writes = true;
+    /// let client = ObdClient::with_options(car, options);
+    /// client.connect().await?;
+    /// client.clear_trouble_codes().await?;
+    /// // See what is left: a fault that is still there comes back.
+    /// let codes = client.read_trouble_codes().await?;
+    /// # assert!(codes.stored.is_empty() && codes.stored_known());
+    /// # Ok::<(), obdii::ObdError>(())
+    /// # }).unwrap();
+    /// ```
+    ///
+    /// It is sent once: an ECU that didn't confirm it isn't asked again.
+    ///
+    /// # Errors
+    ///
+    /// Nothing was cleared after
+    ///
+    /// - [`ObdError::WriteNotAllowed`]: it isn't allowed by the options, so it wasn't sent.
+    /// - [`ObdError::NegativeResponse`]: the car refused, for example because the engine is
+    ///   running.
+    ///
+    /// Only some of the ECUs that keep fault codes confirmed it after
+    ///
+    /// - [`ObdError::IncompleteClear`]. Or none did: one refused, and another's answer got lost.
+    ///
+    /// The codes may have been cleared all the same after the others, so
+    /// [read them](Self::read_trouble_codes) again:
+    ///
+    /// - [`ObdError::NoData`] if no ECU answered in time.
+    /// - [`ObdError::Adapter`], [`ObdError::Timeout`] or [`ObdError::ConnectionLost`] if the
+    ///   adapter or the link has a problem.
+    ///
+    /// The same goes for a future that is dropped before it is done.
+    pub async fn clear_trouble_codes(&self) -> Result<(), ObdError> {
+        let timeout = self.options.command_timeout.max(CLEAR_TIMEOUT);
+        let answers = self.exchange_with(Target::AllEcus, &CLEAR, timeout).await?;
+        let missing = {
+            let ecus = &self.car().ecus;
+            let must_clear = |ecu: &str| ecus.must_clear(ecu, &STORED, answers.count());
+            ecus.missing(&CLEAR, &answers, must_clear, must_clear)
+        };
+        let is_refused =
+            |answer: &MissingAnswer| matches!(answer.reason, MissingReason::Refused { .. });
+        match answers.failure {
+            // An error around the answers of all who had to confirm says nothing.
+            None if missing.iter().all(MissingAnswer::is_anyones) => return Ok(()),
+            None => {}
+            // One refused, but whoever didn't answer may have done it.
+            Some(ObdError::NegativeResponse { .. }) if !missing.iter().all(is_refused) => {}
+            Some(failure) => return Err(failure),
+        }
+        Err(ObdError::IncompleteClear {
+            cleared: (answers.positive.into_iter())
+                .map(|reply| reply.ecu)
+                .collect(),
+            missing,
+        })
+    }
+
+    /// The addresses of the ECUs that keep fault codes, as far as they have shown it since
+    /// connecting: each has to confirm a [clear](Self::clear_trouble_codes). Empty if the adapter
+    /// can't show addresses.
+    pub fn ecus_with_fault_codes(&self) -> Vec<String> {
+        self.car().ecus.to_clear(&STORED)
+    }
+
     async fn read_stored_codes(&self) -> Result<(Vec<Dtc>, Vec<MissingAnswer>), ObdError> {
         let mut answers = self.ask_every_ecu(&STORED).await?;
         let failure = answers.failure.take();
@@ -106,14 +191,16 @@ impl ObdClient {
             }
         }
 
-        let car = self.car();
+        let mut car = self.car();
+        for ecu in car.ecus.silent(&STORED, &answers) {
+            if !ecu.is_empty() && counts.get(&ecu) == Some(&0) {
+                car.ecus.see_without_list(ecu);
+            }
+        }
         let missing = car.missing_stored_codes(&answers, &counts);
         // An error in the reply doesn't matter if every ECU that is known listed all it counts.
-        let is_harmless = do_all_count
-            && !counts.is_empty()
-            && missing
-                .iter()
-                .all(|answer| *answer == MissingAnswer::unfinished(answer.service));
+        let is_harmless =
+            do_all_count && !counts.is_empty() && missing.iter().all(MissingAnswer::is_anyones);
         let missing = if is_harmless { vec![] } else { missing };
         Ok((car.codes_in(&answers), missing))
     }

@@ -133,6 +133,8 @@ pub(crate) struct KnownEcus {
     answered: BTreeMap<Vec<u8>, BTreeSet<String>>,
     /// The most positive answers there were to a request, also without addresses.
     most_answers: BTreeMap<Vec<u8>, usize>,
+    /// Those that count no stored codes and don't answer when asked to list them.
+    without_lists: BTreeSet<String>,
 }
 
 /// Requests are told apart by service and, if there is one, PID.
@@ -273,6 +275,28 @@ impl KnownEcus {
             }
         };
         self.answered_before(ecu, stored, count) || has_status()
+    }
+
+    /// Learns that `ecu` counts no stored codes, and didn't answer when asked to list them.
+    pub fn see_without_list(&mut self, ecu: String) {
+        self.without_lists.insert(ecu);
+    }
+
+    /// Whether `ecu` has to confirm a clear: it keeps fault codes, and isn't one that never says a
+    /// word about them. For `stored` and `count`, see [`has_fault_codes`](Self::has_fault_codes).
+    pub fn must_clear(&self, ecu: &str, stored: &[u8], count: usize) -> bool {
+        self.has_fault_codes(ecu, stored, count)
+            && (!self.without_lists.contains(ecu)
+                || self.main() == Some(ecu)
+                || self.answered_before(ecu, stored, 0))
+    }
+
+    /// The ECUs that have to confirm a clear, as far as is known.
+    pub fn to_clear(&self, stored: &[u8]) -> Vec<String> {
+        let ecus = self.pids.keys();
+        ecus.filter(|ecu| self.must_clear(ecu, stored, 0))
+            .cloned()
+            .collect()
     }
 
     /// What is missing from `answers`. Silence is also how an ECU says that it doesn't have the
