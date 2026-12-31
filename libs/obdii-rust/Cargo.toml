@@ -17,6 +17,10 @@ include = ["src/**/*.rs", "README.md", "LICENSE"]
 # This crate must never depend on the app (or on GPUI): it is released on its
 # own to crates.io, see apps/desktop/CONTRIBUTING.md.
 [dependencies]
+# Timers and sockets that work under any async runtime, and without one.
+async-io = "2.6"
+async-lock = "3.4"
+futures-io = "0.3"
 
 [lints.rust]
 # Every public item is documented (docs.rs is the library's documentation).
