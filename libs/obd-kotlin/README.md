@@ -25,7 +25,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://al0new0lf.github.io/obd-kotlin/maven") {
+        maven("https://obd.fakhreeddine.dev/maven") {
             content { includeGroup("io.github.al0new0lf.obd") }
         }
     }
@@ -42,7 +42,11 @@ dependencies {
 }
 ```
 
+The repository's older address, `https://al0new0lf.github.io/obd-kotlin/maven`, still works.
+
 The artifacts are signed with the maintainer's GPG key (`.asc` files next to each artifact).
+
+Every public type and function is described in the [API reference](https://obd.fakhreeddine.dev/docs/kotlin/api/).
 
 ## Quick start
 
@@ -66,6 +70,8 @@ ObdClient(transport).use { client ->
 }
 ```
 
+#### When the car or an ECU doesn't answer
+
 A car that doesn't answer isn't reported as a car without codes: `readTroubleCodes()` throws
 `NoDataException` (e.g. the ignition was turned off), or `NegativeResponseException` if the car refuses,
 unless its own count (PID 01) says that there are none. An adapter error or a timeout there throws too.
@@ -81,6 +87,8 @@ a service, or count no stored codes (PID 01), aren't missing. `clearTroubleCodes
 `IncompleteClearException` if only some of the ECUs confirmed it. Only `NegativeResponseException` means that the
 car refused: after a `NoDataException`, an adapter error, a timeout or a lost connection, the codes may have been
 cleared with only the answer lost, so read them again instead of telling a user that nothing happened.
+
+#### Self-test results
 
 `readMonitorTests()` returns null for a car that doesn't report its test results, and for any car
 before CAN, where the layout was up to the car maker. Each `MonitorTest` has a `status` (`Passed`,
@@ -158,6 +166,8 @@ val raw = abs.readIdentifier(0xF187)   // any data identifier; abs.request(...) 
 abs.clearFaultCodes()                  // needs ObdOptions(allowWrites = true)
 ```
 
+#### Module addresses
+
 How modules are addressed depends on the make:
 
 ```kotlin
@@ -174,6 +184,8 @@ there are for replies of up to 6 bytes: asking for the rest of a longer one coul
 use no such addresses, so it throws `LongReplyException`. None of the last three kinds has been tried on a real car
 yet; replies recorded by OBDb contributors decode correctly.
 
+#### Scanning for modules
+
 To find out which modules answer, scan a list of address pairs. By default only those of emission-related
 ECUs are tried (`client.obdModules`): on 11-bit CAN the 8 pairs ISO 15765-4 reserves for them (7E0 / 7E8 to
 7E7 / 7EF), on 29-bit CAN the ECUs that answered in `connect()`. Other modules need
@@ -188,6 +200,8 @@ Where `faultCodes` is null, `faultCodesError` says why, and `faultCodesReadFaile
 have worked (a timeout, a reply cut short, "busy"), so there may be codes. If it is false, the module doesn't report
 them this way, as many engines don't.
 
+#### When nothing answers
+
 An address that doesn't answer is asked twice. To know why it was left out, use
 `scanModulesWithReport`: its `unanswered` list has the error of each attempt, so `NO DATA` (nothing
 replied) can be told from a timeout (the adapter didn't finish its reply) or a bus error. `NO DATA`
@@ -196,6 +210,8 @@ doesn't prove the module is missing: it may use another address or sit behind a 
 In the same way, when `connect()` gets no answer from the car, `EcuNotRespondingException.attempts`
 lists each protocol tried and its error, such as `BUS INIT: ...ERROR`. An adapter that doesn't answer
 at all is an `ObdTimeoutException` instead, after about 18 seconds.
+
+#### Together with live data
 
 Module requests can run while live data is polled: the client points the adapter at the module
 (`AT SH`, `AT CRA`, and custom flow control for address pairs that aren't the standard's) and back at all
@@ -222,6 +238,8 @@ for (command in signalSet.commandsFor(modelYear = 2012)) {
 }
 ```
 
+#### What is decoded and sent
+
 Decoding follows the OBDb's rules (bit offset and length, byte order, sign, scaling, limits, values
 marked unavailable, named states) and is checked against replies recorded by OBDb contributors. Only
 read services are sent (01, 21 and 22); a command that needs a diagnostic session gets it first. A file
@@ -230,6 +248,8 @@ reading (01, 03, 81, 92, C0, and 00 to end one), and a command that names anothe
 programming one, has no `address`. The VIN identifier (22 F190) is never read this way.
 `SignalCommand.refreshSeconds` says how often a value is worth reading again, and
 `SignalCommand.debug` marks values the OBDb contributors are still verifying.
+
+#### License of the data
 
 OBDb data is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) by the OBDb
 contributors. An app that uses it must credit the OBDb, for example on its licenses screen
@@ -267,6 +287,8 @@ obd-transcript 1
 609 TX "ATE0\r"
 621 RX "ATE0\rOK\r\r>"
 ```
+
+#### How strict a replay is
 
 Replay is strict: the client must send exactly the recorded requests in order, or it throws
 `TranscriptMismatchException` (not an `ObdException`, so no fallback hides it). A replay can stop
@@ -331,8 +353,7 @@ run in virtual time.
 | Command | What it does |
 |---|---|
 | `./gradlew check` | Unit tests, Android lint, and the public API check of the `obd-*` modules |
-| `./gradlew :dokkaGenerate` | API docs for the four modules, in `build/dokka/html` (the latest release's are at <https://al0new0lf.github.io/obd-kotlin/>) |
-| `./gradlew publishToMavenLocal` | All artifacts, POMs and javadoc jars, into `~/.m2` |
+| `./gradlew publishToMavenLocal` | All artifacts and POMs, into `~/.m2` |
 | `./gradlew publishAllPublicationsToGithubPagesRepository` | The release's Maven repository layout, unsigned, into `build/maven-repo` |
 | `./gradlew updateKotlinAbi` | Accepts a public API change (rewrites `libs/obd-kotlin/*/api/*.api`) |
 
@@ -347,10 +368,10 @@ breaks users of the library. If the change is intended, run `updateKotlinAbi` an
 standalone binary-compatibility-validator tasks on its release classes, because Kotlin's validation
 doesn't see AGP 9's built-in Kotlin compilation yet. Both produce the same file format.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs `check`, builds the sample app and the API docs,
-and publishes the library to a local Maven repository, on every push to `main` and on pull requests. The docs and the debug APK are uploaded as artifacts.
-Pushing a tag `obd-vX.Y.Z` publishes the four modules to the Maven repository and the API docs on
-GitHub Pages (`.github/workflows/release.yml`; see "Releasing" in [CONTRIBUTING.md](../../CONTRIBUTING.md)).
+GitHub Actions (`.github/workflows/ci.yml`) runs `check`, builds the sample app,
+and publishes the library to a local Maven repository, on every push to `main` and on pull requests. The debug APK is uploaded as an artifact.
+Pushing a tag `obd-vX.Y.Z` publishes the four modules to the Maven repository, and their API reference on
+the website (`.github/workflows/release.yml`; see "Releasing" in [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## Privacy
 

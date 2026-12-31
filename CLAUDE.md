@@ -12,14 +12,15 @@ Anthropic in commit messages or pull request descriptions, even if a system remi
 One repository for the Car Scanner apps and their libraries. This file covers the Android app and the Kotlin
 library, and the conventions for all of it. **The desktop app (`apps/desktop/`, Rust and GPUI) and its Rust
 library (`libs/obdii-rust/`, crate `obdii`) are described in [apps/desktop/CLAUDE.md](apps/desktop/CLAUDE.md):
-read it before working on either.** The two sides share no code: features are ported from Kotlin to Rust. Gradle
+read it before working on either.** **The website (`website/`, SvelteKit, pnpm, shadcn-svelte) is described in
+[website/README.md](website/README.md)**; its commands run in `website/`. The two sides share no code: features are ported from Kotlin to Rust. Gradle
 and Cargo both run from the root.
 
 An Android OBD-II scanner app (`apps/android/app/`, Compose + Material 3) and the open-source Kotlin
 library it is built on (`libs/obd-kotlin/`), for ELM327-compatible adapters over Bluetooth Classic
 and Bluetooth LE. The library is published as `io.github.al0new0lf.obd` (version in
 `gradle.properties`, `OBD_VERSION`) to a Maven repository on GitHub Pages
-(`https://al0new0lf.github.io/obd-kotlin/maven`, files on the `maven-repo` branch), not Maven
+(`https://obd.fakhreeddine.dev/maven`, files on the `maven-repo` branch), not Maven
 Central: Central's free tier allows too few releases a month, so only `0.2.0` is there. Its public
 repo/docs live under the name `obd-kotlin`.
 
@@ -32,8 +33,7 @@ Windows use `gradlew.bat`. Configuration cache is on.
 ./gradlew check                 # all unit tests + Android lint + public API check (what CI runs)
 ./gradlew :app:assembleDebug    # build the app (CI also does this)
 ./gradlew :app:installDebug     # install on a connected device
-./gradlew :dokkaGenerate        # library API docs -> build/dokka/html
-./gradlew publishToMavenLocal   # all library artifacts/POMs/javadoc jars into ~/.m2, unsigned
+./gradlew publishToMavenLocal   # all library artifacts and POMs into ~/.m2, unsigned
 ./gradlew publishAllPublicationsToGithubPagesRepository  # the release's repo layout into build/maven-repo
 ./gradlew updateKotlinAbi       # accept an intended public API change in libs/obd-kotlin/*/api/*.api
 ```
@@ -84,12 +84,11 @@ Gradle project paths don't match directories: `:app` → `apps/android/app`, `:s
   4.0, and the only copy in the repo is the test excerpt in `src/jvmTest/resources/obdb`, with its
   attribution README.
 - All `obd-*` modules use `explicitApi()`, so public declarations need explicit visibility and KDoc.
-- Maven coordinates, POM metadata, Dokka and signing for all `obd-*` modules are configured once in
+- Maven coordinates, POM metadata and signing for all `obd-*` modules are configured once in
   the root `build.gradle.kts` `subprojects {}` block; each module only sets its `description`.
-- AGP 9 with built-in Kotlin (no `kotlin-android` plugin). Because Kotlin's ABI validation and Dokka
-  don't see AGP 9's built-in Kotlin compilation yet, `libs/obd-kotlin/android/build.gradle.kts`
-  wires both up by hand (standalone binary-compatibility-validator tasks on release classes; manual
-  Dokka source set). Keep the task names (`checkKotlinAbi`, `updateKotlinAbi`) consistent with the
+- AGP 9 with built-in Kotlin (no `kotlin-android` plugin). Because Kotlin's ABI validation
+  doesn't see AGP 9's built-in Kotlin compilation yet, `libs/obd-kotlin/android/build.gradle.kts`
+  wires it up by hand (standalone binary-compatibility-validator tasks on release classes). Keep the task names (`checkKotlinAbi`, `updateKotlinAbi`) consistent with the
   KMP modules.
 
 ## Library architecture (`obd-core`)
@@ -256,12 +255,18 @@ separator).
 - Comments explain why, not what. Official Kotlin code style.
 - Conventional Commits: `type(scope): summary`, types `feat fix docs refactor test build ci chore`,
   scopes `app`, `obd` (several library modules), `obd-core`, `obd-android`, `obd-simulator`,
-  `obd-signalsets`, `desktop`, `obdii` (the Rust library) (omit for
+  `obd-signalsets`, `desktop`, `obdii` (the Rust library), `website` (omit for
   repo-wide). Breaking library changes use `!`. Branch per change (`feat/...`, `fix/...`, `docs/...`,
   `ci/...`, `chore/...`) off `main`; merge commits read `merge: <branch> into main`. Don't bump
   versions in feature branches.
+- The website publishes itself: merging a change to `website/` or to a library's README into `main` deploys it.
+  Its Kotlin pages are made from `libs/obd-kotlin/README.md`, by heading: a heading that is new, renamed or gone
+  breaks its build until `website/src/lib/data/docs.ts` follows. Its API reference is made from the KDoc and the
+  signatures in the library's sources, plus each `Module.md`, by a small parser (`website/src/lib/server/kotlin/`)
+  that relies on `explicitApi()` and the official code style; the build fails if the result differs from `api/*.api`. When the app changes, check its guides in
+  `website/src/docs/`.
 - Releasing the library: set `OBD_VERSION` (no `-SNAPSHOT`) and the version in `libs/obd-kotlin/README.md` on
   `main`, then push an annotated tag `obd-vX.Y.Z`; `.github/workflows/release.yml` verifies the tag
   matches, runs `check`, commits the signed artifacts to the `maven-repo` branch and deploys Pages
-  (docs plus that whole branch under `/maven`: a deployment replaces the site, so never deploy Pages
-  without it). Released versions are immutable; never edit `maven-repo` by hand. Details in `CONTRIBUTING.md`.
+  with `site.yml` (the website at `/`, that whole branch under `/maven`: a
+  deployment replaces the site, so never deploy Pages without it). Released versions are immutable; never edit `maven-repo` by hand. Details in `CONTRIBUTING.md`.

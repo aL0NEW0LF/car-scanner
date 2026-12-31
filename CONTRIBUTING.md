@@ -98,7 +98,7 @@ type(scope): short summary in the imperative
 
 - Types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`.
 - Scopes: `app`, `obd` (several library modules), `obd-core`, `obd-android`, `obd-simulator`,
-  `obd-signalsets`; `desktop` (the desktop app), `obdii` (the Rust library). `app` is the Android app.
+  `obd-signalsets`; `desktop` (the desktop app), `obdii` (the Rust library), `website`. `app` is the Android app.
   Leave the scope out for repository-wide changes.
 - Mark breaking library changes with `!` (e.g. `feat(obd-core)!: ...`) and explain them in the
   body.
@@ -122,7 +122,8 @@ Don't bump versions in your pull request; that is done when changes are merged a
 - CI must pass. For the desktop app and the Rust library: format, clippy and tests on Windows, Linux and macOS,
   and the library checks. For the Android app and the Kotlin library: `./gradlew check`, the app build, and the tests of the release build on emulators, which go
   through its tabs with the demo car. They find things by their English texts: if you change one of
-  those, `apps/android/screen-tests/` may need the same change.
+  those, `apps/android/screen-tests/` may need the same change. For the website: `pnpm check`, `pnpm lint` and
+  `pnpm build`.
 - Keep pull requests focused. Unrelated clean-ups go in a separate pull request.
 
 ## Releasing the app (maintainers)
@@ -191,7 +192,7 @@ never in the repository). Without them, `assembleRelease` builds an unsigned APK
 
 The library (`obd-core`, `obd-android`, `obd-simulator`, `obd-signalsets`) is released under
 `io.github.al0new0lf.obd` to a Maven repository on GitHub Pages,
-<https://al0new0lf.github.io/obd-kotlin/maven>, by `.github/workflows/release.yml`. (Only `0.2.0` is
+<https://obd.fakhreeddine.dev/maven>, by `.github/workflows/release.yml`. (Only `0.2.0` is
 on Maven Central: Central's free tier allows too few releases a month.) Pushing a tag starts it:
 
 1. On `main`, set `OBD_VERSION` in `gradle.properties` to the release version (no `-SNAPSHOT`) and
@@ -205,11 +206,13 @@ on Maven Central: Central's free tier allows too few releases a month.) Pushing 
 
 The workflow checks that the tag matches `OBD_VERSION` and that the version isn't released yet, runs
 `./gradlew check`, signs the four modules and commits them to the `maven-repo` branch, which holds
-the repository's files. It then deploys GitHub Pages: the API docs at
-<https://al0new0lf.github.io/obd-kotlin/> and the whole `maven-repo` branch under `/maven`. The new
-version can be downloaded a few minutes later. A released version must never be changed or deleted;
+the repository's files. It then deploys GitHub Pages (`.github/workflows/site.yml`): the website from
+`main`, with the API reference of this version (<https://obd.fakhreeddine.dev/docs/kotlin/api/>), and the whole
+`maven-repo` branch under `/maven`. The new version can be downloaded a few minutes later. A released version must never be changed or deleted;
 fix mistakes with a new version. Don't push to `maven-repo` by hand. To redeploy the site, run the
-Docs workflow by hand from the release tag; it always includes the whole repository.
+Site workflow by hand on `main`; it always includes the whole repository and the latest release's API reference.
+
+The website is deployed by the same workflow whenever a change to it reaches `main`, so merging publishes it.
 
 The workflow doesn't make a release page for the library. If you write one, untick "Set as the latest
 release": GitHub shows the latest release on the repository's front page, where people look for the app.
@@ -228,7 +231,7 @@ Publish the public half of the signing key so users can verify the artifacts, fo
 
 GitHub Pages: in Settings → Pages, set the source to "GitHub Actions". Then in Settings →
 Environments → `github-pages`, add a deployment tag rule `obd-v*`: by default that environment only
-accepts deployments from `main`, and the site is deployed from the release tag. The first release
+accepts deployments from `main`, and a release deploys the site from its tag. The first release
 creates the `maven-repo` branch; if branch rules restrict who can push, allow GitHub Actions to push
 to it.
 

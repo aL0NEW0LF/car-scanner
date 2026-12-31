@@ -1,12 +1,13 @@
+import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
 import kotlinx.validation.KotlinApiBuildTask
 import kotlinx.validation.KotlinApiCompareTask
-import org.jetbrains.dokka.gradle.engine.parameters.KotlinPlatform
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.vanniktech.maven.publish)
-    id("org.jetbrains.dokka") // version set in the root build
 }
 
 description = "Android Bluetooth Classic (SPP) and Bluetooth LE transports for ELM327 adapters, for use with obd-core."
@@ -29,6 +30,12 @@ android {
 
 kotlin {
     explicitApi()
+}
+
+// An empty Javadoc jar, as the other obd modules have: the API reference is on the website. By default, AGP would
+// generate one with a Dokka of its own.
+mavenPublishing {
+    configure(AndroidSingleVariantLibrary(javadocJar = JavadocJar.Empty(), sourcesJar = SourcesJar.Sources(), variant = "release"))
 }
 
 // Public API snapshot in api/, same format and task names as the other obd modules:
@@ -56,25 +63,6 @@ tasks.register<Copy>("updateKotlinAbi") {
     into(layout.projectDirectory.dir("api"))
 }
 tasks.named("check") { dependsOn(checkKotlinAbi) }
-
-// Dokka doesn't see the sources of AGP 9's built-in Kotlin compilation yet: register them by hand,
-// with android.jar and the release compile classpath so types and links resolve.
-dokka {
-    dokkaSourceSets.register("main") {
-        displayName.set("android")
-        analysisPlatform.set(KotlinPlatform.AndroidJVM)
-        sourceRoots.from("src/main/kotlin")
-        classpath.from(androidComponents.sdkComponents.bootClasspath)
-        classpath.from(
-            configurations.named("releaseCompileClasspath").map { config ->
-                config.incoming.artifactView {
-                    attributes { attribute(Attribute.of("artifactType", String::class.java), "jar") }
-                    lenient(true)
-                }.files
-            },
-        )
-    }
-}
 
 dependencies {
     api(project(":obd-core"))

@@ -1,12 +1,12 @@
 name: Release
 
 # Publishes the OBD library (obd-core, obd-android, obd-simulator, obd-signalsets) to the Maven repository on GitHub
-# Pages (https://al0new0lf.github.io/obd-kotlin/maven) when a tag obd-vX.Y.Z is pushed, then
-# redeploys the Pages site: the API docs plus that repository. The tag must match OBD_VERSION in
-# gradle.properties. See "Releasing" in CONTRIBUTING.md for the steps and the secrets it needs.
+# Pages (https://obd.fakhreeddine.dev/maven) when a tag obd-vX.Y.Z is pushed, then
+# redeploys the Pages site: the website, with this version's API reference, and that repository. The tag must
+# match OBD_VERSION in gradle.properties. See "Releasing" in CONTRIBUTING.md for the steps and the secrets it needs.
 #
 # The repository's files live on the `maven-repo` branch. A Pages deployment replaces the whole
-# site, so the branch is what keeps earlier versions: every deployment (docs.yml) copies all of it.
+# site, so the branch is what keeps earlier versions: every deployment (site.yml) copies all of it.
 on:
   push:
     tags: ['obd-v*']
@@ -126,10 +126,10 @@ jobs:
             **/build/test-results/
 
   pages:
-    name: Docs and Maven repository
+    name: Site
     needs: publish
     permissions:
       contents: read
       pages: write
       id-token: write
-    uses: ./.github/workflows/docs.yml
+    uses: ./.github/workflows/site.yml

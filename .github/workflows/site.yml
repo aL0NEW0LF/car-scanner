@@ -1,0 +1,137 @@
+name: Site
+
+# Builds https://obd.fakhreeddine.dev and deploys it to GitHub Pages:
+#   /       the website (website/, from main), with the API reference of the Kotlin library's latest release
+#   /maven  the library's Maven repository (all of the maven-repo branch)
+#
+# Runs when the website changes on main, and is called by release.yml after a release of the library.
+# A deployment replaces the whole site, so every one of them has both parts.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      # The library's pages are made from these.
+      - 'libs/obd-kotlin/README.md'
+      - 'libs/obdii-rust/README.md'
+      - '.github/workflows/site.yml'
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      # Always main, also after a release from a tag: the website isn't tied to a version of the library.
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      # First, because everything else is pointless without it: leaving it out would delete every released
+      # version from the site.
+      - name: Get the Maven repository
+        id: maven
+        run: |
+          for attempt in 1 2 3; do
+            git fetch --depth=1 origin maven-repo && break
+            if [ "$attempt" = 3 ]; then
+              echo "::error::Could not fetch the maven-repo branch. The site stays as it is; run this workflow again."
+              exit 1
+            fi
+            sleep "${RETRY_SECONDS:-10}"
+          done
+          mkdir -p "$RUNNER_TEMP/maven"
+          git archive -o "$RUNNER_TEMP/maven-repo.tar" FETCH_HEAD
+          tar -xf "$RUNNER_TEMP/maven-repo.tar" -C "$RUNNER_TEMP/maven"
+          metadata="$RUNNER_TEMP/maven/io/github/al0new0lf/obd/obd-core/maven-metadata.xml"
+          version="$(sed -n 's:.*<release>\(.*\)</release>.*:\1:p' "$metadata" || true)"
+          if [ -z "$version" ]; then
+            echo "::error::The maven-repo branch holds no released version. The site stays as it is."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The API reference describes what can be downloaded, not what is on main.
+      - name: Get the library's latest release
+        uses: actions/checkout@v5
+        with:
+          ref: obd-v${{ steps.maven.outputs.version }}
+          path: release
+
+      - name: Make the API reference from it
+        run: |
+          library=release/libs/obd-kotlin
+          # Where the library was until 0.10.0.
+          [ -d "$library" ] || library=release/obd
+          for module in core android simulator signalsets; do
+            for part in src api Module.md; do
+              rm -r "libs/obd-kotlin/$module/$part"
+              cp -r "$library/$module/$part" "libs/obd-kotlin/$module/$part"
+            done
+          done
+
+      # The version comes from packageManager in website/package.json.
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: website/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: website/pnpm-lock.yaml
+
+      - name: Build the website
+        working-directory: website
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Put the site together
+        run: |
+          site="$RUNNER_TEMP/site"
+          cp -r website/build "$site"
+          if [ -e "$site/maven" ]; then
+            echo "::error::The website has a page at /maven, which belongs to the library."
+            exit 1
+          fi
+          cp -r "$RUNNER_TEMP/maven" "$site/maven"
+          for file in index.html 404.html docs/index.html docs/kotlin/api/index.html \
+            maven/io/github/al0new0lf/obd/obd-core/maven-metadata.xml; do
+            if [ ! -s "$site/$file" ]; then
+              echo "::error::$file is missing. The site stays as it is."
+              exit 1
+            fi
+          done
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One deployment at a time; a newer one waits instead of cancelling the running one.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

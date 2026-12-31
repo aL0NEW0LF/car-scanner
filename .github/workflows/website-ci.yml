@@ -1,0 +1,61 @@
+name: Website CI
+
+# The website: types, lint and build, on pushes to main and pull requests that change it.
+on:
+  push:
+    branches: [main]
+    paths: &website
+      - 'website/**'
+      # The library's pages and its API reference are made from these.
+      - 'libs/obd-kotlin/**'
+      - 'libs/obdii-rust/README.md'
+      - '.github/workflows/website-ci.yml'
+  pull_request:
+    paths: *website
+  workflow_dispatch:
+
+concurrency:
+  group: website-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: website
+
+jobs:
+  check:
+    name: Check, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # The version comes from packageManager in website/package.json.
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: website/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: website/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Types
+        run: pnpm check
+
+      # The other checks run even if one fails, so that a single run shows everything.
+      - name: Format and lint
+        if: ${{ !cancelled() }}
+        run: pnpm lint
+
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: pnpm build
