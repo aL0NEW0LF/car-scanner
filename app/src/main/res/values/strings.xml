@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Every placeholder is %1$s-style: arguments are shown as text, so numbers keep 0-9 digits in every language. -->
 <resources>
-    <string name="app_name" translatable="false">car scanner</string>
+    <string name="app_name" translatable="false">Car Scanner</string>
 
     <!-- Between the items of a list: "Misfire, Catalyst". Quoted to keep the spaces. -->
     <string name="list_separator">", "</string>
