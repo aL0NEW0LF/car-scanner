@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   build:
-    name: Check, build and docs
+    name: Check and build
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -56,19 +56,10 @@ jobs:
       - name: Build the app
         run: ./gradlew :app:assembleDebug
 
-      - name: Build the library API docs
-        run: ./gradlew :dokkaGenerate
-
       # Runs the release's publish task into build/maven-repo (unsigned), so a broken publishing
       # setup shows up here and not when a tag is pushed.
       - name: Publish the library to a local Maven repository
         run: ./gradlew publishAllPublicationsToGithubPagesRepository
-
-      - name: Upload API docs
-        uses: actions/upload-artifact@v7
-        with:
-          name: api-docs
-          path: build/dokka/html
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7

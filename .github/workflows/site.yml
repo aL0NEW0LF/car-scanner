@@ -1,12 +1,11 @@
 name: Site
 
 # Builds https://obd.fakhreeddine.dev and deploys it to GitHub Pages:
-#   /            the website (website/, from main)
-#   /kotlin/api  API docs of the Kotlin library's latest release (Dokka)
-#   /maven       the library's Maven repository (all of the maven-repo branch)
+#   /       the website (website/, from main), with the API reference of the Kotlin library's latest release
+#   /maven  the library's Maven repository (all of the maven-repo branch)
 #
 # Runs when the website changes on main, and is called by release.yml after a release of the library.
-# A deployment replaces the whole site, so every one of them has all three parts.
+# A deployment replaces the whole site, so every one of them has both parts.
 on:
   push:
     branches: [main]
@@ -58,6 +57,25 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # The API reference describes what can be downloaded, not what is on main.
+      - name: Get the library's latest release
+        uses: actions/checkout@v5
+        with:
+          ref: obd-v${{ steps.maven.outputs.version }}
+          path: release
+
+      - name: Make the API reference from it
+        run: |
+          library=release/libs/obd-kotlin
+          # Where the library was until 0.10.0.
+          [ -d "$library" ] || library=release/obd
+          for module in core android simulator signalsets; do
+            for part in src api Module.md; do
+              rm -r "libs/obd-kotlin/$module/$part"
+              cp -r "$library/$module/$part" "libs/obd-kotlin/$module/$part"
+            done
+          done
+
       # The version comes from packageManager in website/package.json.
       - uses: pnpm/action-setup@v6
         with:
@@ -75,42 +93,16 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
 
-      # The docs describe what can be downloaded, not what is on main.
-      - name: Get the library's latest release
-        uses: actions/checkout@v5
-        with:
-          ref: obd-v${{ steps.maven.outputs.version }}
-          path: release
-
-      # The Gradle daemon and toolchain run on JDK 25 (gradle/gradle-daemon-jvm.properties).
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 25
-
-      - uses: gradle/actions/setup-gradle@v5
-
-      # gradlew is committed without the executable bit (created on Windows).
-      - name: Build the library API docs
-        working-directory: release
-        run: |
-          chmod +x gradlew
-          ./gradlew :dokkaGenerate
-
       - name: Put the site together
         run: |
           site="$RUNNER_TEMP/site"
           cp -r website/build "$site"
-          for path in maven kotlin; do
-            if [ -e "$site/$path" ]; then
-              echo "::error::The website has a page at /$path, which belongs to the library."
-              exit 1
-            fi
-          done
-          mkdir -p "$site/kotlin"
-          cp -r release/build/dokka/html "$site/kotlin/api"
+          if [ -e "$site/maven" ]; then
+            echo "::error::The website has a page at /maven, which belongs to the library."
+            exit 1
+          fi
           cp -r "$RUNNER_TEMP/maven" "$site/maven"
-          for file in index.html 404.html docs/index.html kotlin/api/index.html \
+          for file in index.html 404.html docs/index.html docs/kotlin/api/index.html \
             maven/io/github/al0new0lf/obd/obd-core/maven-metadata.xml; do
             if [ ! -s "$site/$file" ]; then
               echo "::error::$file is missing. The site stays as it is."

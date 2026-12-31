@@ -6,8 +6,8 @@ on:
     branches: [main]
     paths: &website
       - 'website/**'
-      # The library's pages are made from these.
-      - 'libs/obd-kotlin/README.md'
+      # The library's pages and its API reference are made from these.
+      - 'libs/obd-kotlin/**'
       - 'libs/obdii-rust/README.md'
       - '.github/workflows/website-ci.yml'
   pull_request:
