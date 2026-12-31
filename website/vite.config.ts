@@ -14,7 +14,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			// Plain files in build/: GitHub Pages serves them, next to the Maven repository and the API docs.
+			// Plain files in build/: GitHub Pages serves them, next to the Maven repository.
 			adapter: adapter({ fallback: '404.html' })
 		})
 	]

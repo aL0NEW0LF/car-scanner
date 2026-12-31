@@ -39,5 +39,14 @@ export default defineConfig(
 			// The site is served from the root of its domain, so resolve() would change nothing in a link.
 			'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }]
 		}
+	},
+	{
+		// Added by the shadcn-svelte CLI, which types some of its props loosely.
+		files: ['src/lib/components/ui/**/*.svelte'],
+		rules: {
+			'@typescript-eslint/no-unsafe-argument': 'off',
+			'@typescript-eslint/no-unsafe-assignment': 'off',
+			'@typescript-eslint/no-unsafe-call': 'off'
+		}
 	}
 );
