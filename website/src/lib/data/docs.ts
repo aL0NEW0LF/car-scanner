@@ -15,11 +15,7 @@ export type DocPage = {
 	readme?: Readme;
 };
 
-export type DocGroup = {
-	title: string;
-	pages: DocPage[];
-	links?: { title: string; href: string }[];
-};
+export type DocGroup = { title: string; pages: DocPage[] };
 
 export const docGroups: DocGroup[] = [
 	{
@@ -130,9 +126,7 @@ export const docGroups: DocGroup[] = [
 				description: 'Cancellation, several ECUs, clones, the write guard and privacy.',
 				readme: { file: 'kotlin', sections: ['What it does differently', 'Privacy', 'Standards'] }
 			}
-		],
-		// Dokka's site, next to this one on the same domain.
-		links: [{ title: 'API reference', href: '/kotlin/api/' }]
+		]
 	},
 	{
 		title: 'Rust library',

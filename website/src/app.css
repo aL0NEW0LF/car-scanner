@@ -4,6 +4,49 @@
 /* The site is dark only: <html> always has the `dark` class, so shadcn-svelte components pick their dark styles. */
 @custom-variant dark (&:is(.dark *));
 
+/* Variants that the shadcn-svelte components use, from its tailwind.css. */
+@custom-variant data-open {
+	&:where([data-state='open']),
+	&:where([data-open]:not([data-open='false'])) {
+		@slot;
+	}
+}
+@custom-variant data-closed {
+	&:where([data-state='closed']),
+	&:where([data-closed]:not([data-closed='false'])) {
+		@slot;
+	}
+}
+@custom-variant data-disabled {
+	&:where([data-disabled='true']),
+	&:where([data-disabled]:not([data-disabled='false'])) {
+		@slot;
+	}
+}
+@custom-variant data-active {
+	&:where([data-state='active']),
+	&:where([data-active]:not([data-active='false'])) {
+		@slot;
+	}
+}
+@custom-variant data-horizontal {
+	&:where([data-orientation='horizontal']) {
+		@slot;
+	}
+}
+@custom-variant data-vertical {
+	&:where([data-orientation='vertical']) {
+		@slot;
+	}
+}
+@utility no-scrollbar {
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
 /* Inter (variable weight, Latin subset). */
 @font-face {
 	font-family: 'Inter Variable';
@@ -64,6 +107,13 @@
 	--destructive: #e5484d;
 	--destructive-foreground: #fff;
 
+	--sidebar: var(--background);
+	--sidebar-foreground: var(--foreground);
+	--sidebar-accent: var(--muted);
+	--sidebar-accent-foreground: var(--foreground);
+	--sidebar-border: var(--border);
+	--sidebar-ring: var(--ring);
+
 	--radius: 0.625rem;
 
 	/* Size of section headings. */
@@ -98,6 +148,12 @@
 	--color-success: var(--success);
 	--color-destructive: var(--destructive);
 	--color-destructive-foreground: var(--destructive-foreground);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
 
 	--radius-sm: calc(var(--radius) - 4px);
 	--radius-md: calc(var(--radius) - 2px);
@@ -161,4 +217,26 @@
 	@media (width >= 48rem) {
 		padding-inline: max(2rem, (100% - 81rem) / 2);
 	}
+}
+
+/* A link inside a text. */
+@utility text-link {
+	border-bottom: 1px solid var(--primary);
+	color: var(--foreground);
+	font-weight: 500;
+	transition: border-color 150ms;
+
+	&:hover {
+		border-color: var(--foreground);
+	}
+}
+
+/* Code inside a text. */
+@utility inline-code {
+	border-radius: 0.3rem;
+	background: var(--muted);
+	padding: 0.15em 0.38em;
+	color: var(--foreground);
+	font-family: var(--font-mono);
+	font-size: 0.84em;
 }

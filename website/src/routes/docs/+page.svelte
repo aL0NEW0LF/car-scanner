@@ -1,14 +1,28 @@
 <script lang="ts">
 	import ConnectionDiagram from '#lib/components/docs/connection-diagram.svelte';
 	import DocsPage from '#lib/components/docs/docs-page.svelte';
+	import LinkList from '#lib/components/docs/link-list.svelte';
+	import SectionHeading from '#lib/components/docs/section-heading.svelte';
 	import Seo from '#lib/components/seo.svelte';
+	import { API_HREF } from '#lib/data/api.js';
 	import { docGroups, docHref } from '#lib/data/docs.js';
 	import { site } from '#lib/data/site.js';
 
-	const id = (title: string) => title.toLowerCase().replaceAll(' ', '-');
-	const toc = docGroups.map(({ title }) => ({ id: id(title), text: title, depth: 2 }));
-	const link =
-		'border-b border-primary font-medium text-foreground transition-colors hover:border-foreground';
+	const groups = docGroups.map(({ title, pages }) => ({
+		title,
+		id: title.toLowerCase().replaceAll(' ', '-'),
+		links: [
+			...pages.map(({ slug, title, description }) => ({
+				name: title,
+				href: docHref(slug),
+				summary: description
+			})),
+			...(title === 'Kotlin library'
+				? [{ name: 'API reference', href: API_HREF, summary: 'Every public type and function.' }]
+				: [])
+		]
+	}));
+	const toc = groups.map(({ id, title }) => ({ id, text: title, depth: 2 }));
 </script>
 
 <Seo
@@ -17,37 +31,20 @@
 	path="/docs/"
 />
 
-<DocsPage title="Car Scanner docs" {toc} source="website/src/routes/docs/+page.svelte">
-	<div class="leading-7 text-muted-foreground">
-		<p>
-			Car Scanner reads your car through a small adapter in its OBD port. To start,
-			<a href={docHref('install')} class={link}>install the app and connect</a>. You don't need an
-			adapter to look around: the app has demo cars.
-		</p>
-		<ConnectionDiagram />
-		<p>
-			The app is built on an open-source library, which you can use in your own projects:
-			<a href={docHref('kotlin')} class={link}>install the Kotlin library</a>.
-		</p>
-	</div>
+<DocsPage title="Car Scanner docs" {toc} source="website/src/lib/data/docs.ts">
+	<p class="leading-7">
+		Car Scanner reads your car through a small adapter in its OBD port. To start,
+		<a href={docHref('install')} class="text-link">install the app and connect</a>. You don't need
+		an adapter to look around: the app has demo cars.
+	</p>
+	<ConnectionDiagram />
+	<p class="leading-7">
+		The app is built on an open-source library, which you can use in your own projects:
+		<a href={docHref('kotlin')} class="text-link">install the Kotlin library</a>.
+	</p>
 
-	{#each docGroups as { title, pages, links } (title)}
-		<h2 id={id(title)} class="mt-12 mb-4 text-2xl font-semibold tracking-[-0.025em]">{title}</h2>
-		<ul class="space-y-3">
-			{#each pages as page (page.slug)}
-				<li class="text-muted-foreground">
-					<a href={docHref(page.slug)} class={link}>{page.title}</a>
-					<span class="mt-1 block text-sm">{page.description}</span>
-				</li>
-			{/each}
-			{#each links ?? [] as { title: name, href } (href)}
-				<li class="text-muted-foreground">
-					<a {href} rel="external" class={link}>{name}</a>
-					<span class="mt-1 block text-sm">
-						Every public class and function of the latest release.
-					</span>
-				</li>
-			{/each}
-		</ul>
+	{#each groups as { id, title, links } (id)}
+		<SectionHeading {id} {title} />
+		<LinkList {links} />
 	{/each}
 </DocsPage>

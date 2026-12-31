@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Prose from '#lib/components/prose.svelte';
+	import Markdown from '#lib/components/markdown/markdown.svelte';
 	import Seo from '#lib/components/seo.svelte';
 	import { site } from '#lib/data/site.js';
 	import type { PageProps } from './$types';
@@ -15,5 +15,5 @@
 
 <section class="gutter pt-16 lg:pt-24">
 	<h1 class="-ml-[0.04em] display">Privacy</h1>
-	<div class="mt-10 max-w-168"><Prose html={data.html} /></div>
+	<div class="mt-10 max-w-168 text-muted-foreground"><Markdown blocks={data.blocks} /></div>
 </section>

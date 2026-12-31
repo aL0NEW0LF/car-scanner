@@ -1,5 +1,4 @@
 export type DocText = {
-	slug: string;
 	title: string;
 	group: string;
 	href: string;
@@ -27,6 +26,7 @@ function plain(markdown: string): string {
 		.replace(/^```.*$/gm, '')
 		.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
 		.replace(/^\|[-| :]+\|$/gm, '')
+		.replace(/\[([\w.]+)\]/g, '$1')
 		.replace(/[*`#>|]/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim();

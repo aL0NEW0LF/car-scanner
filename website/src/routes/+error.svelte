@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import SiteFrame from '#lib/components/site-frame.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { API_HREF } from '#lib/data/api.js';
 	import { site } from '#lib/data/site.js';
 
 	const message = $derived(
@@ -9,9 +10,7 @@
 	);
 	/** The API docs were at the root of the domain before there was a website. */
 	const movedTo = $derived(
-		/^\/obd-(core|android|simulator|signalsets)\//.test(page.url.pathname)
-			? `/kotlin/api${page.url.pathname}`
-			: null
+		/^\/obd-(core|android|simulator|signalsets)\//.test(page.url.pathname) ? API_HREF : null
 	);
 </script>
 
@@ -22,7 +21,7 @@
 		<h1 class="display">{movedTo ? 'The API docs have moved.' : message}</h1>
 		<div class="mt-10 flex flex-wrap gap-2.5">
 			{#if movedTo}
-				<Button href={movedTo} rel="external" size="lg">Go to the page's new address</Button>
+				<Button href={movedTo} size="lg">Go to the API reference</Button>
 			{/if}
 			<Button href="/" variant={movedTo ? 'outline' : 'default'} size="lg">
 				Go to the home page

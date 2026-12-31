@@ -4,6 +4,7 @@
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import Seo from '#lib/components/seo.svelte';
 	import Tile from '#lib/components/tile.svelte';
+	import * as Card from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { REPO_URL, site } from '#lib/data/site.js';
 
@@ -21,8 +22,6 @@
 			text: 'The demo cars are at the bottom of the Connect tab and work without an adapter.'
 		}
 	];
-	const link =
-		'border-b border-primary font-medium text-foreground transition-colors hover:border-foreground';
 </script>
 
 <Seo
@@ -35,28 +34,42 @@
 	<h1 class="-ml-[0.04em] display">Download</h1>
 
 	<div class="mt-12 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-		<div class="rounded-2xl border border-edge bg-card p-6 sm:p-9">
-			<Tile class="w-16 -rotate-6 bg-background text-azure"><AndroidIcon strokeWidth={1.5} /></Tile>
-			<h2 class="mt-6 text-2xl font-semibold tracking-[-0.03em]">Android</h2>
-			<p class="mt-2 max-w-md text-pretty text-muted-foreground">
-				For Android 12 or later, with a Bluetooth or Wi-Fi adapter. In English, French and Arabic.
-			</p>
-			<Button href={site.downloadUrl} size="lg" class="mt-7">
-				<DownloadIcon />Get the latest version
-			</Button>
-			<p class="mt-3.5 text-sm text-muted-foreground">
-				An APK of about 4 MB, from GitHub Releases.
-			</p>
-		</div>
+		<Card.Root
+			class="rounded-2xl ring-edge [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(9)]"
+		>
+			<Card.Header>
+				<Tile class="mb-5 w-16 -rotate-6 bg-background text-azure">
+					<AndroidIcon strokeWidth={1.5} />
+				</Tile>
+				<Card.Title class="text-2xl font-semibold tracking-[-0.03em]">
+					<h2>Android</h2>
+				</Card.Title>
+				<Card.Description class="max-w-md text-base text-pretty">
+					For Android 12 or later, with a Bluetooth or Wi-Fi adapter. In English, French and Arabic.
+				</Card.Description>
+			</Card.Header>
+			<Card.Content>
+				<Button href={site.downloadUrl} size="lg"><DownloadIcon />Get the latest version</Button>
+				<p class="mt-3.5 text-muted-foreground">An APK of about 4 MB, from GitHub Releases.</p>
+			</Card.Content>
+		</Card.Root>
 
-		<div class="rounded-2xl border p-6 sm:p-9">
-			<Tile class="w-16 rotate-6 text-steel"><DesktopIcon strokeWidth={1.5} /></Tile>
-			<h2 class="mt-6 text-2xl font-semibold tracking-[-0.03em]">Windows, macOS and Linux</h2>
-			<p class="mt-2 text-pretty text-muted-foreground">
-				In the making. There is nothing to download yet. You can
-				<a href="{REPO_URL}/tree/main/apps/desktop" class={link}>follow the work on GitHub</a>.
-			</p>
-		</div>
+		<Card.Root
+			class="rounded-2xl bg-background ring-border [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(9)]"
+		>
+			<Card.Header>
+				<Tile class="mb-5 w-16 rotate-6 text-steel"><DesktopIcon strokeWidth={1.5} /></Tile>
+				<Card.Title class="text-2xl font-semibold tracking-[-0.03em]">
+					<h2>Windows, macOS and Linux</h2>
+				</Card.Title>
+				<Card.Description class="text-base text-pretty">
+					In the making. There is nothing to download yet. You can
+					<a href="{REPO_URL}/tree/main/apps/desktop" class="text-link">
+						follow the work on GitHub
+					</a>.
+				</Card.Description>
+			</Card.Header>
+		</Card.Root>
 	</div>
 </section>
 
@@ -72,7 +85,7 @@
 		{/each}
 	</ol>
 	<p class="mt-10 text-muted-foreground">
-		The <a href="/docs/install/" class={link}>guide</a> goes on from there, with each kind of adapter.
+		The <a href="/docs/install/" class="text-link">guide</a> goes on from there, with each kind of adapter.
 	</p>
 </section>
 

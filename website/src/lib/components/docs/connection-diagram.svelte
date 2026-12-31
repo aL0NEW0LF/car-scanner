@@ -15,26 +15,28 @@
 	</div>
 {/snippet}
 
-<!-- How the app reaches the car. Side by side on wide screens, one below the other on phones. -->
-<figure class="my-9 flex flex-col sm:flex-row sm:items-center">
-	<div class="flex-1 rounded-2xl border bg-popover p-3">
-		<p class="mb-2.5 text-xs text-muted-foreground">Your phone</p>
-		<div class="grid gap-2">
-			{@render box('Car Scanner', 'What you see and tap')}
-			{@render box('OBD library', 'Requests, replies, write guard')}
+<!-- How the app reaches the car. Side by side if there is room, or else one below the other. -->
+<div class="@container my-9">
+	<figure class="flex flex-col @xl:flex-row @xl:items-center">
+		<div class="flex-1 rounded-2xl border bg-popover p-3">
+			<p class="mb-2.5 text-xs text-muted-foreground">Your phone</p>
+			<div class="grid gap-2">
+				{@render box('Car Scanner', 'What you see and tap')}
+				{@render box('OBD library', 'Requests, replies, write guard')}
+			</div>
 		</div>
-	</div>
-	{@render link('Bluetooth, Wi-Fi')}
-	<div class="sm:w-32">{@render box('Adapter', 'ELM327 or compatible')}</div>
-	{@render link('OBD port')}
-	<div class="flex-1 rounded-2xl border bg-popover p-3">
-		<p class="mb-2.5 text-xs text-muted-foreground">Your car</p>
-		<div class="grid gap-2">
-			{@render box('Engine, gearbox', 'Standard addresses')}
-			{@render box('ABS, airbag…', "The maker's own addresses")}
+		{@render link('Bluetooth, Wi-Fi')}
+		<div class="@xl:w-32">{@render box('Adapter', 'ELM327 or compatible')}</div>
+		{@render link('OBD port')}
+		<div class="flex-1 rounded-2xl border bg-popover p-3">
+			<p class="mb-2.5 text-xs text-muted-foreground">Your car</p>
+			<div class="grid gap-2">
+				{@render box('Engine, gearbox', 'Standard addresses')}
+				{@render box('ABS, airbag…', "The maker's own addresses")}
+			</div>
 		</div>
-	</div>
-</figure>
+	</figure>
+</div>
 
 <style>
 	/* The line runs behind its label. */
@@ -42,7 +44,7 @@
 		background: linear-gradient(var(--edge), var(--edge)) center / 1px 100% no-repeat;
 		height: 4rem;
 	}
-	@media (width >= 40rem) {
+	@container (width >= 36rem) {
 		.link {
 			flex-direction: column;
 			background-size: 100% 1px;

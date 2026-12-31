@@ -1,9 +1,7 @@
-import { renderMarkdown } from '#lib/server/markdown.js';
+import { highlight } from '#lib/server/markdown.js';
 import type { PageServerLoad } from './$types';
 
-const EXAMPLE = `
-\`\`\`kotlin
-val transport = SimulatedElm327(DemoScenario.IBIZA_RUNNING)
+const EXAMPLE = `val transport = SimulatedElm327(DemoScenario.IBIZA_RUNNING)
 
 ObdClient(transport).use { client ->
     val info = client.connect()
@@ -14,8 +12,8 @@ ObdClient(transport).use { client ->
 
     val codes = client.readTroubleCodes()
     codes.stored.forEach { println(DtcDescriptions.describe(it)) }
-}
-\`\`\`
-`;
+}`;
 
-export const load: PageServerLoad = () => ({ code: renderMarkdown(EXAMPLE, 'website').html });
+export const load: PageServerLoad = () => ({
+	example: { text: EXAMPLE, html: highlight(EXAMPLE, 'kotlin') }
+});

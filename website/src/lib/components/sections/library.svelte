@@ -1,8 +1,10 @@
 <script lang="ts">
+	import CodeBlock from '../markdown/code-block.svelte';
 	import SectionTitle from '../section-title.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { API_HREF } from '#lib/data/api.js';
 
-	let { code }: { code: string } = $props();
+	let { example }: { example: { text: string; html: string } } = $props();
 </script>
 
 <section aria-labelledby="library" class="gutter pt-32 lg:pt-44">
@@ -16,24 +18,9 @@
 			</p>
 			<div class="mt-7 flex flex-wrap gap-2.5">
 				<Button href="/docs/kotlin/">Read the library docs</Button>
-				<Button href="/kotlin/api/" rel="external" variant="outline">API reference</Button>
+				<Button href={API_HREF} variant="outline">API reference</Button>
 			</div>
 		</div>
-		<div
-			class="code min-w-0 rounded-2xl border border-edge bg-card p-5 text-sm leading-[1.7] sm:p-7"
-		>
-			<!-- Highlighted from our own code when the site is built. -->
-			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-			{@html code}
-		</div>
+		<CodeBlock {...example} class="min-w-0 rounded-2xl border-edge bg-card sm:p-3" />
 	</div>
 </section>
-
-<style>
-	.code :global(pre) {
-		overflow-x: auto;
-		/* Over the background that the highlighter writes into the element. */
-		background: none !important;
-		font-family: var(--font-mono);
-	}
-</style>

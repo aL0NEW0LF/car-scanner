@@ -3,6 +3,13 @@
 	import GithubIcon from './icons/github.svelte';
 	import Logo from './logo.svelte';
 	import Tile from './tile.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
+
+	const links = [
+		{ label: 'Features', href: '/#features', class: 'max-sm:hidden' },
+		{ label: 'Docs', href: '/docs/', class: '' },
+		{ label: 'Download', href: '/download/', class: 'max-[26rem]:hidden' }
+	];
 
 	let scrollY = $state(0);
 </script>
@@ -24,41 +31,15 @@
 			{site.name}
 		</a>
 
-		<nav aria-label="Main">
-			<ul class="flex text-[0.8125rem] text-muted-foreground sm:gap-1.5">
-				<li class="max-sm:hidden">
-					<a
-						href="/#features"
-						class="block rounded-sm px-2.5 py-2 transition-colors hover:text-foreground"
-					>
-						Features
-					</a>
-				</li>
-				<li>
-					<a
-						href="/docs/"
-						class="block rounded-sm px-2.5 py-2 transition-colors hover:text-foreground"
-					>
-						Docs
-					</a>
-				</li>
-				<li class="max-[26rem]:hidden">
-					<a
-						href="/download/"
-						class="block rounded-sm px-2.5 py-2 transition-colors hover:text-foreground"
-					>
-						Download
-					</a>
-				</li>
-				<li>
-					<a
-						href={REPO_URL}
-						class="flex items-center gap-1.5 rounded-sm py-2 pl-2.5 font-medium text-foreground"
-					>
-						<GithubIcon class="size-4" /><span class="max-[26rem]:sr-only">GitHub</span>
-					</a>
-				</li>
-			</ul>
+		<nav aria-label="Main" class="-mr-3 flex items-center">
+			{#each links as { label, href, class: hidden } (label)}
+				<Button {href} variant="ghost" size="sm" class={['text-[0.8125rem] font-normal', hidden]}>
+					{label}
+				</Button>
+			{/each}
+			<Button href={REPO_URL} variant="ghost" size="sm" class="text-[0.8125rem] text-foreground">
+				<GithubIcon /><span class="max-[26rem]:sr-only">GitHub</span>
+			</Button>
 		</nav>
 	</div>
 </header>

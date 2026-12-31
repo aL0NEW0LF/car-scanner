@@ -16,5 +16,5 @@
 <Hero />
 <Features />
 <Adapters />
-<Library code={data.code} />
+<Library example={data.example} />
 <Closing />

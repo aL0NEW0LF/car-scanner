@@ -1,15 +1,19 @@
-import { Marked } from 'marked';
+import { Marked, Parser, type Token, type Tokens } from 'marked';
 import path from 'node:path';
 import { createHighlighter } from 'shiki';
-import { REPO_URL } from '#lib/data/site.js';
-
-export type TocEntry = { id: string; text: string; depth: number };
+import { REPO_URL, SITE_URL } from '#lib/data/site.js';
+import type { Block, TocEntry } from '#lib/data/blocks.js';
 
 const THEME = 'github-dark-default';
 const highlighter = await createHighlighter({
 	themes: [THEME],
 	langs: ['kotlin', 'rust', 'toml', 'shellscript']
 });
+
+export function highlight(code: string, lang = 'text'): string {
+	const known = highlighter.getLoadedLanguages().includes(lang);
+	return highlighter.codeToHtml(code, { lang: known ? lang : 'text', theme: THEME });
+}
 
 /** The id GitHub gives a heading, so that links between headings work there and here. */
 function slugify(text: string): string {
@@ -23,47 +27,95 @@ function slugify(text: string): string {
 const escapeHtml = (text: string) =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Turns our own Markdown into HTML. `source` is its file in the repository, which relative links start from. */
-export function renderMarkdown(markdown: string, source: string) {
-	const toc: TocEntry[] = [];
-	const used = new Map<string, number>();
-
+/** A renderer for our own Markdown. `source` is its file in the repository, which relative links start from. */
+function createParser(source: string) {
 	const marked = new Marked({
 		renderer: {
-			heading({ tokens, depth }) {
-				const text = this.parser.parseInline(tokens, this.parser.textRenderer);
-				const slug = slugify(text);
-				const count = used.get(slug) ?? 0;
-				used.set(slug, count + 1);
-				const id = count ? `${slug}-${count}` : slug;
-				toc.push({ id, text, depth });
-				return `<h${depth} id="${id}"><a href="#${id}">${this.parser.parseInline(tokens)}</a></h${depth}>\n`;
-			},
-			code({ text, lang }) {
-				const known = lang && highlighter.getLoadedLanguages().includes(lang);
-				return highlighter.codeToHtml(text, { lang: known ? lang : 'text', theme: THEME });
-			},
-			link({ href, tokens }) {
+			strong({ tokens }) {
 				const text = this.parser.parseInline(tokens);
-				if (/^(#|\/(?!kotlin\/api|maven))/.test(href))
-					return `<a href="${escapeHtml(href)}">${text}</a>`;
+				return `<strong class="font-semibold text-foreground">${text}</strong>`;
+			},
+			codespan: ({ text }) => `<code class="inline-code">${escapeHtml(text)}</code>`,
+			link({ href: address, tokens }) {
+				const text = this.parser.parseInline(tokens);
+				// The READMEs name this site's pages in full: here they are checked like any other page.
+				const href = address.startsWith(`${SITE_URL}/`) ? address.slice(SITE_URL.length) : address;
+				if (/^(#|\/(?!maven))/.test(href)) {
+					return `<a class="text-link" href="${escapeHtml(href)}">${text}</a>`;
+				}
 				const url = /^(\/|https?:)/.test(href)
 					? href
 					: `${REPO_URL}/blob/main/${path.posix.join(path.posix.dirname(source), href)}`;
 				// rel="external": not a page of this app, so SvelteKit must leave it to the browser.
-				return `<a href="${escapeHtml(url)}" rel="external">${text}</a>`;
+				return `<a class="text-link" href="${escapeHtml(url)}" rel="external">${text}</a>`;
 			}
 		}
 	});
+	return { marked, parser: new Parser(marked.defaults) };
+}
 
-	const html = marked
-		.parse(markdown, { async: false })
-		// A wide table scrolls by itself instead of widening the page.
-		.replaceAll(
-			'<table>',
-			'<div class="table" tabindex="0" role="region" aria-label="Table"><table>'
-		)
-		.replaceAll('</table>', '</table></div>');
+/** Turns Markdown into blocks for the Markdown component. `lang` is for code that doesn't say what it is. */
+export function toBlocks(markdown: string, source: string, lang = 'text'): Block[] {
+	const { marked, parser } = createParser(source);
+	const used = new Map<string, number>();
+	const inline = (tokens: Token[] | undefined) => parser.parseInline(tokens ?? []);
 
-	return { html, toc: toc.filter(({ depth }) => depth === 2 || depth === 3) };
+	const convert = (tokens: Token[]): Block[] =>
+		tokens.flatMap((token): Block[] => {
+			switch (token.type) {
+				case 'heading': {
+					const { tokens: content, depth } = token as Tokens.Heading;
+					const text = parser.parseInline(content, parser.textRenderer);
+					const slug = slugify(text);
+					const count = used.get(slug) ?? 0;
+					used.set(slug, count + 1);
+					return [
+						{
+							type: 'heading',
+							depth,
+							id: count ? `${slug}-${count}` : slug,
+							text,
+							html: inline(content)
+						}
+					];
+				}
+				case 'code': {
+					const code = token as Tokens.Code;
+					return [{ type: 'code', text: code.text, html: highlight(code.text, code.lang || lang) }];
+				}
+				case 'list': {
+					const { ordered, items } = token as Tokens.List;
+					return [{ type: 'list', ordered, items: items.map((item) => convert(item.tokens)) }];
+				}
+				case 'table': {
+					const { header, rows } = token as Tokens.Table;
+					const cells = (row: Tokens.TableCell[]) => row.map((cell) => inline(cell.tokens));
+					return [{ type: 'table', head: cells(header), rows: rows.map(cells) }];
+				}
+				case 'blockquote':
+					return [{ type: 'note', blocks: convert((token as Tokens.Blockquote).tokens) }];
+				case 'paragraph':
+				case 'text':
+					return [{ type: 'paragraph', html: inline((token as Tokens.Paragraph).tokens) }];
+				case 'space':
+					return [];
+				default:
+					throw new Error(`Markdown that the site can't show yet: ${token.type} in ${source}`);
+			}
+		});
+
+	return convert(marked.lexer(markdown));
+}
+
+/** One line of Markdown as HTML, without a paragraph around it. */
+export function inlineMarkdown(markdown: string, source: string): string {
+	const { marked, parser } = createParser(source);
+	return parser.parseInline(marked.Lexer.lexInline(markdown, marked.defaults));
+}
+
+export function tableOfContents(blocks: Block[]): TocEntry[] {
+	return blocks
+		.filter((block) => block.type === 'heading')
+		.filter(({ depth }) => depth === 2 || depth === 3)
+		.map(({ id, text, depth }) => ({ id, text, depth }));
 }
