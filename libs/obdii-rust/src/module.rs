@@ -1,6 +1,10 @@
 use std::time::Duration;
 
-use crate::{ModuleAddress, ObdClient, ObdError};
+use crate::client::CLEAR_TIMEOUT;
+use crate::{DtcStatus, ModuleAddress, ObdClient, ObdError, UdsTroubleCode};
+
+/// A refusal: something in the request is out of range.
+const REQUEST_OUT_OF_RANGE: u8 = 0x31;
 
 /// A UDS diagnostic session (ISO 14229-1). The programming session is left out on purpose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -130,5 +134,72 @@ impl<'a> DiagnosticModule<'a> {
         let [high, low] = identifier.to_be_bytes();
         let mut reply = self.request(&[0x22, high, low]).await?;
         Ok(reply.split_off(reply.len().min(3)))
+    }
+
+    /// Reads the fault codes of this module that failed, now or since they were last cleared (UDS
+    /// service 19): those that match [`DtcStatus::FAILED`].
+    ///
+    /// It leaves out codes whose test only hasn't run yet: after a clear, many modules list every
+    /// code they know that way. An empty list means that there are no others.
+    ///
+    /// ```
+    /// # use obdii::simulator::{DemoScenario, SimulatedElm327, SimulatedTime};
+    /// use obdii::{ModuleAddress, ObdClient};
+    ///
+    /// # async_io::block_on(async {
+    /// # let car = SimulatedElm327::new(DemoScenario::IbizaRunning).with_time(SimulatedTime::new());
+    /// # let client = ObdClient::new(car);
+    /// # client.connect().await?;
+    /// let abs = client.module(ModuleAddress::new(0x760, 0x768).unwrap());
+    /// for fault in abs.read_fault_codes().await? {
+    ///     let now = if fault.status.test_failed() { "now" } else { "earlier" };
+    ///     println!("{}, failed {now}", fault.code); // C0035, failed earlier
+    /// #   assert_eq!((fault.code.to_string().as_str(), now), ("C0035", "earlier"));
+    /// }
+    /// # Ok::<(), obdii::ObdError>(())
+    /// # }).unwrap();
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Those of [`DiagnosticModule`].
+    pub async fn read_fault_codes(&self) -> Result<Vec<UdsTroubleCode>, ObdError> {
+        self.read_fault_codes_with(DtcStatus::FAILED).await
+    }
+
+    /// Reads the fault codes with at least one of the status bits in `mask`.
+    /// [`DtcStatus::ANY`] is for every code that the module sends.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`DiagnosticModule`].
+    pub async fn read_fault_codes_with(&self, mask: u8) -> Result<Vec<UdsTroubleCode>, ObdError> {
+        let reply = match self.request(&[0x19, 0x02, mask]).await {
+            // Perhaps it only knows the mask for all its codes. They are picked from the reply then.
+            Err(ObdError::NegativeResponse {
+                code: REQUEST_OUT_OF_RANGE,
+                ..
+            }) if mask != DtcStatus::ANY => self.request(&[0x19, 0x02, DtcStatus::ANY]).await?,
+            result => result?,
+        };
+        Ok(UdsTroubleCode::list(&reply, mask))
+    }
+
+    /// Clears all fault codes of this module (UDS service 14).
+    ///
+    /// **This changes something in the car**: ask the user first. It needs
+    /// [`ObdOptions::allow_writes`](crate::ObdOptions::allow_writes). It is sent once.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`DiagnosticModule`]. The module refused after [`ObdError::NegativeResponse`], and
+    /// nothing was sent after [`ObdError::WriteNotAllowed`], [`ObdError::WrongBus`],
+    /// [`ObdError::UnsupportedAddress`] and [`ObdError::InvalidCommand`]. After any other error it
+    /// may have cleared them, with only its answer lost: [read them](Self::read_fault_codes) again.
+    pub async fn clear_fault_codes(&self) -> Result<(), ObdError> {
+        let timeout = self.client.options().command_timeout.max(CLEAR_TIMEOUT);
+        self.request_timeout(&[0x14, 0xFF, 0xFF, 0xFF], timeout)
+            .await
+            .map(drop)
     }
 }

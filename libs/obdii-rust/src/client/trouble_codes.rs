@@ -14,7 +14,7 @@ const PERMANENT: [u8; 1] = [0x0A];
 const CLEAR: [u8; 1] = [0x04];
 
 /// Some ECUs take long to clear their codes, and it must not be sent again.
-const CLEAR_TIMEOUT: Duration = Duration::from_secs(10);
+pub(crate) const CLEAR_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The status since the codes were cleared, which has the number of stored codes.
 pub(super) const STATUS: [u8; 2] = [0x01, 0x01];

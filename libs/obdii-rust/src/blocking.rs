@@ -26,6 +26,7 @@ use async_io::block_on;
 use crate::{
     AdapterInfo, ConnectStep, EcuResponse, FreezeFrame, ModuleAddress, ObdError, ObdOptions,
     ObdTransport, PidValue, Readiness, SerialTransport, TcpTransport, TroubleCodes, UdsSession,
+    UdsTroubleCode,
 };
 
 /// [`TcpTransport::connect`], but waits for the connection.
@@ -338,6 +339,34 @@ impl DiagnosticModule<'_> {
     /// Those of [`crate::DiagnosticModule`].
     pub fn read_identifier(&self, identifier: u16) -> Result<Vec<u8>, ObdError> {
         block_on(self.inner.read_identifier(identifier))
+    }
+
+    /// Reads the fault codes that failed: see [`crate::DiagnosticModule::read_fault_codes`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::DiagnosticModule`].
+    pub fn read_fault_codes(&self) -> Result<Vec<UdsTroubleCode>, ObdError> {
+        block_on(self.inner.read_fault_codes())
+    }
+
+    /// The same for other codes: see [`crate::DiagnosticModule::read_fault_codes_with`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::DiagnosticModule`].
+    pub fn read_fault_codes_with(&self, mask: u8) -> Result<Vec<UdsTroubleCode>, ObdError> {
+        block_on(self.inner.read_fault_codes_with(mask))
+    }
+
+    /// Clears the fault codes, which changes something in the car: see
+    /// [`crate::DiagnosticModule::clear_fault_codes`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::DiagnosticModule::clear_fault_codes`].
+    pub fn clear_fault_codes(&self) -> Result<(), ObdError> {
+        block_on(self.inner.clear_fault_codes())
     }
 }
 

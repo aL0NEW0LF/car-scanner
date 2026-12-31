@@ -1,6 +1,7 @@
 mod busy_adapter;
 mod clear_codes;
 mod freeze_frame;
+mod module_codes;
 mod modules;
 mod readiness;
 mod trouble_codes;
