@@ -2,11 +2,12 @@
 //! quirks of cheap clone adapters.
 //!
 //! **Work in progress.** So far, [`ObdClient`] connects to the car, reads its live values
-//! and sends requests of your own, to every ECU or to [one module](DiagnosticModule).
-//! Below it is the driver, [`Elm327`], which sends one command at a time and returns the
-//! adapter's reply lines. [`TcpTransport`] is for Wi-Fi adapters, and the [`simulator`]
-//! to try it all without a car. Fault codes come next. See the
-//! [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
+//! and [fault codes](TroubleCodes), and sends requests of your own, to every ECU or to
+//! [one module](DiagnosticModule). Below it is the driver, [`Elm327`], which sends one
+//! command at a time and returns the adapter's reply lines. [`TcpTransport`] is for Wi-Fi
+//! adapters, and the [`simulator`] to try it all without a car. Freeze frame, readiness and
+//! clearing codes come next. See the [repository](https://github.com/aL0NEW0LF/car-scanner)
+//! for the plan.
 //!
 //! ```no_run
 //! use std::time::Duration;
@@ -59,8 +60,10 @@ mod tcp;
 #[cfg(test)]
 mod test_support;
 mod transport;
+mod trouble_codes;
 
 pub use client::{AdapterInfo, ConnectStep, ObdClient};
+pub use dtc::{Dtc, ParseDtcError};
 pub use elm327::Elm327;
 pub use error::{ObdError, ProtocolAttempt};
 pub use frame_parser::EcuResponse;
@@ -71,3 +74,4 @@ pub use pid::{PidSpec, PidValue};
 pub use stream::StreamTransport;
 pub use tcp::TcpTransport;
 pub use transport::ObdTransport;
+pub use trouble_codes::{MissingAnswer, MissingReason, TroubleCodes};

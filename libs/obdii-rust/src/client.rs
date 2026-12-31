@@ -7,7 +7,7 @@ use std::time::Duration;
 use async_lock::Mutex;
 
 use crate::adapter_setup::AdapterSetup;
-use crate::ecus::{Answers, KnownEcus};
+use crate::ecus::{Answers, KnownEcus, NO_SUCH_SERVICE};
 use crate::frame_parser::{self, Bus};
 use crate::guard;
 use crate::hex::is_hex;
@@ -18,6 +18,7 @@ use crate::{
 };
 
 mod target;
+mod trouble_codes;
 
 use target::{Adapter, Pointer, Setting, Target};
 
@@ -26,9 +27,6 @@ const MAX_PIDS_PER_REQUEST: usize = 6;
 
 /// Grouping is given up after this many PIDs that the ECU only answered on their own.
 const MAX_GROUPING_STRIKES: u8 = 3;
-
-/// The refusals that mean "I don't have that", as opposed to "not now".
-const NO_SUCH_SERVICE: [u8; 4] = [0x11, 0x12, 0x7E, 0x7F];
 
 /// What [`ObdClient::connect`] found out about the adapter and the car.
 #[derive(Clone, PartialEq)]
@@ -607,9 +605,9 @@ impl ObdClient {
                 break;
             }
             // One lost reply would hide up to 32 values, or more, for the whole connection.
-            let mut answers = self.ask_every_ecu(&[0x01, base]).await?;
+            let mut answers = optional(self.ask_every_ecu(&[0x01, base]).await)?;
             if answers.is_none() {
-                answers = self.ask_every_ecu(&[0x01, base]).await?;
+                answers = optional(self.ask_every_ecu(&[0x01, base]).await)?;
             }
             let Some(answers) = answers.filter(|answers| answers.failure.is_none()) else {
                 break;
@@ -727,18 +725,16 @@ impl ObdClient {
 
     /// Asks every ECU, and once more if the answer of one that is known to be there didn't come or
     /// was damaged: that usually heals it. Nothing is asked twice before connecting, when nobody
-    /// is known. `None` if the adapter didn't finish its reply.
-    async fn ask_every_ecu(&self, request: &[u8]) -> Result<Option<Answers>, ObdError> {
-        let Some(answers) = optional(self.exchange(request).await)? else {
-            return Ok(None);
-        };
+    /// is known. Only for reading.
+    async fn ask_every_ecu(&self, request: &[u8]) -> Result<Answers, ObdError> {
+        let answers = self.exchange(request).await?;
         if !self.car().ecus.may_lack(request, &answers) {
-            return Ok(Some(answers));
+            return Ok(answers);
         }
-        Ok(Some(match optional(self.exchange(request).await)? {
+        Ok(match optional(self.exchange(request).await)? {
             Some(again) => answers.healed_by(again),
             None => answers,
-        }))
+        })
     }
 
     /// Sends a request to all ECUs, once: see [`exchange_with`](Self::exchange_with).

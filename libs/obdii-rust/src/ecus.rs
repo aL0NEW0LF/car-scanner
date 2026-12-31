@@ -3,9 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::EcuResponse;
-use crate::ObdError;
 use crate::pid::supported_pids;
+use crate::{EcuResponse, MissingAnswer, MissingReason, ObdError};
+
+/// The refusals that mean "I don't have that", as opposed to "not now".
+pub(crate) const NO_SUCH_SERVICE: [u8; 4] = [0x11, 0x12, 0x7E, 0x7F];
 
 /// The refusal "busy, repeat request".
 const BUSY: u8 = 0x21;
@@ -28,12 +30,18 @@ impl Answers {
         self.failure.map_or(Ok(self.positive), Err)
     }
 
-    fn count(&self) -> usize {
+    pub fn count(&self) -> usize {
         self.positive.len() + self.refused.len()
     }
 
     fn all(&self) -> impl Iterator<Item = &EcuResponse> {
         self.positive.iter().chain(&self.refused)
+    }
+
+    /// The code with which `ecu` refused.
+    pub fn refusal(&self, ecu: &str) -> Option<u8> {
+        let refusal = self.refused.iter().find(|reply| reply.ecu == ecu)?;
+        Some(refusal.data[2])
     }
 
     fn is_busy(&self) -> bool {
@@ -123,6 +131,8 @@ pub(crate) struct KnownEcus {
     unnamed: Vec<BTreeSet<u8>>,
     /// Who gave a positive answer, by request (see [`key`]).
     answered: BTreeMap<Vec<u8>, BTreeSet<String>>,
+    /// The most positive answers there were to a request, also without addresses.
+    most_answers: BTreeMap<Vec<u8>, usize>,
 }
 
 /// Requests are told apart by service and, if there is one, PID.
@@ -159,6 +169,8 @@ impl KnownEcus {
 
     /// Learns from positive `answers` to `request`: who is there, and what they answer.
     pub fn see(&mut self, request: &[u8], answers: &[EcuResponse]) {
+        let most = self.most_answers.entry(key(request).to_vec()).or_default();
+        *most = answers.len().max(*most);
         for EcuResponse { ecu, data } in answers.iter().filter(|answer| !answer.ecu.is_empty()) {
             let pids = self.pids.entry(ecu.clone()).or_default();
             if let [0x01, base] = *request {
@@ -193,11 +205,12 @@ impl KnownEcus {
         !self.is_empty()
             && (!answers.damaged.is_empty()
                 || answers.is_busy()
-                || self.is_any_silent(request, answers))
+                || !self.silent(request, answers).is_empty())
     }
 
-    /// Whether nothing came from one of the ECUs, not counting those that needn't answer a PID.
-    fn is_any_silent(&self, request: &[u8], answers: &Answers) -> bool {
+    /// The ECUs from which nothing came, or one empty address if it can't be told which. Not those
+    /// that needn't answer a PID.
+    pub fn silent(&self, request: &[u8], answers: &Answers) -> Vec<String> {
         let pid = if request[0] == 0x01 {
             request.get(1)
         } else {
@@ -205,15 +218,90 @@ impl KnownEcus {
         };
         if !self.unnamed.is_empty() {
             let has_it = |pids: &&BTreeSet<u8>| pid.is_none_or(|pid| pids.contains(pid));
-            return answers.count() < self.unnamed.iter().filter(has_it).count();
+            let expected = self.unnamed.iter().filter(has_it).count();
+            return if answers.count() < expected {
+                vec![String::new()]
+            } else {
+                vec![]
+            };
         }
-        let before = self.answered.get(key(request));
-        self.pids.iter().any(|(ecu, pids)| {
-            let is_expected = pid.is_none_or(|pid| pids.contains(pid))
-                || before.is_some_and(|ecus| ecus.contains(ecu));
+        let is_silent = |(ecu, pids): &(&String, &BTreeSet<u8>)| {
+            let is_expected =
+                pid.is_none_or(|pid| pids.contains(pid)) || self.answered_before(ecu, request, 0);
             let is_heard =
-                answers.damaged.contains(ecu) || answers.all().any(|reply| reply.ecu == *ecu);
+                answers.damaged.contains(*ecu) || answers.all().any(|reply| reply.ecu == **ecu);
             is_expected && !is_heard
-        })
+        };
+        let silent = self.pids.iter().filter(is_silent);
+        silent.map(|(ecu, _)| ecu.clone()).collect()
     }
+
+    /// Whether `ecu` once answered `request`. Without its address, whether more ECUs did than now,
+    /// `count`.
+    pub fn answered_before(&self, ecu: &str, request: &[u8], count: usize) -> bool {
+        let request = key(request);
+        if ecu.is_empty() {
+            self.most_answers
+                .get(request)
+                .is_some_and(|&most| most > count)
+        } else {
+            self.answered
+                .get(request)
+                .is_some_and(|ecus| ecus.contains(ecu))
+        }
+    }
+
+    /// Whether `ecu` keeps fault codes: it says that it has the number of them (PID 01), or listed
+    /// some when asked with `stored`, the request for them. For `count`, see
+    /// [`answered_before`](Self::answered_before).
+    pub fn has_fault_codes(&self, ecu: &str, stored: &[u8], count: usize) -> bool {
+        const STATUS: u8 = 0x01;
+        let has_status = || {
+            if ecu.is_empty() {
+                let unnamed = self.unnamed.iter();
+                unnamed.filter(|pids| pids.contains(&STATUS)).count() > count
+            } else {
+                self.pids
+                    .get(ecu)
+                    .is_some_and(|pids| pids.contains(&STATUS))
+            }
+        };
+        self.answered_before(ecu, stored, count) || has_status()
+    }
+
+    /// What is missing from `answers`. Silence is also how an ECU says that it doesn't have the
+    /// service, so it only counts from one that `must_answer`. The same goes for a refusal that
+    /// says so, and `must_have`.
+    pub fn missing(
+        &self,
+        request: &[u8],
+        answers: &Answers,
+        must_answer: impl Fn(&str) -> bool,
+        must_have: impl Fn(&str) -> bool,
+    ) -> Vec<MissingAnswer> {
+        let missing = |ecu: &str, reason| MissingAnswer::new(ecu, request[0], reason);
+        let silent = self.silent(request, answers);
+        let silent = (silent.iter())
+            .filter(|ecu| must_answer(ecu))
+            .map(|ecu| missing(ecu, MissingReason::NoAnswer));
+        let refused = answers.refused.iter().filter_map(|reply| {
+            let code = reply.data[2];
+            (!NO_SUCH_SERVICE.contains(&code) || must_have(&reply.ecu))
+                .then(|| missing(&reply.ecu, MissingReason::Refused { code }))
+        });
+        let damaged = (answers.damaged.iter()).map(|ecu| missing(ecu, MissingReason::Damaged));
+        tidy(silent.chain(refused).chain(damaged).collect())
+    }
+}
+
+/// By address, each ECU once. One that can't be told is probably among the others, if there are
+/// any.
+pub(crate) fn tidy(mut missing: Vec<MissingAnswer>) -> Vec<MissingAnswer> {
+    let mut seen = BTreeSet::new();
+    missing.retain(|answer| seen.insert(answer.ecu.clone()));
+    missing.sort_by(|a, b| a.ecu.cmp(&b.ecu));
+    if missing.iter().any(|answer| !answer.ecu.is_empty()) {
+        missing.retain(|answer| !answer.ecu.is_empty());
+    }
+    missing
 }
