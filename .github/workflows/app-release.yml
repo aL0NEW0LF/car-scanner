@@ -85,7 +85,7 @@ jobs:
         run: |
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
           apk="carscanner-$APP_VERSION.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          cp apps/android/app/build/outputs/apk/release/app-release.apk "$apk"
           # Not piped into tee: the step would go on after a failed verification.
           "$apksigner" verify --print-certs "$apk" > certs.txt || { cat certs.txt; exit 1; }
           cat certs.txt
@@ -121,7 +121,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: screen-tests
-          path: screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
+          path: apps/android/screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
           if-no-files-found: error
 
       - name: Delete the keystore
