@@ -170,6 +170,19 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
         section("Engine module", part_number, |number| {
             println!("  Part number: {}", String::from_utf8_lossy(&number).trim());
         })?;
+        section(
+            "Engine module's fault codes",
+            client.module(engine).read_fault_codes(),
+            |codes| {
+                println!("  Failed now or before: {}", codes.len());
+                for fault in codes {
+                    println!(
+                        "    {}, type {:02X}, {:?}",
+                        fault.code, fault.failure_type, fault.status
+                    );
+                }
+            },
+        )?;
         section("Live value after it", client.read_pid(0x0C), |value| {
             println!("  {}: {} {}", value.name, value.text, value.unit);
         })?;
