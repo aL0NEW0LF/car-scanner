@@ -5,6 +5,8 @@ gradlew text eol=lf
 *.sh text eol=lf
 # updateKotlinAbi writes these with LF on every platform.
 *.api text eol=lf
+# Prettier, which checks these, only accepts LF.
+website/** text=auto eol=lf
 *.bat text eol=crlf
 *.ps1 text eol=crlf
 *.webp binary
