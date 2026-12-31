@@ -4,6 +4,8 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	// The library docs are made from the libraries' READMEs, outside this folder.
+	server: { fs: { allow: ['.', '../libs'] } },
 	plugins: [
 		tailwindcss(),
 		sveltekit({
