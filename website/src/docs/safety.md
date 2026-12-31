@@ -16,7 +16,7 @@ A few [car data](/docs/car-data/) values need a module to be put in a diagnostic
 
 ## The write guard
 
-The library under the app refuses requests that change the car unless an app has explicitly allowed them. That covers clearing codes, writes, routines, resets and security access. Finding a way around this guard counts as a [security issue](https://github.com/aL0NEW0LF/obd-kotlin/blob/main/SECURITY.md): please report it privately.
+The library under the app refuses requests that change the car unless an app has explicitly allowed them. That covers clearing codes, writes, routines, resets and security access. Finding a way around this guard counts as a [security issue](https://github.com/aL0NEW0LF/car-scanner/blob/main/SECURITY.md): please report it privately.
 
 ## What the app doesn't do
 
@@ -24,4 +24,4 @@ The library under the app refuses requests that change the car unless an app has
 - Reset service intervals, regenerate particulate filters or calibrate sensors
 - Anything with immobilisers or keys
 
-The [roadmap](https://github.com/aL0NEW0LF/obd-kotlin/blob/main/ROADMAP.md) explains why, and what would have to be true before that changes.
+The [roadmap](https://github.com/aL0NEW0LF/car-scanner/blob/main/ROADMAP.md) explains why, and what would have to be true before that changes.

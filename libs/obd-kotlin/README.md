@@ -42,7 +42,7 @@ dependencies {
 }
 ```
 
-The repository's older address, `https://al0new0lf.github.io/obd-kotlin/maven`, still works.
+The repository's older address, `https://al0new0lf.github.io/obd-kotlin/maven`, only has the versions up to `0.10.1`.
 
 The artifacts are signed with the maintainer's GPG key (`.asc` files next to each artifact).
 

@@ -2,7 +2,7 @@
 
 A desktop OBD-II scanner for Windows, Linux and macOS, and the open-source Rust library it is
 built on, for cheap ELM327-compatible adapters (USB, Bluetooth and Wi-Fi). It is the desktop
-sibling of the Android app and Kotlin library in the [same repository](https://github.com/aL0NEW0LF/obd-kotlin).
+sibling of the Android app and Kotlin library in the [same repository](https://github.com/aL0NEW0LF/car-scanner).
 
 > Work in progress: the project is set up (build, CI, releases), but no feature is implemented yet.
 
@@ -33,7 +33,7 @@ Planned, following the Android app:
 ### Installing
 
 There is no desktop release yet. The archives will be in the
-[app's releases](https://github.com/aL0NEW0LF/obd-kotlin/releases), next to the Android APK. Download the one for your
+[app's releases](https://github.com/aL0NEW0LF/car-scanner/releases), next to the Android APK. Download the one for your
 system and extract it:
 
 | System | Archive | Run |

@@ -71,7 +71,7 @@ a demo adapter).
 
 <!-- Not /releases/latest: that can be a release of the library, which has no APK. -->
 Download `carscanner-X.Y.Z.apk` from the newest
-[Car Scanner release](https://github.com/aL0NEW0LF/obd-kotlin/releases?q=%22Car+Scanner%22&expanded=true)
+[Car Scanner release](https://github.com/aL0NEW0LF/car-scanner/releases?q=%22Car+Scanner%22&expanded=true)
 on the phone and open it; Android asks you to allow installs from your browser or file manager
 first. Updates install over the previous version. The release notes give the signing certificate's
 SHA-256 digest, so you can check the APK comes from this project (`apksigner verify --print-certs`).

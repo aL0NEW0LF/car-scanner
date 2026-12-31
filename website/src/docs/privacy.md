@@ -29,4 +29,4 @@ The site has no cookies, no analytics and nothing loaded from other sites. It is
 
 ## Questions
 
-Open an [issue on GitHub](https://github.com/aL0NEW0LF/obd-kotlin/issues), or read the [source code](https://github.com/aL0NEW0LF/obd-kotlin): all of this can be checked there.
+Open an [issue on GitHub](https://github.com/aL0NEW0LF/car-scanner/issues), or read the [source code](https://github.com/aL0NEW0LF/car-scanner): all of this can be checked there.

@@ -190,10 +190,9 @@ repository. crates.io only allows it for a crate that already exists, so:
 
 1. The first version, 0.1.0, was published by hand.
 2. On crates.io, in the crate's Settings → Trusted Publishing, add a GitHub publisher: owner
-   `aL0NEW0LF`, repository `obd-kotlin`, workflow `obdii-release.yml`, environment
+   `aL0NEW0LF`, repository `car-scanner`, workflow `obdii-release.yml`, environment
    `crates-io`.
    The crate moved here from the `car-scanner-desktop` repository: remove the publisher that names it.
-   When this repository is renamed, change the publisher again.
 
 In the repository's Settings → Environments → `crates-io` (created by the first workflow run, or
 by hand), you can add a deployment tag rule `obdii-v*` and required reviewers, so only a release tag,

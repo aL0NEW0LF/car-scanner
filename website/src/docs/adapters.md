@@ -13,7 +13,7 @@ The app talks to ELM327-compatible adapters: small plugs for the car's OBD port,
 
 **So far, the app has mostly been tested with its built-in simulator.** Tests with real cars and adapters are only starting, so there is no list of tested adapters yet.
 
-Your result helps to make that list, even if everything works. On the **Connect** tab, tap **Send diagnostics**, then **Report on GitHub**: it fills in the [report form](https://github.com/aL0NEW0LF/obd-kotlin/issues/new?template=adapter_report.yml) for you, with the VIN masked.
+Your result helps to make that list, even if everything works. On the **Connect** tab, tap **Send diagnostics**, then **Report on GitHub**: it fills in the [report form](https://github.com/aL0NEW0LF/car-scanner/issues/new?template=adapter_report.yml) for you, with the VIN masked.
 
 ## Clones and better adapters
 
