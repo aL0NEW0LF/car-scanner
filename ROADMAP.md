@@ -47,6 +47,16 @@ New in library `0.7.0` and app `0.3.0`:
 - **Adapter identification** (library and app): recognises STN-based adapters such as OBDLink, finds out
   what the connected adapter accepts, and warns where a feature needs a better one.
 
+## Known problems
+
+All of them are rare. A session log from a car or an adapter that shows one helps the most.
+
+| Problem | What is known |
+|---|---|
+| **Some clones never connect to older K-line cars** | They answer `OK` to `ATH1` (show the sender's address) but leave the address out, so the reply is misread. To fix. |
+| **A CAN error may be blamed on the ignition** | In the detailed self-tests (mode 06). Not confirmed yet: to check, then fix. |
+| **A slow module's answer can get lost on CAN** | With adapters older than ELM327 v2.1, which stop listening too early. This comes from the adapter, so no fix is planned; see the [library's README](obd/README.md). |
+
 ## Now: real-world testing and reach
 
 | Item | What it involves | Good for a first contribution? |
@@ -54,19 +64,34 @@ New in library `0.7.0` and app `0.3.0`:
 | **Real-car validation** | Run the app on as many car and adapter combinations as possible and turn the session logs into test fixtures. Every report helps, including "it works". | Yes: use the adapter report template |
 | **Adapter compatibility list** | A table in the docs of tested adapters (clones, vLinker, OBDLink…) and cars, with what works, built from those reports. | Yes |
 | **More translations** | The app speaks English, French and Arabic. Next: corrections from native speakers, and any other language, through a translation platform. | Yes |
-| **Distribution** | Publish the app on IzzyOnDroid, then F-Droid. | |
+| **Distribution** | Publish the app on IzzyOnDroid, then F-Droid. The APK is about 4 MB, well under IzzyOnDroid's 30 MB limit. | |
 | **Wider phone support** | The app runs on Android 12 and later, but has only been tried on emulators below Android 16: reports from real phones with Android 12 to 15 help. Android 8 to 11 would also need the older Bluetooth and location permissions. | Yes: use the adapter report template |
 
-## Next: deeper reading
+## Next: more useful every day
 
 | Item | What it involves |
 |---|---|
+| **Live warnings** | Warn while driving, for example when the coolant is too hot or the battery voltage too low. |
+| **History per car** | Keep past fault codes, checks and trips together for each car, on the phone only. |
 | **OBDb on real cars** | Check the OBDb definitions on real cars, and send discoveries and test cases back to the OBDb. |
+
+## Also possible
+
+Not planned in any order yet. An issue that says how you would use one helps to choose.
+
+| Item | What it involves |
+|---|---|
+| **Fuel use and cost per trip** | Work it out from the values that the car reports, which differ from car to car. |
+| **More standard live values** | Such as the oxygen sensors: decoding them in the library, then offering them on the dashboard. |
+| **Fault code descriptions in French and Arabic** | They are only in English today, and have to be written in the project's own words. |
+| **Trips on a map** | Optional, as it needs the phone's location. The location must stay on the phone like the rest of the trip. |
+| **BMW i3 and plug-in hybrid battery values** | Still to be decided. The app leaves this module out for safety: on some cars, another module could misread a request to it as a command that changes something. |
 
 ## Later
 
 | Item | What it involves |
 |---|---|
+| **Module scan on K-line cars** | The scan and the OBDb values only reach modules on CAN. It would mostly help the scan, as hardly any OBDb definitions use K-line. |
 | **Desktop app** | A separate app in Rust, with its own OBD library written from scratch: [car-scanner-desktop](https://github.com/aL0NEW0LF/car-scanner-desktop). Features are ported to it once they have settled here. |
 | **USB adapters on Android** | A USB serial transport in its own module, so the published library doesn't gain extra dependencies. |
 | **Long requests and bus monitoring** | ISO-TP requests longer than 7 bytes and filtered bus monitoring, on adapters that support them (STN chips). |
