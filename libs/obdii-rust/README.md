@@ -26,6 +26,7 @@ dependency on the app and can be used on its own.
 - `PidSpec`: what the library can decode, 40 of the standard values (mode 01), with their names and units.
 - `Elm327`: the driver below it. It sends one command at a time and stays in step, after a timeout and when a future
   is dropped half way, so that no reply is taken for the answer to another command.
+- `SerialTransport`: USB adapters, and those with Bluetooth Classic, through their serial port.
 - `TcpTransport`: Wi-Fi adapters, and anything else that speaks ELM327 over TCP. `StreamTransport` takes any other
   stream with `AsyncRead` and `AsyncWrite`; for the rest, implement `ObdTransport`.
 - `simulator`: a simulated adapter with a car behind it, to develop and test without either.
@@ -52,6 +53,45 @@ for value in client.read_pids(&[0x0C, 0x05, 0x42]).await? {
 `Timeout` if the adapter itself doesn't. After `ConnectionLost`, make a new client for a new connection.
 
 It works with any async runtime (Tokio, smol, a GUI's own) and needs none.
+
+### USB and Bluetooth adapters
+
+```rust
+use std::time::Duration;
+use obdii::{ObdClient, SerialTransport};
+
+for port in SerialTransport::ports()? {
+    println!("{}", port.display()); // COM5, /dev/ttyUSB0, /dev/cu.OBDII-Port…
+}
+
+let timeout = Duration::from_secs(20);
+let transport = SerialTransport::open("COM5", SerialTransport::DEFAULT_BAUD_RATE, timeout).await?;
+let client = ObdClient::new(transport);
+```
+
+Pair a Bluetooth adapter in the settings of the system first; the PIN is usually 1234 or 0000.
+
+- Windows then makes COM ports for it, mostly two: use the one that the Bluetooth settings call "outgoing".
+- Linux needs `rfcomm bind` to make `/dev/rfcomm0`, and the user in the group for serial ports, mostly `dialout`.
+- macOS names the port after the adapter.
+
+The baud rate only matters for USB. Most adapters have 38400, the default; if one doesn't answer, try 9600 and 115200.
+Bluetooth LE adapters have no serial port.
+
+### Trying it on a car
+
+`check_car` is a small program that connects and shows what it can read: values, fault codes, freeze frame, self-tests.
+It changes nothing in the car. In a copy of the repository:
+
+```shell
+cargo run -p obdii --example check_car                             # lists the serial ports
+cargo run -p obdii --example check_car -- COM5 --log target/car.log
+cargo run -p obdii --example check_car -- 192.168.0.10:35000       # Wi-Fi
+cargo run -p obdii --example check_car -- demo                     # no car needed
+```
+
+The log has everything that was sent and received, with the VIN masked. It helps when you
+[report a problem](https://github.com/aL0NEW0LF/car-scanner/issues).
 
 ### Fault codes
 
@@ -153,7 +193,7 @@ assert_eq!(client.connect().await?.ecus, ["7E8"]);
 
 ### Without async
 
-`obdii::blocking` has the same client and driver with calls that wait. In an app with a user interface, call them from a
+`obdii::blocking` has the same client and driver with calls that wait, and `open_serial` and `connect_tcp` to connect. In an app with a user interface, call them from a
 background thread.
 
 ```rust
@@ -169,7 +209,7 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 ## Planned
 
 - Fault codes and identification of single modules, detailed test results (mode 06).
-- More transports: serial (USB and Bluetooth COM ports), Bluetooth LE.
+- Bluetooth LE adapters.
 - Session recording and replay.
 
 ## Installation
