@@ -31,13 +31,6 @@ const fn behind(response: u32, address: u8) -> ModuleAddress {
     ModuleAddress::extended(0x6F1, response, address, ModuleAddress::TESTER).unwrap()
 }
 
-fn allowed() -> ObdOptions {
-    ObdOptions {
-        allow_writes: true,
-        ..ObdOptions::default()
-    }
-}
-
 /// With headers off.
 fn adapter() -> Adapter {
     Adapter::new(&[("3E00", &["7E 00"]), ("010D", &["41 0D 00"])])

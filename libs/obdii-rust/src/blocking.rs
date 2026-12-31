@@ -168,6 +168,21 @@ impl ObdClient {
         block_on(self.inner.read_trouble_codes())
     }
 
+    /// Clears the fault codes, freeze frames and self-tests of every ECU: see
+    /// [`crate::ObdClient::clear_trouble_codes`]. Ask the user first.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::clear_trouble_codes`].
+    pub fn clear_trouble_codes(&self) -> Result<(), ObdError> {
+        block_on(self.inner.clear_trouble_codes())
+    }
+
+    /// See [`crate::ObdClient::ecus_with_fault_codes`].
+    pub fn ecus_with_fault_codes(&self) -> Vec<String> {
+        self.inner.ecus_with_fault_codes()
+    }
+
     /// Reads the values saved with a fault code: see [`crate::ObdClient::read_freeze_frame`].
     ///
     /// # Errors

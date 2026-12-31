@@ -1,4 +1,7 @@
+use std::fmt;
+
 use crate::Dtc;
+use crate::error::describe_refusal;
 
 /// The fault codes of every ECU that answered: see
 /// [`ObdClient::read_trouble_codes`](crate::ObdClient::read_trouble_codes).
@@ -87,5 +90,24 @@ impl MissingAnswer {
     /// For a reply that the adapter didn't finish: nobody knows whose it was.
     pub(crate) fn unfinished(service: u8) -> Self {
         Self::new("", service, MissingReason::Damaged)
+    }
+
+    /// Whether it is only a damaged line in the reply, of which nobody knows whose it was.
+    pub(crate) fn is_anyones(&self) -> bool {
+        self.ecu.is_empty() && self.reason == MissingReason::Damaged
+    }
+}
+
+/// In English, for a log: `no answer`, `refused: conditions not correct (22)`.
+impl fmt::Display for MissingReason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoAnswer => f.write_str("no answer"),
+            Self::Damaged => f.write_str("damaged answer"),
+            Self::Refused { code } => {
+                write!(f, "refused: {} ({code:02X})", describe_refusal(*code))
+            }
+            Self::CodesNotListed => f.write_str("not every code listed"),
+        }
     }
 }

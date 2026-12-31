@@ -3,11 +3,11 @@
 //!
 //! **Work in progress.** So far, [`ObdClient`] connects to the car, reads its live values
 //! and [fault codes](TroubleCodes), the values [saved with one](FreezeFrame) and the
-//! [self-tests](Readiness), and sends requests of your own, to every ECU or to
-//! [one module](DiagnosticModule). Below it is the driver, [`Elm327`], which sends one
-//! command at a time and returns the adapter's reply lines. [`TcpTransport`] is for Wi-Fi
-//! adapters, and the [`simulator`] to try it all without a car. Clearing codes comes next.
-//! See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
+//! [self-tests](Readiness), [clears the codes](ObdClient::clear_trouble_codes), and sends
+//! requests of your own, to every ECU or to [one module](DiagnosticModule). Below it is the
+//! driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
+//! lines. [`TcpTransport`] is for Wi-Fi adapters, and the [`simulator`] to try it all
+//! without a car. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
 //!
 //! ```no_run
 //! use std::time::Duration;

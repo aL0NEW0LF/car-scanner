@@ -171,13 +171,6 @@ const SETTINGS_THAT_HIDE_WRITES: &[&str] = &[
     "STCAF 01 04", // not as documented, in case an adapter takes them
 ];
 
-fn allowed() -> ObdOptions {
-    ObdOptions {
-        allow_writes: true,
-        ..ObdOptions::default()
-    }
-}
-
 #[test]
 fn commands_that_change_the_car_are_refused_by_default() {
     for command in WRITES {
