@@ -24,14 +24,16 @@ dependencyResolutionManagement {
 
 rootProject.name = "car scanner"
 include(":app")
+project(":app").projectDir = file("apps/android/app")
 
 // Tests of the app's screens on an emulator, run by CI on the release APK.
 include(":screen-tests")
+project(":screen-tests").projectDir = file("apps/android/screen-tests")
 
-// The open-source OBD library. Everything under obd/ is self-contained (it never depends on :app),
-// so it can later be moved to its own repository with `git subtree split --prefix=obd`.
+// The open-source OBD library. Everything under libs/obd-kotlin/ is self-contained (it never depends on :app),
+// so it can later be moved to its own repository with `git subtree split --prefix=libs/obd-kotlin`.
 include(":obd-core", ":obd-android", ":obd-simulator", ":obd-signalsets")
-project(":obd-core").projectDir = file("obd/core")
-project(":obd-android").projectDir = file("obd/android")
-project(":obd-simulator").projectDir = file("obd/simulator")
-project(":obd-signalsets").projectDir = file("obd/signalsets")
+project(":obd-core").projectDir = file("libs/obd-kotlin/core")
+project(":obd-android").projectDir = file("libs/obd-kotlin/android")
+project(":obd-simulator").projectDir = file("libs/obd-kotlin/simulator")
+project(":obd-signalsets").projectDir = file("libs/obd-kotlin/signalsets")

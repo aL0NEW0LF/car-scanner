@@ -60,7 +60,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: app-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: apps/android/app/build/outputs/apk/debug/*.apk
 
       - name: Upload reports
         if: failure()
@@ -106,7 +106,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: app-release-throwaway-key
-          path: app/build/outputs/apk/release/app-release.apk
+          path: apps/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
       - name: Build the screen tests
@@ -116,7 +116,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: screen-tests
-          path: screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
+          path: apps/android/screen-tests/build/outputs/apk/debug/screen-tests-debug.apk
           if-no-files-found: error
 
   start-release-apk:

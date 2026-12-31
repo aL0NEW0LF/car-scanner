@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Goes through the screens of the app that is installed on the connected phone or emulator (start-app.sh
-# installs it), with the tests in screen-tests/. They work with any APK of the app, whatever key signed it.
+# installs it), with the tests in apps/android/screen-tests/. They work with any APK of the app, whatever key signed it.
 # Unlock a phone's screen first. It leaves the app in English, with a short trip of the demo car.
 #
 # Usage: test-screens.sh <screen-tests.apk>   (needs adb; with several devices connected, set ANDROID_SERIAL)

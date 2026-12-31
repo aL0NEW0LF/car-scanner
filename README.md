@@ -9,11 +9,11 @@ ELM327-compatible adapters (Bluetooth Classic, Bluetooth LE and Wi-Fi).
 
 | Path | What it is |
 |---|---|
-| [`obd/`](obd/) | The OBD library: `obd-core` (ELM327 driver, client, decoders, Wi-Fi transport; Kotlin Multiplatform), `obd-android` (Bluetooth Classic and LE transports), `obd-simulator` (an in-process ELM327 + engine ECU) and `obd-signalsets` (manufacturer values from OBDb signal sets). See [obd/README.md](obd/README.md). |
-| [`app/`](app/) | The Android app (Jetpack Compose, Material 3), a client of the library. |
+| [`libs/obd-kotlin/`](libs/obd-kotlin/) | The OBD library: `obd-core` (ELM327 driver, client, decoders, Wi-Fi transport; Kotlin Multiplatform), `obd-android` (Bluetooth Classic and LE transports), `obd-simulator` (an in-process ELM327 + engine ECU) and `obd-signalsets` (manufacturer values from OBDb signal sets). See [libs/obd-kotlin/README.md](libs/obd-kotlin/README.md). |
+| [`apps/android/app/`](apps/android/app/) | The Android app (Jetpack Compose, Material 3), a client of the library. |
 
-`obd/` is self-contained: it never depends on `app/`, so it can be split into its own repository
-later.
+`libs/obd-kotlin/` is self-contained: it never depends on anything in `apps/`, so it can be split
+into its own repository later.
 
 ## The app
 
@@ -124,4 +124,4 @@ described in [SECURITY.md](SECURITY.md).
 ## License
 
 [Apache License 2.0](LICENSE), for the app and the library. The library keeps its own copy in
-[obd/LICENSE](obd/LICENSE), so it stays licensed if it is moved to its own repository.
+[libs/obd-kotlin/LICENSE](libs/obd-kotlin/LICENSE), so it stays licensed if it is moved to its own repository.

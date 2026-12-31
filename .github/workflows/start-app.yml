@@ -1,7 +1,7 @@
 name: Start the app
 
 # Starts a signed release APK on two emulators: the oldest Android version the app runs on, and the one it
-# targets. Then goes through all its tabs with the demo car (screen-tests/). CI and the app release call
+# targets. Then goes through all its tabs with the demo car (apps/android/screen-tests/). CI and the app release call
 # this. Only the release build goes through the code optimiser (R8), so every other check can pass while it
 # crashes at launch, as the published 0.1.0 did, or on one of its screens.
 on:

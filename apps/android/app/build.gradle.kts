@@ -7,7 +7,7 @@ plugins {
 // APP_VERSION in gradle.properties.
 val appVersion = providers.gradleProperty("APP_VERSION").get()
 
-// The app is built with the library in this repository (obd/), so this is the version it ships with.
+// The app is built with the library in this repository (libs/obd-kotlin/), so this is the version it ships with.
 val obdVersion = providers.gradleProperty("OBD_VERSION").get()
 
 // Android only installs an update whose versionCode is higher, so derive it from the version instead
@@ -96,7 +96,7 @@ dependencies {
     implementation(libs.reorderable) // drag to reorder the dashboard tiles
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // Coroutines + our OBD library (obd/)
+    // Coroutines + our OBD library (libs/obd-kotlin/)
     implementation(libs.kotlinx.coroutines.android)
     implementation(project(":obd-core"))
     implementation(project(":obd-android"))

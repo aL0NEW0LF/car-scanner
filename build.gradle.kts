@@ -27,7 +27,7 @@ dokka {
     moduleVersion.set(providers.gradleProperty("OBD_VERSION"))
 }
 
-// Shared Maven coordinates, POM metadata and docs for the OBD library modules (obd/*).
+// Shared Maven coordinates, POM metadata and docs for the OBD library modules (libs/obd-kotlin/*).
 // Coordinates come from gradle.properties (OBD_GROUP, OBD_VERSION).
 subprojects {
     if (!name.startsWith("obd-")) return@subprojects

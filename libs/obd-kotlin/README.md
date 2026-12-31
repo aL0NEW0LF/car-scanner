@@ -334,11 +334,11 @@ run in virtual time.
 | `./gradlew :dokkaGenerate` | API docs for the four modules, in `build/dokka/html` (the latest release's are at <https://al0new0lf.github.io/obd-kotlin/>) |
 | `./gradlew publishToMavenLocal` | All artifacts, POMs and javadoc jars, into `~/.m2` |
 | `./gradlew publishAllPublicationsToGithubPagesRepository` | The release's Maven repository layout, unsigned, into `build/maven-repo` |
-| `./gradlew updateKotlinAbi` | Accepts a public API change (rewrites `obd/*/api/*.api`) |
+| `./gradlew updateKotlinAbi` | Accepts a public API change (rewrites `libs/obd-kotlin/*/api/*.api`) |
 
 ### Public API check
 
-Each module's public API is recorded in `obd/<module>/api/<module>.api`. `checkKotlinAbi` (run by
+Each module's public API is recorded in `libs/obd-kotlin/<module>/api/<module>.api`. `checkKotlinAbi` (run by
 `check`) fails when the compiled API no longer matches that file. A removed or changed declaration
 breaks users of the library. If the change is intended, run `updateKotlinAbi` and commit the updated
 `.api` file with the change; the diff makes API changes visible in review.
@@ -350,7 +350,7 @@ doesn't see AGP 9's built-in Kotlin compilation yet. Both produce the same file 
 GitHub Actions (`.github/workflows/ci.yml`) runs `check`, builds the sample app and the API docs,
 and publishes the library to a local Maven repository, on every push to `main` and on pull requests. The docs and the debug APK are uploaded as artifacts.
 Pushing a tag `obd-vX.Y.Z` publishes the four modules to the Maven repository and the API docs on
-GitHub Pages (`.github/workflows/release.yml`; see "Releasing" in [CONTRIBUTING.md](../CONTRIBUTING.md)).
+GitHub Pages (`.github/workflows/release.yml`; see "Releasing" in [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## Privacy
 
