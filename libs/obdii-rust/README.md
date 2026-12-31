@@ -1,7 +1,7 @@
 # obdii
 
-> Work in progress: the driver is there, the client that reads values and fault codes isn't yet. Tested with
-> scripted adapters only, not on a real car.
+> Work in progress: it connects and reads live values, but no fault codes yet. Tested with simulated and scripted
+> adapters only, not on a real car.
 
 A Rust library for talking to cars through ELM327-compatible OBD-II adapters (USB, Bluetooth,
 Wi-Fi), built for the quirks of cheap clone adapters. It is a port of the
@@ -11,21 +11,35 @@ dependency on the app and can be used on its own.
 
 ## What works
 
-- `Elm327`: a driver that sends one command at a time and stays in step, after a timeout and when a future is
-  dropped half way, so that no reply is taken for the answer to another command.
+- `ObdClient`: resets the adapter, finds the car's protocol, its VIN and the values it supports, then reads live
+  values. Up to 6 values share a request on CAN. One lost reply doesn't hide a value or the VIN.
+- `PidSpec`: what the library can decode, 40 of the standard values (mode 01), with their names and units.
+- `Elm327`: the driver below it. It sends one command at a time and stays in step, after a timeout and when a future
+  is dropped half way, so that no reply is taken for the answer to another command.
 - `TcpTransport`: Wi-Fi adapters, and anything else that speaks ELM327 over TCP. `StreamTransport` takes any other
   stream with `AsyncRead` and `AsyncWrite`; for the rest, implement `ObdTransport`.
 - `simulator`: a simulated adapter with a car behind it, to develop and test without either.
 
 ```rust
 use std::time::Duration;
-use obdii::{Elm327, TcpTransport};
+use obdii::{ObdClient, TcpTransport};
 
 let timeout = Duration::from_secs(5);
 let transport = TcpTransport::connect(TcpTransport::DEFAULT_ADDRESS, timeout).await?; // 192.168.0.10:35000
-let elm = Elm327::new(transport);
-println!("{:?}", elm.send("ATI").await?); // ["ELM327 v1.5"]
+let client = ObdClient::new(transport);
+let info = client.connect().await?;
+println!("{:?} on {:?}", info.adapter_version, info.protocol);
+
+let speed = client.read_pid(0x0D).await?;
+println!("{}: {} {}", speed.name, speed.text, speed.unit); // Vehicle speed: 57 km/h
+
+for value in client.read_pids(&[0x0C, 0x05, 0x42]).await? {
+    println!("{}: {} {}", value.name, value.text, value.unit);
+}
 ```
+
+`connect` fails with `EcuNotResponding` if the adapter works but the car doesn't answer (is the ignition on?), and with
+`Timeout` if the adapter itself doesn't. After `ConnectionLost`, make a new client for a new connection.
 
 It works with any async runtime (Tokio, smol, a GUI's own) and needs none.
 
@@ -35,19 +49,18 @@ It works with any async runtime (Tokio, smol, a GUI's own) and needs none.
 and six more modules. `DemoScenario` picks what is wrong with the car, or with the adapter.
 
 ```rust
-use obdii::Elm327;
+use obdii::ObdClient;
 use obdii::simulator::{DemoScenario, SimulatedElm327, SimulatedTime};
 
 let car = SimulatedElm327::new(DemoScenario::IbizaRunning)
     .with_time(SimulatedTime::new()); // for tests: nobody has to wait. Leave it out to feel like a real adapter
-let elm = Elm327::new(car);
-elm.send("ATSP6").await?;
-assert_eq!(elm.send("03").await?, ["43 02 03 01 01 71"]); // P0301 and P0171
+let client = ObdClient::new(car);
+assert_eq!(client.connect().await?.ecus, ["7E8"]);
 ```
 
 ### Without async
 
-`obdii::blocking` has the same driver with calls that wait. In an app with a user interface, call them from a
+`obdii::blocking` has the same client and driver with calls that wait. In an app with a user interface, call them from a
 background thread.
 
 ```rust
@@ -55,18 +68,16 @@ use std::time::Duration;
 use obdii::{TcpTransport, blocking};
 
 let transport = blocking::connect_tcp(TcpTransport::DEFAULT_ADDRESS, Duration::from_secs(5))?;
-let elm = blocking::Elm327::new(transport);
-println!("{:?}", elm.send("ATI")?);
+let client = blocking::ObdClient::new(transport);
+client.connect()?;
+println!("{} rpm", client.read_pid(0x0C)?.text);
 ```
 
 ## Planned
 
-- Replies as data: the parser (one answer per ECU, CAN ISO-TP multi-frame reassembly, "response pending") is
-  written, and becomes usable with the client.
-- Protocol detection, supported PIDs, VIN.
-- Live values (mode 01), fault codes (modes 03, 07, 0A) with descriptions, freeze frame (mode 02),
-  readiness monitors.
-- A write guard: requests that change the car's state (clearing codes and similar) are refused
+- Fault codes (modes 03, 07, 0A) with descriptions, freeze frame (mode 02), readiness monitors.
+- Requests of your own, to all ECUs or to one module.
+- A write guard for those: requests that change the car's state (clearing codes and similar) are refused
   unless explicitly enabled.
 - More transports: serial (USB and Bluetooth COM ports), Bluetooth LE.
 - Session recording and replay.
@@ -85,9 +96,12 @@ API documentation: <https://docs.rs/obdii>.
 
 ## Safety
 
-Use it while parked. `Elm327` sends whatever it is given, also commands that change something in the car, such as
-`04`, which clears the fault codes: ask the user first. The client will refuse such requests unless they are
-explicitly enabled.
+Use it while parked. `ObdClient` only reads so far: nothing it sends changes something in the car. Once it can send
+such requests, it will refuse them unless they are explicitly enabled. `Elm327` sends whatever it is given, also
+commands that change something in the car, such as `04`, which clears the fault codes: ask the user first.
+
+The VIN is personal data. `AdapterInfo` hides most of it in its `Debug` output, so that it doesn't end up in a log by
+accident.
 
 ## License
 

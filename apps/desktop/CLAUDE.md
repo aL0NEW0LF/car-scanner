@@ -49,9 +49,10 @@ The app toolchain is pinned in `rust-toolchain.toml`. Linux needs `apps/desktop/
 ## Library (`obdii`)
 
 Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names, so read the Kotlin file first. Done:
-`Elm327.kt`, `ObdTransport.kt`, `WifiConnector.kt`, `FrameParser.kt`, and the simulator (`libs/obd-kotlin/simulator`)
-as the module `simulator`. The Kotlin tests are the specification: port
-them with the code. What differs on purpose:
+`Elm327.kt`, `ObdTransport.kt`, `WifiConnector.kt`, `FrameParser.kt`, `AdapterSetup.kt`, `Pids.kt` (`pid.rs`),
+`ObdOptions.kt`, the simulator (`libs/obd-kotlin/simulator`) as the module `simulator`, and of `ObdClient.kt` and
+`EveryEcu.kt` (`client.rs`, `ecus.rs`) what connecting and live values need. The Kotlin tests are the specification:
+port them with the code. What differs on purpose:
 
 - Kotlin finishes a cancelled exchange in `NonCancellable`. A Rust future can be dropped wherever it waits, so `Link`
   keeps how far a command got, and the next command first reads the rest. **Whatever the next command has to know
@@ -60,10 +61,17 @@ them with the code. What differs on purpose:
   take none.
 - The simulated cars must stay the same as Kotlin's, to the byte: when one changes, change the other. `SimulatedTime`
   takes the place of the `clock` parameter. `DemoScenario.moduleAddresses` comes with the client's `ModuleAddress`.
+- `ObdClient` can't send a request of the caller's yet, so it has no write guard. **Don't add a way to do so without
+  the guard** (`isWrite`, `requireNoHiddenWrite` and `flowControlFor` in Kotlin).
+- `Target::Unknown` keeps the commands that take back a module's settings until each is answered; Kotlin has a map for
+  it, `undoModule`, and sends `ATFCSM0` twice.
+- The adapter's version is also taken from a banner that comes late, among the settings. If the engine isn't found and
+  the adapter can't show addresses, the list of every ECU counts, not only the first.
+- `Debug` of `AdapterInfo` masks the VIN.
 - Nothing panics on what an adapter sends: a reply that can't be read is reported as damaged.
 
-`frame_parser` is private and unused outside tests until the client is ported: `lib.rs` has an `expect(dead_code)` that
-fails the build when it no longer applies.
+`has_first_frame` in `frame_parser.rs` is unused until requests to one module are ported: its `expect(dead_code)` fails
+the build when it no longer applies.
 
 ## Layout (app)
 
