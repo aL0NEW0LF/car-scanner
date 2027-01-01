@@ -15,6 +15,8 @@ on:
     branches: [main]
     paths:
       - 'website/**'
+      # Notes for developers, not a page.
+      - '!website/README.md'
       # The library's pages are made from these.
       - 'libs/obd-kotlin/README.md'
       - 'libs/obdii-rust/README.md'

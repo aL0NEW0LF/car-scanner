@@ -2,7 +2,9 @@ name: Desktop CI
 
 # The desktop app and the Rust library: format, lint and tests on Windows, Linux
 # and macOS, plus the obdii library's release checks, on pushes to main and pull
-# requests that change them. desktop-build.yml and obdii-release.yml call it
+# requests that change them, unless only their Markdown files change: no build
+# or test reads those, except that the package has to hold the library's README,
+# which a release checks. desktop-build.yml and obdii-release.yml call it
 # too, so nothing is released without passing it.
 on:
   push:
@@ -15,6 +17,8 @@ on:
       - 'rust-toolchain.toml'
       - '.cargo/**'
       - '.github/workflows/desktop-ci.yml'
+      # Last: a later pattern wins.
+      - '!**/*.md'
   pull_request:
     paths: *rust
   workflow_dispatch:
