@@ -162,6 +162,25 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
         print_missing(&readiness.missing);
     })?;
 
+    section("Self-test results", client.read_monitor_tests(), |tests| {
+        let Some(tests) = tests else {
+            return println!("  not reported");
+        };
+        for test in &tests.results {
+            println!(
+                "  {} {:02X}/{:02X} {}: {test} ({:?})",
+                test.ecu,
+                test.monitor_id,
+                test.test_id,
+                test.monitor_name().as_deref().unwrap_or("no name"),
+                test.status()
+            );
+        }
+        if !tests.unread.is_empty() {
+            println!("  MISSING: {:02X?}", tests.unread);
+        }
+    })?;
+
     // Requests to single modules, then again one to the whole car: the adapter has to be pointed at
     // each of them and back.
     let engine = ModuleAddress::new(0x7E0, 0x7E8).ok_or("not an address")?;
