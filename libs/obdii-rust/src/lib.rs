@@ -8,7 +8,7 @@
 //! every ECU or to [one module](DiagnosticModule). It also [finds out](ObdClient::scan_modules) which modules there are. Below it is the
 //! driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
 //! lines. [`SerialTransport`] is for USB and Bluetooth adapters, [`TcpTransport`] for
-//! Wi-Fi ones, and the [`simulator`] to try it all without a car. [`RecordingTransport`] records
+//! Wi-Fi ones, `BleTransport` for Bluetooth LE (with the feature `bluetooth-le`), and the [`simulator`] to try it all without a car. [`RecordingTransport`] records
 //! a session with a real one, and [`ReplayTransport`] plays it back in a test. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
 //!
 //! ```no_run
@@ -44,6 +44,8 @@
 
 mod adapter_setup;
 pub mod blocking;
+#[cfg(feature = "bluetooth-le")]
+mod bluetooth_le;
 mod client;
 mod dtc;
 mod ecus;
@@ -52,6 +54,7 @@ mod error;
 mod frame_parser;
 mod freeze_frame;
 mod guard;
+mod handover;
 mod hex;
 mod identification;
 mod module;
@@ -73,6 +76,8 @@ mod transport;
 mod trouble_codes;
 mod uds_codes;
 
+#[cfg(feature = "bluetooth-le")]
+pub use bluetooth_le::{BleDevice, BleProfile, BleTransport};
 pub use client::{
     AdapterInfo, ConnectStep, ModuleScan, ObdClient, ScannedModule, UnansweredModule,
 };

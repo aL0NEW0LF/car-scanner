@@ -51,6 +51,53 @@ pub fn open_serial(
     block_on(SerialTransport::open(port, baud_rate, timeout))
 }
 
+/// [`BleTransport::scan`](crate::BleTransport::scan), but waits for the end of it.
+///
+/// # Errors
+///
+/// Those of [`BleTransport::scan`](crate::BleTransport::scan).
+#[cfg(feature = "bluetooth-le")]
+pub fn scan_bluetooth_le(time: Duration) -> io::Result<Vec<crate::BleDevice>> {
+    block_on(crate::BleTransport::scan(time))
+}
+
+/// [`BleTransport::scan_with`](crate::BleTransport::scan_with), but waits for the end of it.
+///
+/// # Errors
+///
+/// Those of [`BleTransport::scan`](crate::BleTransport::scan).
+#[cfg(feature = "bluetooth-le")]
+pub fn scan_bluetooth_le_with(
+    time: Duration,
+    on_device: impl FnMut(crate::BleDevice),
+) -> io::Result<()> {
+    block_on(crate::BleTransport::scan_with(time, on_device))
+}
+
+/// [`BleTransport::connect`](crate::BleTransport::connect), but waits for the connection.
+///
+/// # Errors
+///
+/// Those of [`BleTransport::connect`](crate::BleTransport::connect).
+#[cfg(feature = "bluetooth-le")]
+pub fn connect_bluetooth_le(id: &str, timeout: Duration) -> io::Result<crate::BleTransport> {
+    block_on(crate::BleTransport::connect(id, timeout))
+}
+
+/// [`BleTransport::connect_with`](crate::BleTransport::connect_with), but waits for the connection.
+///
+/// # Errors
+///
+/// Those of [`BleTransport::connect`](crate::BleTransport::connect).
+#[cfg(feature = "bluetooth-le")]
+pub fn connect_bluetooth_le_with(
+    id: &str,
+    profiles: &[crate::BleProfile],
+    timeout: Duration,
+) -> io::Result<crate::BleTransport> {
+    block_on(crate::BleTransport::connect_with(id, profiles, timeout))
+}
+
 /// [`crate::Elm327`] with calls that wait for the adapter.
 ///
 /// It can be shared between threads: their commands wait for each other.
