@@ -34,6 +34,7 @@ dependency on the app and can be used on its own.
 - `TcpTransport`: Wi-Fi adapters, and anything else that speaks ELM327 over TCP. `StreamTransport` takes any other
   stream with `AsyncRead` and `AsyncWrite`; for the rest, implement `ObdTransport`.
 - `simulator`: a simulated adapter with a car behind it, to develop and test without either.
+- `RecordingTransport` and `ReplayTransport`: record a session with a real car as readable text, and replay it as a test.
 
 ```rust
 use std::time::Duration;
@@ -94,8 +95,9 @@ cargo run -p obdii --example check_car -- 192.168.0.10:35000       # Wi-Fi
 cargo run -p obdii --example check_car -- demo                     # no car needed
 ```
 
-The log has everything that was sent and received, with the VIN and serial number masked. It helps when you
-[report a problem](https://github.com/aL0NEW0LF/car-scanner/issues).
+The log has everything that was sent and received, with the VIN and serial numbers masked. It helps when you
+[report a problem](https://github.com/aL0NEW0LF/car-scanner/issues), as it can be
+[replayed](#recording-and-replaying-a-session).
 
 ### Fault codes
 
@@ -287,6 +289,58 @@ let client = ObdClient::new(car);
 assert_eq!(client.connect().await?.ecus, ["7E8"]);
 ```
 
+### Recording and replaying a session
+
+`RecordingTransport` takes any other transport and notes every byte sent and received, with the time. The client takes
+the transport, so keep its `recording`:
+
+```rust
+use obdii::{ObdClient, RecordingTransport};
+
+let recorder = RecordingTransport::new(transport);
+let recording = recorder.recording();
+let client = ObdClient::new(recorder);
+let result = client.connect().await;
+
+// Also if something failed: that is when it is needed.
+let transcript = recording.transcript().with_vin_redacted();
+std::fs::write("ibiza-2012.txt", transcript.to_string())?;
+```
+
+```text
+obd-transcript 1
+# TX: sent to the adapter. RX: received from it. Times in ms from the start.
+  0 TX "ATZ\r"
+602 RX "ATZ\r\rELM327 v2.1\r\r>"
+609 TX "ATE0\r"
+621 RX "ATE0\rOK\r\r>"
+```
+
+**The VIN is personal data: call `with_vin_redacted` before you share or store a transcript.** It masks the VIN wherever
+it stands, except for the three characters of the manufacturer, and the serial numbers. What you add `with_metadata`
+stays as it is.
+
+Recordings are kept in memory. For hours of live values, `with_limit(10_000, 40_000)` keeps the first 10,000 events and
+the latest 40,000.
+
+`ReplayTransport` then takes the place of the adapter, in a test that needs no car:
+
+```rust
+use obdii::{ObdClient, ReplayTransport, Transcript};
+
+let transcript: Transcript = std::fs::read_to_string("ibiza-2012.txt")?.parse()?;
+let client = ObdClient::new(ReplayTransport::new(transcript));
+assert_eq!(client.connect().await?.ecus, ["7E8"]);
+```
+
+A replay is strict: the client must send what was recorded, in the same order. Otherwise it fails with `ReplayMismatch`,
+and so does everything after it. It may stop early, and what newer versions send in addition while connecting is
+allowed. Nobody has to wait for the replies; `with_recorded_delays` keeps their delays, to see a timeout again, but in
+made-up time.
+
+The [Kotlin library](https://github.com/aL0NEW0LF/car-scanner/tree/main/libs/obd-kotlin) and the session logs of the
+Android app have the same format.
+
 ### Without async
 
 `obdii::blocking` has the same client and driver with calls that wait, and `open_serial` and `connect_tcp` to connect. In an app with a user interface, call them from a
@@ -305,7 +359,6 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 ## Planned
 
 - Bluetooth LE adapters.
-- Session recording and replay.
 
 ## Installation
 
@@ -333,7 +386,8 @@ in the car, and those that would take away a setting the client relies on.
 codes.
 
 The VIN is personal data. `AdapterInfo` hides most of it in its `Debug` output, so that it doesn't end up in a log by
-accident. `ModuleIdentification` does the same with the serial number.
+accident. `ModuleIdentification` does the same with the serial number. A recorded session has both, until you call
+`with_vin_redacted`.
 
 ## License
 

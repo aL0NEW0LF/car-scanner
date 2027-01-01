@@ -93,7 +93,7 @@ impl ObdClient {
                         unread.insert(id);
                     }
                 }
-                Err(error) if error.is_connection_lost() => return Err(error),
+                Err(error) if error.is_fatal() => return Err(error),
                 Err(error) => {
                     unread.insert(id);
                     first_error.get_or_insert(error);

@@ -218,7 +218,7 @@ fn a_connection_lost_half_way_is_an_error() {
             vec![(Duration::ZERO, format!("{}\r\r>", lines[0]))]
         });
         let client = ObdClient::new(Dropping { inner, at });
-        assert!(fails(&client).is_connection_lost(), "{at}");
+        assert!(fails(&client).is_fatal(), "{at}");
         assert_eq!(asked(&log, at), 0);
     }
 }

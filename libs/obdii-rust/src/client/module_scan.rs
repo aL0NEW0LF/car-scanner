@@ -222,7 +222,7 @@ async fn probe(module: DiagnosticModule<'_>) -> Result<Result<(), Vec<ObdError>>
 /// Takes out the errors that end the scan, as every other module would seem to be missing.
 fn unless_over<T>(result: Result<T, ObdError>) -> Result<Result<T, ObdError>, ObdError> {
     match result {
-        Err(error) if error.is_connection_lost() || error.is_refused_setting() => Err(error),
+        Err(error) if error.is_fatal() || error.is_refused_setting() => Err(error),
         result => Ok(result),
     }
 }

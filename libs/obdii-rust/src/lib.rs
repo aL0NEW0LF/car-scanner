@@ -8,7 +8,8 @@
 //! every ECU or to [one module](DiagnosticModule). It also [finds out](ObdClient::scan_modules) which modules there are. Below it is the
 //! driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
 //! lines. [`SerialTransport`] is for USB and Bluetooth adapters, [`TcpTransport`] for
-//! Wi-Fi ones, and the [`simulator`] to try it all without a car. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
+//! Wi-Fi ones, and the [`simulator`] to try it all without a car. [`RecordingTransport`] records
+//! a session with a real one, and [`ReplayTransport`] plays it back in a test. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
 //!
 //! ```no_run
 //! use std::time::Duration;
@@ -59,12 +60,15 @@ mod monitor_tests;
 mod options;
 mod pid;
 mod readiness;
+mod recording;
+mod replay;
 mod serial;
 pub mod simulator;
 mod stream;
 mod tcp;
 #[cfg(test)]
 mod test_support;
+mod transcript;
 mod transport;
 mod trouble_codes;
 mod uds_codes;
@@ -84,9 +88,12 @@ pub use monitor_tests::{MonitorTest, MonitorTestStatus, MonitorTests};
 pub use options::{ObdOptions, ObdProtocol};
 pub use pid::{PidSpec, PidValue};
 pub use readiness::{Monitor, MonitorStatus, Readiness};
+pub use recording::{Recording, RecordingTransport};
+pub use replay::{ReplayProgress, ReplayTransport};
 pub use serial::SerialTransport;
 pub use stream::StreamTransport;
 pub use tcp::TcpTransport;
+pub use transcript::{ParseTranscriptError, Transcript, TranscriptEvent, TranscriptEventKind};
 pub use transport::ObdTransport;
 pub use trouble_codes::{MissingAnswer, MissingReason, TroubleCodes};
 pub use uds_codes::{DtcStatus, UdsTroubleCode};

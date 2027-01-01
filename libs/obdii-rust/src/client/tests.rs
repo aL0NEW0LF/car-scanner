@@ -7,6 +7,7 @@ mod module_scan;
 mod modules;
 mod monitor_tests;
 mod readiness;
+mod replay;
 mod trouble_codes;
 mod typed_settings;
 mod write_guard;
@@ -732,15 +733,11 @@ fn a_closed_client_says_so() {
     let client = simulated(DemoScenario::IbizaRunning);
     block_on(client.connect()).unwrap();
     client.close();
-    assert!(
-        block_on(client.read_pid(0x0C))
-            .unwrap_err()
-            .is_connection_lost()
-    );
+    assert!(block_on(client.read_pid(0x0C)).unwrap_err().is_fatal());
     assert!(
         block_on(client.read_pids(&[0x0C, 0x0D]))
             .unwrap_err()
-            .is_connection_lost()
+            .is_fatal()
     );
-    assert!(block_on(client.connect()).unwrap_err().is_connection_lost());
+    assert!(block_on(client.connect()).unwrap_err().is_fatal());
 }
