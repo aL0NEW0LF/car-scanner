@@ -56,8 +56,9 @@ Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names,
 `EveryEcu.kt` (`client.rs`, `ecus.rs`) connecting, live values, reading and clearing fault codes (`client/trouble_codes.rs`), freeze frame,
 readiness, requests and the write guard; `Readiness.kt`, `DtcDescriptions.kt` (`dtc.rs`), `ModuleAddressing.kt`
 (`module_address.rs`), `DiagnosticModule.kt` (`module.rs`, `uds_codes.rs`, `identification.rs`), `ModuleScan.kt`
-(`client/module_scan.rs`), and `MonitorTests.kt` with `MonitorTestNames.kt` (`monitor_tests.rs`,
-`client/monitor_tests.rs`). The Kotlin tests are the specification: port them with the code.
+(`client/module_scan.rs`), `MonitorTests.kt` with `MonitorTestNames.kt` (`monitor_tests.rs`,
+`client/monitor_tests.rs`), `Transcript.kt`, `RecordingTransport.kt` (`recording.rs`), `ReplayTransport.kt`
+(`replay.rs`), and `VinRedaction.kt`, `VinReplies.kt` and `TypedVin.kt` (`transcript/`). The Kotlin tests are the specification: port them with the code.
 
 **The write guard is `guard.rs`, and its rules must stay the same as Kotlin's** (`isWrite`, `isUnknown` and what
 `sendRaw` refuses in `ObdClient.kt`, `requireNoHiddenWrite` and `flowControlFor` in `ModuleAddressing.kt`): when one side
@@ -87,6 +88,12 @@ What differs on purpose:
 - A module scan checks that the car's bus can carry every address before it sends anything; Kotlin notices it on the way.
   On 29-bit CAN, `obd_modules` also has the ECUs that first answered after `connect`. The wait after a refusal goes
   through the driver (`Elm327::next_reply`), so that it runs on the transport's clock.
+- A replay that doesn't match is `ObdError::ReplayMismatch`, not a panic. `ObdError::is_fatal` keeps the client's
+  fallbacks from hiding it, and it stays: everything sent later fails too. The replay's own answers also come after the
+  last recorded reply, where Kotlin stays silent.
+- Where a copy of the VIN has a byte that fits twice, `with_vin_redacted` masks both. Kotlin picks one, which can leave a
+  character of the VIN.
+- What was recorded is read through a handle (`Recording`, `ReplayProgress`), as the client owns the transport.
 - `Debug` of `AdapterInfo` masks the VIN, and that of `ModuleIdentification` the serial number.
 - `SerialTransport` (`serial.rs`) has no Kotlin counterpart: on a computer, Bluetooth Classic is a serial port. Its calls
   block, so two threads do them (`serial/threads.rs`). They can outlive the transport for a moment, and Linux and macOS
