@@ -18,10 +18,12 @@ use crate::{
 };
 
 mod freeze_frame;
+mod module_scan;
 mod readiness;
 mod target;
 mod trouble_codes;
 
+pub use module_scan::{ModuleScan, ScannedModule, UnansweredModule};
 use target::{Adapter, Pointer, Setting, Target};
 pub(crate) use trouble_codes::CLEAR_TIMEOUT;
 

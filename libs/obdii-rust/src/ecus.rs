@@ -169,6 +169,11 @@ impl KnownEcus {
         self.pids.keys().next().map(String::as_str)
     }
 
+    /// Of all those known; none if addresses aren't shown.
+    pub fn addresses(&self) -> impl Iterator<Item = &str> {
+        self.pids.keys().map(String::as_str)
+    }
+
     /// Learns from positive `answers` to `request`: who is there, and what they answer.
     pub fn see(&mut self, request: &[u8], answers: &[EcuResponse]) {
         let most = self.most_answers.entry(key(request).to_vec()).or_default();

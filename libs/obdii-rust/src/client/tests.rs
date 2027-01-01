@@ -3,6 +3,7 @@ mod clear_codes;
 mod freeze_frame;
 mod identification;
 mod module_codes;
+mod module_scan;
 mod modules;
 mod readiness;
 mod trouble_codes;
@@ -717,6 +718,7 @@ fn a_client_can_be_sent_and_shared() {
     check_send(client.clear_trouble_codes());
     check_send(client.read_freeze_frame(0));
     check_send(client.read_readiness());
+    check_send(client.scan_modules(&ModuleAddress::OBD_ECUS));
     let module = client.module(ModuleAddress::new(0x7E0, 0x7E8).unwrap());
     check_send(module.read_identification());
     check_send(module.read_fault_codes());

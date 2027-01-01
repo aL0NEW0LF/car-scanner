@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 use obdii::blocking::{self, ObdClient};
 use obdii::simulator::{DemoScenario, SimulatedElm327};
 use obdii::{
-    Dtc, MissingAnswer, ModuleAddress, MonitorStatus, ObdError, ObdTransport, PidValue,
+    Dtc, MissingAnswer, ModuleAddress, ModuleScan, MonitorStatus, ObdError, ObdTransport, PidValue,
     SerialTransport,
 };
 
@@ -162,8 +162,8 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
         print_missing(&readiness.missing);
     })?;
 
-    // A request to one module, then again one to the whole car: the adapter has to be pointed at
-    // the first and back.
+    // Requests to single modules, then again one to the whole car: the adapter has to be pointed at
+    // each of them and back.
     let engine = ModuleAddress::new(0x7E0, 0x7E8).ok_or("not an address")?;
     if client.can_reach(engine) {
         section(
@@ -202,10 +202,22 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
                 }
             },
         )?;
-        section("Live value after it", client.read_pid(0x0C), |value| {
-            println!("  {}: {} {}", value.name, value.text, value.unit);
+    }
+    let addresses = client.obd_modules();
+    if addresses.iter().all(|&address| client.can_reach(address)) {
+        let start = Instant::now();
+        section("Module scan", client.scan_modules(&addresses), |scan| {
+            print_scan(&scan);
+            println!(
+                "  {} addresses in {:.1} s",
+                addresses.len(),
+                start.elapsed().as_secs_f64()
+            );
         })?;
     }
+    section("Live value after it", client.read_pid(0x0C), |value| {
+        println!("  {}: {} {}", value.name, value.text, value.unit);
+    })?;
     println!("\nDone in {:.1} s.", start.elapsed().as_secs_f64());
     Ok(())
 }
@@ -247,6 +259,29 @@ fn print_codes(kind: &str, codes: &[Dtc]) {
             "    {code}: {}",
             description.as_deref().unwrap_or(code.system())
         );
+    }
+}
+
+fn print_scan(scan: &ModuleScan) {
+    for module in &scan.found {
+        let id = module.identification.as_ref();
+        let name = id.and_then(|id| id.system_name.as_deref());
+        let codes = match &module.fault_codes {
+            Ok(codes) => format!("{} fault codes", codes.len()),
+            Err(error) if module.fault_codes_read_failed() => {
+                format!("fault codes FAILED: {}", with_cause(error))
+            }
+            Err(error) => format!("no fault codes this way: {error}"),
+        };
+        println!(
+            "  {}: {}, {codes}",
+            module.address,
+            name.unwrap_or("no name")
+        );
+    }
+    for module in &scan.unanswered {
+        let attempts: Vec<String> = module.attempts.iter().map(ToString::to_string).collect();
+        println!("  {}: nothing ({})", module.address, attempts.join("; "));
     }
 }
 

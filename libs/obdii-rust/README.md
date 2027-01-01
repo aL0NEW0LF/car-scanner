@@ -18,6 +18,7 @@ dependency on the app and can be used on its own.
 - Clearing the fault codes (mode 04), if you allow it. Every ECU that keeps codes has to confirm it.
 - Single modules (ABS, airbag…), with UDS: their name, part number and versions, and their fault codes with status, to
   read and to clear.
+- A scan that finds out which modules answer, at the standard addresses or those you give it.
 - Freeze frame (mode 02): the values that the car saved with a fault code.
 - Readiness: whether the check-engine light is on, which self-tests have run, and the distance since the codes were
   cleared.
@@ -82,8 +83,8 @@ Bluetooth LE adapters have no serial port.
 
 ### Trying it on a car
 
-`check_car` is a small program that connects and shows what it can read: values, fault codes, freeze frame, self-tests.
-It changes nothing in the car. In a copy of the repository:
+`check_car` is a small program that connects and shows what it can read: values, fault codes, freeze frame, self-tests,
+modules. It changes nothing in the car. In a copy of the repository:
 
 ```shell
 cargo run -p obdii --example check_car                             # lists the serial ports
@@ -171,6 +172,38 @@ println!("{:?} {:?}", id.system_name, id.part_number); // Some("ABS ESP") Some("
 
 It also has the software version, the hardware number and the serial number. Each is `None` if the module doesn't tell.
 
+### Scanning for modules
+
+To find out which modules there are, give `scan_modules` the addresses to try. `obd_modules` has the standard ones, where
+the engine and often the gearbox are; those of other modules depend on the make:
+
+```rust
+use obdii::ModuleAddress;
+
+let mut addresses = client.obd_modules();
+addresses.push(ModuleAddress::new(0x760, 0x768).unwrap());
+
+let scan = client.scan_modules(&addresses).await?;
+for module in &scan.found {
+    let name = module.identification.as_ref().and_then(|id| id.system_name.as_deref());
+    match &module.fault_codes {
+        Ok(codes) => println!("{} {name:?}: {} fault codes", module.address, codes.len()),
+        Err(error) => println!("{} {name:?}: {error}", module.address),
+    }
+}
+for module in &scan.unanswered {
+    println!("{}: {:?}", module.address, module.attempts);
+}
+```
+
+The scan only reads, and asks nobody but these addresses. Each gets a second chance, as a reply can get lost.
+`scan_modules_with` also tells how far it is, for a progress bar.
+
+- **Fault codes that can't be read** are an error, not an empty list. Many engines don't report them this way, which is
+  fine; `fault_codes_read_failed` is true if the module may have some that didn't arrive.
+- **No answer** doesn't prove that there is no module: it may be at another address, or behind a gateway. `attempts` tells
+  `NoData` (nothing replied) from a problem of the adapter or the bus.
+
 ### Freeze frame and readiness
 
 ```rust
@@ -244,7 +277,7 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 
 ## Planned
 
-- A scan for the car's modules, detailed test results (mode 06).
+- Detailed test results (mode 06).
 - Bluetooth LE adapters.
 - Session recording and replay.
 
