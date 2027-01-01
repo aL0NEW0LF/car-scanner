@@ -56,7 +56,7 @@ Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names,
 `EveryEcu.kt` (`client.rs`, `ecus.rs`) connecting, live values, reading and clearing fault codes (`client/trouble_codes.rs`), freeze frame,
 readiness, requests and the write guard; `Readiness.kt`, `DtcDescriptions.kt` (`dtc.rs`), `ModuleAddressing.kt`
 (`module_address.rs`), `DiagnosticModule.kt` (`module.rs`, `uds_codes.rs`, `identification.rs`), `ModuleScan.kt`
-(`client/module_scan.rs`), `MonitorTests.kt` with `MonitorTestNames.kt` (`monitor_tests.rs`,
+(`client/module_scan.rs`), `AdapterIdentity.kt` (`client/adapter_identity.rs`), `MonitorTests.kt` with `MonitorTestNames.kt` (`monitor_tests.rs`,
 `client/monitor_tests.rs`), `Transcript.kt`, `RecordingTransport.kt` (`recording.rs`), `ReplayTransport.kt`
 (`replay.rs`), and `VinRedaction.kt`, `VinReplies.kt` and `TypedVin.kt` (`transcript/`). The Kotlin tests are the specification: port them with the code.
 

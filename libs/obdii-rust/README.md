@@ -30,6 +30,7 @@ dependency on the app and can be used on its own.
 - `PidSpec`: what the library can decode, 40 of the standard values (mode 01), with their names and units.
 - `Elm327`: the driver below it. It sends one command at a time and stays in step, after a timeout and when a future
   is dropped half way, so that no reply is taken for the answer to another command.
+- `identify_adapter`: whether the adapter is an ELM327, an OBDLink or a clone, and what it can't do.
 - `SerialTransport`: USB adapters, and those with Bluetooth Classic, through their serial port.
 - `TcpTransport`: Wi-Fi adapters, and anything else that speaks ELM327 over TCP. `StreamTransport` takes any other
   stream with `AsyncRead` and `AsyncWrite`; for the rest, implement `ObdTransport`.
@@ -82,6 +83,24 @@ Pair a Bluetooth adapter in the settings of the system first; the PIN is usually
 
 The baud rate only matters for USB. Most adapters have 38400, the default; if one doesn't answer, try 9600 and 115200.
 Bluetooth LE adapters have no serial port.
+
+### What the adapter can do
+
+Clones often claim a version whose commands they don't have. `identify_adapter` asks the adapter itself, with 6 or 7
+short commands that only read or turn off what is off already:
+
+```rust
+use obdii::AdapterCapability;
+
+let adapter = client.identify_adapter().await?; // once, after connect
+println!("{:?} {:?} {:?}", adapter.family, adapter.firmware, adapter.description); // Stn Some("STN2232 v5.10.3") …
+if adapter.supports(AdapterCapability::CustomFlowControl) == Some(false) {
+    // Modules whose two addresses aren't 8 apart may lose replies longer than one frame.
+}
+```
+
+`supports` is `None` if the adapter didn't give a clear answer. `AdapterFamily::Clone` needs evidence: a version that
+never existed, or a command missing that the claimed version has. Serial numbers are not asked for.
 
 ### Trying it on a car
 
