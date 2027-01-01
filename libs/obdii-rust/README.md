@@ -12,7 +12,8 @@ dependency on the app and can be used on its own.
 ## What works
 
 - `ObdClient`: resets the adapter, finds the car's protocol, its VIN and the values it supports, then reads live
-  values. Up to 6 values share a request on CAN. One lost reply doesn't hide a value or the VIN.
+  values. Up to 6 values share a request on CAN. One lost reply doesn't hide a value or the VIN. `read_vin` reads the
+  VIN again, for instance to make sure that the adapter is still in the same car.
 - Fault codes: stored, pending and permanent (modes 03, 07 and 0A), from every ECU, with offline descriptions of the
   common generic ones. An ECU that doesn't answer is reported, never taken for one without codes.
 - Clearing the fault codes (mode 04), if you allow it. Every ECU that keeps codes has to confirm it.
