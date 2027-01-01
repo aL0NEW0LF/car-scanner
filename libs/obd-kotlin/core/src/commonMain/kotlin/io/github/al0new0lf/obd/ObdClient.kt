@@ -156,7 +156,6 @@ public class ObdClient(
         }
         val setup = AdapterSetup(elm, options.commandTimeout)
         setup.reset()
-        val version = setup.version ?: "ELM327 (version unknown)"
 
         onStep("Configuring adapter…")
         setup.configure()
@@ -204,7 +203,7 @@ public class ObdClient(
             null
         }
         return AdapterInfo(
-            adapterVersion = version,
+            adapterVersion = setup.version ?: "ELM327 (version unknown)",
             protocol = description,
             batteryVoltage = voltage,
             vin = readVin(),
@@ -662,7 +661,7 @@ public class ObdClient(
         if (first.isEmpty() || first.any(::looksLikeEngine)) return first
         val again = responsesOrEmpty(0x01, 0x00)
         // Without addresses, nobody knows whose answers these are.
-        if (again.any { it.ecu.isEmpty() }) return if (again.size > first.size) again else first
+        if ((first + again).any { it.ecu.isEmpty() }) return if (again.size > first.size) again else first
         return (first + again).distinctBy { it.ecu }.sortedBy { it.ecu }
     }
 

@@ -81,8 +81,6 @@ What differs on purpose:
   only once the adapter confirmed it. Otherwise a dropped future could send the next request to the wrong module.
 - **A clear is sent once**, also when its future is dropped or its answers are lost: never put it through
   `ask_every_ecu`, which asks again.
-- The adapter's version is also taken from a banner that comes late, among the settings. If the engine isn't found and
-  the adapter can't show addresses, the list of every ECU counts, not only the first.
 - A fault code is a type, `Dtc`, which knows its description and system. The texts are Kotlin's: when one changes, change
   the other. `pending_known` isn't stored, it follows from `missing`, and a refusal's code is in `MissingReason`.
 - A module scan checks that the car's bus can carry every address before it sends anything; Kotlin notices it on the way.
