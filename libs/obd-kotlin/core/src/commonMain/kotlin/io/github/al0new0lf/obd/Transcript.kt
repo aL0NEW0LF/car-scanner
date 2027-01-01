@@ -89,8 +89,9 @@ public data class Transcript(
      * identification 90) is masked wherever it appears in the received data, keeping only the first
      * three characters (the manufacturer code): `VSSZZZ6JZCR012345` becomes `VSSXXXXXXXXXXXXXX`.
      * What arrived of an incomplete reply to such a request is masked too: all of its text, if a lost
-     * part leaves it open which characters came first. Lengths and chunking are unchanged, so the copy
-     * still replays; [ObdClient.connect] then reports the masked VIN.
+     * part leaves it open which characters came first. So is a byte between the parts of a VIN that may
+     * belong to it. Lengths and chunking are unchanged, so the copy still replays; [ObdClient.connect]
+     * then reports the masked VIN.
      *
      * So is a VIN that was sent: in a command that writes one, as text, or as the one the car reported. The serial
      * numbers of modules (UDS identifier F18C, KWP2000 identification 8C) and of the adapter (`STSN`, `AT@2`) are masked
