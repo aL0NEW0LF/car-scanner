@@ -23,6 +23,7 @@ mod target;
 mod trouble_codes;
 
 use target::{Adapter, Pointer, Setting, Target};
+pub(crate) use trouble_codes::CLEAR_TIMEOUT;
 
 /// SAE J1979 limit for one mode 01 request on CAN (7 data bytes with the service byte).
 const MAX_PIDS_PER_REQUEST: usize = 6;

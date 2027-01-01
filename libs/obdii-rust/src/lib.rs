@@ -64,6 +64,7 @@ mod tcp;
 mod test_support;
 mod transport;
 mod trouble_codes;
+mod uds_codes;
 
 pub use client::{AdapterInfo, ConnectStep, ObdClient};
 pub use dtc::{Dtc, ParseDtcError};
@@ -81,3 +82,4 @@ pub use stream::StreamTransport;
 pub use tcp::TcpTransport;
 pub use transport::ObdTransport;
 pub use trouble_codes::{MissingAnswer, MissingReason, TroubleCodes};
+pub use uds_codes::{DtcStatus, UdsTroubleCode};

@@ -565,6 +565,8 @@ fn writes_need_permission_whatever_the_address() {
                 "{address} {write:02X?}: {result:?}"
             );
         }
+        let result = block_on(client.module(address).clear_fault_codes());
+        assert!(matches!(result, Err(ObdError::WriteNotAllowed { .. })));
     }
     assert!(log_29.sent().is_empty() && log_11.sent().is_empty());
 }
