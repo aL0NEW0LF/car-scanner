@@ -1,0 +1,3 @@
+{ "commands": [
+{"hdr": "DA11", "rax": "2AF111", "pri": "14", "fcm1": true, "cmd": {"22": "0010"}, "freq": 1, "dbgfilter": {"to": 2021, "years": [2024], "from": 2027}, "signals": [{"id": "SILVERADO1500_MAF_DA11", "path": "Engine", "fmt": {"len": 16, "max": 655.35, "mul": 100, "div": 10000, "unit": "gramsPerSecond"}, "name": "Mass airflow sensor", "suggestedMetric": "massAirFlow"}]}
+]}

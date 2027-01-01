@@ -24,9 +24,9 @@ use std::time::Duration;
 use async_io::block_on;
 
 use crate::{
-    AdapterInfo, ConnectStep, EcuResponse, FreezeFrame, ModuleAddress, ModuleIdentification,
-    ModuleScan, MonitorTests, ObdError, ObdOptions, ObdTransport, PidValue, Readiness,
-    SerialTransport, TcpTransport, TroubleCodes, UdsSession, UdsTroubleCode,
+    AdapterIdentity, AdapterInfo, ConnectStep, EcuResponse, FreezeFrame, ModuleAddress,
+    ModuleIdentification, ModuleScan, MonitorTests, ObdError, ObdOptions, ObdTransport, PidValue,
+    Readiness, SerialTransport, TcpTransport, TroubleCodes, UdsSession, UdsTroubleCode,
 };
 
 /// [`TcpTransport::connect`], but waits for the connection.
@@ -142,6 +142,15 @@ impl ObdClient {
         block_on(self.inner.connect_with(on_step))
     }
 
+    /// Finds out what the adapter is and can do: see [`crate::ObdClient::identify_adapter`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::identify_adapter`].
+    pub fn identify_adapter(&self) -> Result<AdapterIdentity, ObdError> {
+        block_on(self.inner.identify_adapter())
+    }
+
     /// See [`crate::ObdClient::supported_pids`].
     pub fn supported_pids(&self) -> BTreeSet<u8> {
         self.inner.supported_pids()
@@ -181,6 +190,19 @@ impl ObdClient {
     /// Those of [`crate::ObdClient::read_battery_voltage`].
     pub fn read_battery_voltage(&self) -> Result<Option<f64>, ObdError> {
         block_on(self.inner.read_battery_voltage())
+    }
+
+    /// Reads values of the manufacturer: see [`crate::ObdClient::read_signals`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::read_signals`].
+    #[cfg(feature = "signal-sets")]
+    pub fn read_signals(
+        &self,
+        command: &crate::signal_sets::SignalCommand,
+    ) -> Result<Vec<crate::signal_sets::SignalValue>, ObdError> {
+        block_on(self.inner.read_signals(command))
     }
 
     /// Reads the fault codes of every ECU: see [`crate::ObdClient::read_trouble_codes`].

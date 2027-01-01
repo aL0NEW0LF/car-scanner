@@ -9,6 +9,10 @@
 //! cargo run -p obdii --example check_car -- demo                    simulated car
 //! ```
 //!
+//! With `--signals FILE YEAR` at the end, it also reads values of the manufacturer, which an OBDb file
+//! for the car's model describes (see `signal_sets`). That needs `--features signal-sets` before the
+//! `--`. Values that need a diagnostic session are left out.
+//!
 //! With `--log FILE` at the end, what was sent and received is written to a new file, which the
 //! library can replay. The VIN and serial numbers are masked there, as they stand for this one car.
 
@@ -53,6 +57,14 @@ fn run() -> Result<(), Box<dyn Error>> {
         file = Some(File::create_new(name).map_err(|e| format!("{name}: {e}"))?);
         args.drain(at..at + 2);
     }
+    let mut signals = None;
+    if let Some(at) = args.iter().position(|arg| arg == "--signals") {
+        let (Some(name), Some(year)) = (args.get(at + 1), args.get(at + 2)) else {
+            return Err("--signals needs the name of a file and a model year".into());
+        };
+        signals = Some(Signals::open(name, year)?);
+        args.drain(at..at + 3);
+    }
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let (target, baud_rate) = match args[..] {
         [] => return list_ports(),
@@ -74,7 +86,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         file,
         recording: recorder.recording(),
     };
-    let result = check(&ObdClient::new(recorder), &log);
+    let client = ObdClient::new(recorder);
+    let mut result = check(&client, &log);
+    if let (Ok(()), Some(signals)) = (&result, signals) {
+        result = signals.read(&client, &log).map_err(Into::into);
+    }
     log.save();
     result
 }
@@ -121,6 +137,20 @@ fn check(client: &ObdClient, log: &Log) -> Result<(), Box<dyn Error>> {
             Some(_) => "ANOTHER ONE",
         };
         println!("  {result}");
+    })?;
+    section(log, "Adapter", client.identify_adapter(), |adapter| {
+        println!("  Kind:        {:?}", adapter.family);
+        println!(
+            "  Firmware:    {}",
+            adapter.firmware.unwrap_or_else(unknown)
+        );
+        println!(
+            "  Description: {}",
+            adapter.description.unwrap_or_else(unknown)
+        );
+        for (capability, accepted) in &adapter.capabilities {
+            println!("  {capability:?}: {}", if *accepted { "yes" } else { "no" });
+        }
     })?;
     section(log, "Battery", client.read_battery_voltage(), |voltage| {
         println!(
@@ -258,6 +288,79 @@ fn check(client: &ObdClient, log: &Log) -> Result<(), Box<dyn Error>> {
     })?;
     println!("\nDone in {:.1} s.", start.elapsed().as_secs_f64());
     Ok(())
+}
+
+/// The manufacturer's values for one car.
+#[cfg(feature = "signal-sets")]
+struct Signals {
+    set: obdii::signal_sets::SignalSet,
+    year: i32,
+}
+
+#[cfg(feature = "signal-sets")]
+impl Signals {
+    fn open(name: &str, year: &str) -> Result<Self, Box<dyn Error>> {
+        let json = std::fs::read_to_string(name).map_err(|e| format!("{name}: {e}"))?;
+        Ok(Self {
+            set: json.parse()?,
+            year: year.parse()?,
+        })
+    }
+
+    fn read(&self, client: &ObdClient, log: &Log) -> Result<(), ObdError> {
+        println!("\nValues of the manufacturer");
+        let (mut silent, mut failed, mut left_out) = (vec![], 0, 0);
+        for command in self.set.commands_for(Some(self.year)) {
+            let address = command.address().filter(|&it| client.can_reach(it));
+            let has_session = command
+                .diagnostic_session
+                .or(command.session_after)
+                .is_some();
+            let Some(address) = address.filter(|_| !has_session) else {
+                left_out += 1;
+                continue;
+            };
+            if silent.contains(&address) {
+                continue;
+            }
+            match client.read_signals(command) {
+                Ok(values) => {
+                    for value in values {
+                        let text = value.text.as_deref().unwrap_or("no value");
+                        let signal = &value.signal;
+                        println!(
+                            "  {address} {}: {text} {}",
+                            signal.name,
+                            signal.unit_symbol()
+                        );
+                    }
+                }
+                Err(error @ ObdError::ConnectionLost { .. }) => return Err(error),
+                Err(ObdError::NoData { .. }) => silent.push(address),
+                Err(_) => failed += 1, // mostly because this car doesn't have the value
+            }
+            log.save();
+        }
+        for address in silent {
+            println!("  {address}: nothing");
+        }
+        println!("  {failed} requests refused or failed, {left_out} not sent");
+        Ok(())
+    }
+}
+
+#[cfg(not(feature = "signal-sets"))]
+enum Signals {}
+
+#[cfg(not(feature = "signal-sets"))]
+impl Signals {
+    fn open(_: &str, _: &str) -> Result<Self, Box<dyn Error>> {
+        Err("--signals needs cargo's --features signal-sets".into())
+    }
+
+    fn read(&self, _: &ObdClient, _: &Log) -> Result<(), ObdError> {
+        match *self {}
+    }
 }
 
 /// Prints a result, or why there is none. Only a lost connection ends the program.

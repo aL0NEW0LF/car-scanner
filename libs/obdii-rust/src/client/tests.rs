@@ -1,3 +1,4 @@
+mod adapter_identity;
 mod busy_adapter;
 mod clear_codes;
 mod freeze_frame;
