@@ -526,7 +526,7 @@ impl ObdClient {
                     }
                     error_for("0100", &lines)
                 }
-                Err(error) if error.is_connection_lost() => return Err(error),
+                Err(error) if error.is_fatal() => return Err(error),
                 Err(error) => error,
             };
             attempts.push(ProtocolAttempt { protocol, error });
@@ -948,7 +948,7 @@ impl Patience {
 fn optional<T>(result: Result<T, ObdError>) -> Result<Option<T>, ObdError> {
     match result {
         Ok(value) => Ok(Some(value)),
-        Err(error) if error.is_connection_lost() => Err(error),
+        Err(error) if error.is_fatal() => Err(error),
         Err(_) => Ok(None),
     }
 }

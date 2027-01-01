@@ -14,6 +14,18 @@ const RESET_ATTEMPTS: usize = 2;
 const SETTINGS_ATTEMPTS: usize = 3;
 const MAX_OLD_REPLIES: usize = 4;
 
+/// What a [`ReplayTransport`](crate::ReplayTransport) answers to `command` where the recorded client
+/// didn't send it. These go out more often, or at all, only if a reply leaves a doubt. The answers
+/// say nothing new, so that the connection goes on as recorded.
+pub(crate) fn reply_in_replay(command: &[u8]) -> Option<&'static str> {
+    let command = std::str::from_utf8(command).ok()?.trim_ascii();
+    match command {
+        "ATZ" => Some("\r>"),
+        "ATD" => Some("OK\r\r>"),
+        _ => SETTINGS.contains(&command).then_some("OK\r\r>"),
+    }
+}
+
 /// The start of connecting: brings the adapter to its defaults, whatever an earlier connection
 /// left it doing, and then to the settings that the client reads replies with.
 ///

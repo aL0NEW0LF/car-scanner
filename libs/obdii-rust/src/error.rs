@@ -100,6 +100,13 @@ pub enum ObdError {
         /// initialise. A protocol is tried more than once.
         attempts: Vec<ProtocolAttempt>,
     },
+    /// The client didn't send what the recorded one did, so a
+    /// [`ReplayTransport`](crate::ReplayTransport) can't go on: the requests have changed since
+    /// then, or the recording ends here.
+    ReplayMismatch {
+        /// What was sent, and what the recording has instead.
+        problem: String,
+    },
     /// This library doesn't know how to decode this value. Nothing was sent.
     UnknownPid {
         /// The mode 01 PID that was asked for.
@@ -123,9 +130,13 @@ impl ObdError {
         Self::ConnectionLost { cause: None }
     }
 
-    /// Whether to go on after an error of one request among several.
-    pub(crate) fn is_connection_lost(&self) -> bool {
-        matches!(self, Self::ConnectionLost { .. })
+    /// Whether no other request can work after this error, so that there is no point in going on
+    /// without the answer to this one.
+    pub(crate) fn is_fatal(&self) -> bool {
+        matches!(
+            self,
+            Self::ConnectionLost { .. } | Self::ReplayMismatch { .. }
+        )
     }
 
     /// Whether the adapter refused a setting (`AT…`). Without those that point it at a module,
@@ -211,6 +222,7 @@ impl fmt::Display for ObdError {
                     write!(f, " ({})", reasons.join("; "))
                 }
             }
+            Self::ReplayMismatch { problem } => write!(f, "not as recorded: {problem}"),
             Self::UnknownPid { pid } => write!(f, "no decoder for PID {pid:02X}"),
         }
     }

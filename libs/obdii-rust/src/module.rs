@@ -287,10 +287,9 @@ impl<'a> DiagnosticModule<'a> {
 /// Whether an error has nothing to do with the request itself, so that no other one would work.
 fn is_same_for_all(error: &ObdError) -> bool {
     match error {
-        ObdError::ConnectionLost { .. }
-        | ObdError::WrongBus { .. }
+        ObdError::WrongBus { .. }
         | ObdError::UnsupportedAddress { .. }
         | ObdError::InvalidCommand { .. } => true,
-        error => error.is_refused_setting(),
+        error => error.is_fatal() || error.is_refused_setting(),
     }
 }

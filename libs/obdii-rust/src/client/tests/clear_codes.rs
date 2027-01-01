@@ -107,7 +107,7 @@ fn a_clear_that_may_have_worked_is_an_error_and_not_repeated() {
     assert!(matches!(clear(&client), Err(ObdError::Timeout { .. })));
     assert_eq!(asked(&log, "04"), 1);
     client.close();
-    assert!(clear(&client).unwrap_err().is_connection_lost());
+    assert!(clear(&client).unwrap_err().is_fatal());
 }
 
 /// The gearbox lists engine speed only.
