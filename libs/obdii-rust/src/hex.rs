@@ -24,7 +24,7 @@ mod tests {
     fn hex_text() {
         assert_eq!(hex_bytes("410D39").unwrap(), [0x41, 0x0D, 0x39]);
         assert_eq!(hex_bytes("ff").unwrap(), [0xFF]);
-        assert_eq!(hex_bytes("").unwrap(), []);
+        assert!(hex_bytes("").unwrap().is_empty());
         assert_eq!(hex_bytes("410"), None);
         assert_eq!(hex_bytes("4G"), None);
         assert_eq!(hex_bytes("Ω4"), None);

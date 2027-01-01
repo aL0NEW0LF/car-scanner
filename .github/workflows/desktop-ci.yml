@@ -78,6 +78,12 @@ jobs:
       - name: Tests
         run: cargo test --workspace --locked
 
+      # Off by default, so nothing above compiles it.
+      - name: Library with signal sets
+        run: |
+          cargo clippy -p obdii --all-targets --features signal-sets --locked -- -D warnings
+          cargo test -p obdii --features signal-sets --locked
+
   obd:
     name: obdii library
     runs-on: ubuntu-latest
@@ -105,11 +111,13 @@ jobs:
           fi
 
       - name: Minimum supported Rust version
-        run: cargo "+$OBD_MSRV" check -p obdii --locked
+        run: |
+          cargo "+$OBD_MSRV" check -p obdii --locked
+          cargo "+$OBD_MSRV" check -p obdii --features signal-sets --locked
 
-      # docs.rs is the library's documentation: broken links fail here.
+      # docs.rs is the library's documentation, with all features: broken links fail here.
       - name: Docs
-        run: cargo doc -p obdii --no-deps --locked
+        run: cargo doc -p obdii --no-deps --all-features --locked
         env:
           RUSTDOCFLAGS: -D warnings
 
