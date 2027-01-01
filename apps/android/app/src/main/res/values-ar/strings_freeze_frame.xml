@@ -10,7 +10,6 @@
     <string name="frame_commanded_egr">EGR المطلوب</string>
     <string name="frame_warm_ups">دورات التسخين منذ مسح الرموز</string>
     <string name="frame_distance_since_clear">المسافة منذ مسح الرموز</string>
-    <string name="frame_catalyst_temp">حرارة المحفّز B1S1</string>
     <string name="frame_absolute_load">الحمل المطلق</string>
     <string name="frame_commanded_lambda">لامدا المطلوبة</string>
     <string name="frame_relative_throttle">الخانق (نسبي)</string>

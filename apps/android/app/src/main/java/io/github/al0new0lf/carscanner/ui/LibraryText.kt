@@ -67,7 +67,6 @@ private val FRAME_NAMES = mapOf(
     0x2C to R.string.frame_commanded_egr,
     0x30 to R.string.frame_warm_ups,
     0x31 to R.string.frame_distance_since_clear,
-    0x3C to R.string.frame_catalyst_temp,
     0x43 to R.string.frame_absolute_load,
     0x44 to R.string.frame_commanded_lambda,
     0x45 to R.string.frame_relative_throttle,

@@ -32,6 +32,9 @@
     <string name="pid_timing_advance">تقديم الإشعال</string>
     <string name="pid_short_fuel_trim_b1">تصحيح الوقود القصير B1</string>
     <string name="pid_long_fuel_trim_b1">تصحيح الوقود الطويل B1</string>
+    <string name="pid_o2_sensor_b1s1">حساس الأكسجين B1S1</string>
+    <string name="pid_o2_sensor_b1s2">حساس الأكسجين B1S2</string>
+    <string name="pid_catalyst_temp">حرارة المحفّز B1S1</string>
     <string name="pid_battery_voltage">جهد البطارية</string>
     <string name="pid_ecu_voltage">جهد وحدة التحكم</string>
     <string name="pid_ambient_temp">حرارة الجو</string>

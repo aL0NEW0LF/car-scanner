@@ -34,6 +34,9 @@
     <string name="pid_timing_advance">Timing advance</string>
     <string name="pid_short_fuel_trim_b1">Short fuel trim B1</string>
     <string name="pid_long_fuel_trim_b1">Long fuel trim B1</string>
+    <string name="pid_o2_sensor_b1s1">O2 sensor B1S1</string>
+    <string name="pid_o2_sensor_b1s2">O2 sensor B1S2</string>
+    <string name="pid_catalyst_temp">Catalyst temp B1S1</string>
     <string name="pid_battery_voltage">Battery voltage</string>
     <string name="pid_ecu_voltage">ECU voltage</string>
     <string name="pid_ambient_temp">Ambient temp</string>
