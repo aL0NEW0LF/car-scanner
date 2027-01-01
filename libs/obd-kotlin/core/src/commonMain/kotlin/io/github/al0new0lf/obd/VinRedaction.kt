@@ -26,10 +26,7 @@ internal object VinRedaction {
         val typed = events.filter { it.kind == TranscriptEvent.Kind.SENT }.mapNotNull { TypedVin.of(it.data) }
         // Filler characters instead of a VIN could be found anywhere.
         val vins = (replies.vins + typed).filter { vin -> vin.toSet().size >= KEPT && vin.all { it in '0'..'9' || it in 'A'..'Z' } }
-        for (vin in vins) {
-            mask(stream, vin)
-            maskParts(stream, vin)
-        }
+        for (vin in vins) mask(stream, vin)
         var offset = 0
         return events.map { event ->
             when (event.kind) {
@@ -44,35 +41,52 @@ internal object VinRedaction {
         }
     }
 
+    /** Masks [vin] wherever it stands in [stream] (received text) as hex digits, whole or in part. In place. */
+    fun mask(stream: CharArray, vin: String) {
+        val slots = byteSlots(stream)
+        maskWhole(stream, slots, vin)
+        maskParts(stream, slots, vin)
+    }
+
     /**
-     * Masks every occurrence of [vin] in [stream] (received text), in place.
-     *
      * The VIN's bytes are spread over several frames, each with its own header, PCI byte or `N:`
      * index, and possibly a checksum; spaces may be on or off. So a match is a run of hex byte
-     * pairs that is contiguous within a line and may skip bytes only at line breaks.
+     * pairs that is contiguous within a line and may skip bytes only at line breaks. It may also skip
+     * a few lines, as frames from several ECUs can be interleaved.
+     *
+     * Where a byte is there twice, one of them by chance, nothing says which one belongs to the VIN.
+     * So every byte that is part of any match is masked: rather one too many than one of the VIN left.
      */
-    fun mask(stream: CharArray, vin: String) {
-        val target = vin.map { it.code }
-        val replacement = vin.mapIndexed { i, c -> if (i < KEPT) c.code else MASK }.map { it.toHex2() }
-        val slots = byteSlots(stream)
-        var start = 0
-        while (start < slots.size) {
-            val matched = matchFrom(slots, target, start)
-            if (matched == null) {
-                start++
-                continue
-            }
-            matched.forEachIndexed { i, s ->
-                stream[slots[s].offset] = replacement[i][0]
-                stream[slots[s].offset + 1] = replacement[i][1]
-            }
-            start = matched.last() + 1
+    private fun maskWhole(stream: CharArray, slots: List<Slot>, vin: String) {
+        // Bit n of a slot: it has character n, and the others can follow.
+        val ends = IntArray(slots.size)
+        for (at in slots.indices.reversed()) {
+            val isHere = vin.foldIndexed(0) { n, bits, c -> if (c.code == slots[at].value) bits or (1 shl n) else bits }
+            if (isHere == 0) continue
+            var next = 1 shl vin.length // nothing has to follow the last one
+            forEachFollower(slots, at) { next = next or ends[it] }
+            ends[at] = isHere and (next shr 1)
+        }
+        // The same, and the others also come before it.
+        val matches = IntArray(slots.size) { ends[it] and 1 }
+        for (at in slots.indices) {
+            if (matches[at] == 0) continue
+            forEachFollower(slots, at) { matches[it] = matches[it] or ((matches[at] shl 1) and ends[it]) }
+            if (matches[at] shr KEPT != 0) slots[at].mask(stream)
+        }
+    }
+
+    /** What can come after a byte of the VIN: on the same line only the very next one, on those after it any. */
+    private inline fun forEachFollower(slots: List<Slot>, at: Int, action: (Int) -> Unit) {
+        val line = slots[at].line
+        for (next in at + 1 until slots.size) {
+            if (slots[next].line > line + LINES_AHEAD) break
+            if (next == at + 1 || slots[next].line > line) action(next)
         }
     }
 
     /** Masks what is left of [vin] in [stream] where a frame before or after it was lost: a part within one line. */
-    fun maskParts(stream: CharArray, vin: String) {
-        val slots = byteSlots(stream)
+    private fun maskParts(stream: CharArray, slots: List<Slot>, vin: String) {
         for (start in slots.indices) {
             for (from in 0..vin.length - MIN_PART) {
                 var length = 0
@@ -82,16 +96,15 @@ internal object VinRedaction {
                 ) length++
                 // Not a run of zeros: any serial number may have one.
                 if (length < MIN_PART || vin.substring(from, from + length).toSet().size < KEPT) continue
-                for (i in maxOf(KEPT - from, 0) until length) {
-                    val offset = slots[start + i].offset
-                    MASK.toHex2().forEachIndexed { digit, c -> stream[offset + digit] = c }
-                }
+                for (i in maxOf(KEPT - from, 0) until length) slots[start + i].mask(stream)
             }
         }
     }
 
     /** A hex byte pair in the stream: where its two digits are, which line it is on, its value. */
-    private class Slot(val offset: Int, val line: Int, val value: Int)
+    private class Slot(val offset: Int, val line: Int, val value: Int) {
+        fun mask(stream: CharArray) = MASK.toHex2().forEachIndexed { digit, c -> stream[offset + digit] = c }
+    }
 
     private fun byteSlots(stream: CharArray): List<Slot> {
         val slots = mutableListOf<Slot>()
@@ -137,41 +150,5 @@ internal object VinRedaction {
             slots += Slot(start, line, value)
             start += 2
         }
-    }
-
-    /**
-     * Indices of the slots holding [target] if it starts at slot [start], else null. Backtracks over
-     * line breaks, looking a few lines ahead: frames from several ECUs can be interleaved.
-     */
-    private fun matchFrom(slots: List<Slot>, target: List<Int>, start: Int): List<Int>? {
-        if (slots[start].value != target[0]) return null
-        val path = ArrayList<Int>(target.size).apply { add(start) }
-        val failed = HashSet<Long>() // (target index, slot) pairs that can't complete a match
-
-        fun extend(): Boolean {
-            val next = path.size
-            if (next == target.size) return true
-            val last = path.last()
-            val candidates = buildList {
-                // Same line: the very next byte. Another line: any byte after a line break.
-                val line = slots[last].line
-                if (last + 1 < slots.size && slots[last + 1].line == line) add(last + 1)
-                for (s in last + 1 until slots.size) {
-                    if (slots[s].line > line + LINES_AHEAD) break
-                    if (slots[s].line > line) add(s)
-                }
-            }
-            for (s in candidates) {
-                val key = next.toLong() shl 32 or s.toLong()
-                if (slots[s].value != target[next] || key in failed) continue
-                path += s
-                if (extend()) return true
-                path.removeAt(path.lastIndex)
-                failed += key
-            }
-            return false
-        }
-
-        return if (extend()) path else null
     }
 }

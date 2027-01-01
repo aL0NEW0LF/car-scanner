@@ -36,7 +36,6 @@ internal object TypedVin {
                 at = compact.text.indexOf(vin, at + LENGTH)
             }
             VinRedaction.mask(stream, vin)
-            VinRedaction.maskParts(stream, vin)
         }
         return stream.concatToString()
     }

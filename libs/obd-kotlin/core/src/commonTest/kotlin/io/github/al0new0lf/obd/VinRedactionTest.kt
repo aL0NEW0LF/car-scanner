@@ -68,6 +68,71 @@ class VinRedactionTest {
         )
     }
 
+    /**
+     * A byte between two frames of the VIN that is its next character by chance. It can't be told apart, so it is
+     * masked too, whichever of the two comes first.
+     */
+    @Test
+    fun nothingOfACopyIsLeftIfAPartIsAmbiguous() {
+        val session = session(
+            SENT to "0902\r",
+            RECEIVED to "7E81014490201544553\r7E8215456494E303132\r7E82233343536373839\r\r>",
+            SENT to "221234\r",
+            RECEIVED to "7E81014621234544553\r7E904620254335433\r7E8215456494E303132\r7E904620254335433\r" +
+                "7E82233343536373839\r\r>",
+        )
+        assertEquals(
+            // The start that is kept of the first reply also fits the rest of the second.
+            "7E81014621234584553\r7E904620258335833\r7E82158585858585858\r7E904620254585458\r" +
+                "7E82258585858585858\r\r>",
+            received(session.withVinRedacted()).substringAfter("|"),
+        )
+    }
+
+    /** Whatever other modules send between the frames of a copy, in any number of them. */
+    @Test
+    fun nothingOfACopyIsLeftBetweenOtherReplies() {
+        val random = Random(1)
+        val characters = VIN.map { it.code.toHex2() }
+        repeat(2_000) {
+            fun noise() = List(random.nextInt(3)) { "7E904620" + List(3) { characters.random(random) }.joinToString("") + "\r" }
+            // The characters' places, to look only at those of the copy.
+            val frames = listOf("7E810146212" to 0..1, "7E821" to 2..8, "7E822" to 9..15, "7E823" to 16..16)
+            val reply = StringBuilder()
+            val places = mutableListOf<Int>()
+            for ((start, part) in frames) {
+                noise().forEach(reply::append)
+                reply.append(start)
+                for (i in part) {
+                    places += reply.length
+                    reply.append(characters[i])
+                }
+                reply.append('\r')
+            }
+            val session = session(
+                SENT to "0902\r",
+                RECEIVED to "7E81014490201544553\r7E8215456494E303132\r7E82233343536373839\r\r>",
+                SENT to "221234\r",
+                RECEIVED to "$reply\r>",
+            )
+            val after = received(session.withVinRedacted()).substringAfter("|")
+            for (i in 3 until VIN.length) assertEquals("58", after.substring(places[i], places[i] + 2), "character $i: $reply became $after")
+        }
+    }
+
+    /** Zeros instead of a VIN, or a few of them in it, are also in other answers. */
+    @Test
+    fun fillerIsNotLookedForElsewhere() {
+        val other = "7E81017621234303030\r7E82130303030303030\r7E82230303030303030\r7E82330303000000000\r\r>"
+        for (vin in listOf(
+            "7E81014490201303030\r7E82130303030303030\r7E82230303030303030\r\r>",
+            "7E81014490201544553\r7E82130303030303030\r7E82230303030303039\r\r>",
+        )) {
+            val session = session(SENT to "0902\r", RECEIVED to vin, SENT to "221234\r", RECEIVED to other)
+            assertEquals(other, received(session.withVinRedacted()).substringAfter("|"))
+        }
+    }
+
     /** Its frames would otherwise be told apart only by the first one, which may be lost. */
     @Test
     fun masksALateReplyToAnEarlierVinRequest() {
