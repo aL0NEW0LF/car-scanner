@@ -9,6 +9,13 @@
 //! cargo run -p obdii --example check_car -- demo                    simulated car
 //! ```
 //!
+//! Bluetooth LE adapters need the feature, `--features bluetooth-le` after `-p obdii`:
+//!
+//! ```text
+//! … --example check_car -- ble            lists the Bluetooth LE devices in range
+//! … --example check_car -- ble ID         connects to the one with this ID
+//! ```
+//!
 //! With `--signals FILE YEAR` at the end, it also reads values of the manufacturer, which an OBDb file
 //! for the car's model describes (see `signal_sets`). That needs `--features signal-sets` before the
 //! `--`. Values that need a diagnostic session are left out.
@@ -68,20 +75,34 @@ fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let (target, baud_rate) = match args[..] {
         [] => return list_ports(),
+        ["ble"] => return list_bluetooth_le(),
+        ["ble", id] => {
+            return check_through("Bluetooth LE", file, signals, || open_bluetooth_le(id));
+        }
         [target] => (target, SerialTransport::DEFAULT_BAUD_RATE),
         [target, baud_rate] => (target, baud_rate.parse()?),
         _ => return Err("too many arguments, see the top of check_car.rs".into()),
     };
 
-    println!("Opening {target}…");
-    let transport: Box<dyn ObdTransport> = if target == "demo" {
-        Box::new(SimulatedElm327::new(DemoScenario::IbizaRunning))
-    } else if let Ok(address) = target.parse::<SocketAddr>() {
-        Box::new(blocking::connect_tcp(address, OPEN_TIMEOUT)?)
-    } else {
-        Box::new(blocking::open_serial(target, baud_rate, OPEN_TIMEOUT)?)
-    };
-    let recorder = RecordingTransport::new(transport);
+    check_through(target, file, signals, || {
+        Ok(if target == "demo" {
+            Box::new(SimulatedElm327::new(DemoScenario::IbizaRunning))
+        } else if let Ok(address) = target.parse::<SocketAddr>() {
+            Box::new(blocking::connect_tcp(address, OPEN_TIMEOUT)?)
+        } else {
+            Box::new(blocking::open_serial(target, baud_rate, OPEN_TIMEOUT)?)
+        })
+    })
+}
+
+fn check_through(
+    name: &str,
+    file: Option<File>,
+    signals: Option<Signals>,
+    open: impl FnOnce() -> Result<Box<dyn ObdTransport>, Box<dyn Error>>,
+) -> Result<(), Box<dyn Error>> {
+    println!("Opening {name}…");
+    let recorder = RecordingTransport::new(open()?);
     let log = Log {
         file,
         recording: recorder.recording(),
@@ -106,6 +127,38 @@ fn list_ports() -> Result<(), Box<dyn Error>> {
         println!("  {}", port.display());
     }
     Ok(())
+}
+
+#[cfg(feature = "bluetooth-le")]
+fn list_bluetooth_le() -> Result<(), Box<dyn Error>> {
+    println!("Looking for Bluetooth LE devices…");
+    let devices = blocking::scan_bluetooth_le(Duration::from_secs(8))?;
+    if devices.is_empty() {
+        println!("None in range.");
+    }
+    for device in devices {
+        let name = device.name.as_deref().unwrap_or("(no name)");
+        println!("  {}  {name}", device.id);
+    }
+    Ok(())
+}
+
+#[cfg(feature = "bluetooth-le")]
+fn open_bluetooth_le(id: &str) -> Result<Box<dyn ObdTransport>, Box<dyn Error>> {
+    Ok(Box::new(blocking::connect_bluetooth_le(id, OPEN_TIMEOUT)?))
+}
+
+#[cfg(not(feature = "bluetooth-le"))]
+const NO_BLUETOOTH_LE: &str = "this needs --features bluetooth-le, see the top of check_car.rs";
+
+#[cfg(not(feature = "bluetooth-le"))]
+fn list_bluetooth_le() -> Result<(), Box<dyn Error>> {
+    Err(NO_BLUETOOTH_LE.into())
+}
+
+#[cfg(not(feature = "bluetooth-le"))]
+fn open_bluetooth_le(_: &str) -> Result<Box<dyn ObdTransport>, Box<dyn Error>> {
+    Err(NO_BLUETOOTH_LE.into())
 }
 
 fn check(client: &ObdClient, log: &Log) -> Result<(), Box<dyn Error>> {

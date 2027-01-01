@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # System libraries GPUI needs to build on Debian/Ubuntu (X11, Wayland,
-# keyboard handling, fonts). CI and the release workflow run this too.
+# keyboard handling, fonts), and D-Bus for the library's feature bluetooth-le.
+# CI and the release workflow run this too.
 set -eu
 
 sudo apt-get update
@@ -11,4 +12,5 @@ sudo apt-get install -y --no-install-recommends \
   libx11-dev libx11-xcb-dev \
   libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-xfixes0-dev \
   libfontconfig-dev libfreetype-dev \
+  libdbus-1-dev \
   libvulkan1

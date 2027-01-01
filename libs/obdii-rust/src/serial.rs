@@ -3,7 +3,7 @@ use std::future::{Future, poll_fn};
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll, Waker};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -11,11 +11,12 @@ use std::time::{Duration, Instant};
 use async_io::Timer;
 use serial2::SerialPort;
 
+use crate::handover::{Handover, lock};
 use crate::{ObdError, ObdTransport};
 
 mod threads;
 
-use threads::PortThreads;
+use threads::start_threads;
 
 /// How long one read of the port may wait: closing takes effect after that.
 const READ_WAIT: Duration = Duration::from_millis(100);
@@ -32,7 +33,7 @@ const WRITE_LIMIT: Duration = Duration::from_secs(5);
 const BUSY_WAIT: Duration = Duration::from_millis(1200);
 const BUSY_PAUSE: Duration = Duration::from_millis(50);
 
-/// The ports that this program has open, or is about to open. Only Windows makes sure that there is
+/// The ports that this program has open, or is about to open, and its Bluetooth LE adapters. Only Windows makes sure that there is
 /// one user at a time: elsewhere, the thread of a transport that was just dropped could still read
 /// what the adapter sends to the next one.
 static IN_USE: Mutex<Vec<(PathBuf, Weak<()>)>> = Mutex::new(Vec::new());
@@ -68,7 +69,7 @@ static IN_USE: Mutex<Vec<(PathBuf, Weak<()>)>> = Mutex::new(Vec::new());
 /// The port is read and written by two threads of its own, which end when this is dropped. It can
 /// take a moment until another program can open the port.
 pub struct SerialTransport {
-    threads: PortThreads,
+    link: Handover,
 }
 
 impl SerialTransport {
@@ -113,7 +114,7 @@ impl SerialTransport {
         })
         .await?;
         Ok(Self {
-            threads: PortThreads::start(port, WRITE_LIMIT)?,
+            link: start_threads::<OpenPort>(port, WRITE_LIMIT)?,
         })
     }
 }
@@ -130,15 +131,15 @@ impl ObdTransport for SerialTransport {
         cx: &mut Context<'_>,
         buffer: &mut [u8],
     ) -> Poll<Result<usize, ObdError>> {
-        self.threads.poll_read(cx, buffer)
+        self.link.poll_read(cx, buffer)
     }
 
     fn poll_write(&mut self, cx: &mut Context<'_>, bytes: &[u8]) -> Poll<Result<usize, ObdError>> {
-        self.threads.poll_write(cx, bytes)
+        self.link.poll_write(cx, bytes)
     }
 
     fn poll_flush(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), ObdError>> {
-        self.threads.poll_flush(cx)
+        self.link.poll_flush(cx)
     }
 }
 
@@ -164,14 +165,15 @@ impl Write for &OpenPort {
     }
 }
 
-/// Makes sure that nothing else in this program uses the port, for as long as the result exists.
-fn reserve(path: &Path) -> io::Result<Arc<()>> {
+/// Makes sure that nothing else in this program uses the port, or the Bluetooth LE adapter with this
+/// ID, for as long as the result exists.
+pub(crate) fn reserve(path: &Path) -> io::Result<Arc<()>> {
     // The same port can have several names on Linux, such as those in /dev/serial/by-id.
     let path = path.canonicalize().unwrap_or_else(|_| path.to_owned());
     let mut in_use = lock(&IN_USE);
     in_use.retain(|(_, user)| user.strong_count() > 0);
     if in_use.iter().any(|(other, _)| *other == path) {
-        let message = "this program is using the port already";
+        let message = "this program is using it already";
         return Err(io::Error::new(ErrorKind::ResourceBusy, message));
     }
     let user = Arc::new(());
@@ -257,11 +259,6 @@ async fn in_thread<T: Send + 'static>(
         })
     })
     .await
-}
-
-/// Nothing here panics while it holds a lock, and half a change can't be left behind.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Bluetooth ports on Linux, which `serial2` doesn't list.

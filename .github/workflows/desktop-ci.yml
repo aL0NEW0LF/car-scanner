@@ -35,6 +35,8 @@ env:
   CARGO_TERM_COLOR: always
   # Keep in step with rust-version in libs/obdii-rust/Cargo.toml.
   OBD_MSRV: "1.85"
+  # The same with the feature bluetooth-le, whose dependencies need a newer one.
+  OBD_BLE_MSRV: "1.88"
 
 jobs:
   fmt:
@@ -78,6 +80,12 @@ jobs:
       - name: Tests
         run: cargo test --workspace --locked
 
+      # Off by default, so nothing above compiles it. Most of it differs per platform.
+      - name: Library with Bluetooth LE
+        run: |
+          cargo clippy -p obdii --all-targets --features bluetooth-le --locked -- -D warnings
+          cargo test -p obdii --features bluetooth-le --locked
+
       # Off by default, so nothing above compiles it.
       - name: Library with signal sets
         run: |
@@ -94,7 +102,10 @@ jobs:
       - name: Toolchains
         run: |
           rustup toolchain install
-          rustup toolchain install "$OBD_MSRV" --profile minimal
+          rustup toolchain install "$OBD_MSRV" "$OBD_BLE_MSRV" --profile minimal
+
+      - name: D-Bus, for Bluetooth LE
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libdbus-1-dev
 
       - uses: Swatinem/rust-cache@v2
 
@@ -113,6 +124,7 @@ jobs:
       - name: Minimum supported Rust version
         run: |
           cargo "+$OBD_MSRV" check -p obdii --locked
+          cargo "+$OBD_BLE_MSRV" check -p obdii --features bluetooth-le --locked
           cargo "+$OBD_MSRV" check -p obdii --features signal-sets --locked
 
       # docs.rs is the library's documentation, with all features: broken links fail here.
