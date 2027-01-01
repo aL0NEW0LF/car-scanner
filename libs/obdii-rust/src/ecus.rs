@@ -9,8 +9,13 @@ use crate::{EcuResponse, MissingAnswer, MissingReason, ObdError};
 /// The refusals that mean "I don't have that", as opposed to "not now".
 pub(crate) const NO_SUCH_SERVICE: [u8; 4] = [0x11, 0x12, 0x7E, 0x7F];
 
+/// Refusals that asking again doesn't change, because the ECU doesn't know the request, or not in
+/// this session: general reject, service or sub-function not supported (also in the active session;
+/// 80 is KWP 2000's code for that), wrong format, out of range.
+pub(crate) const NOT_SUPPORTED: [u8; 8] = [0x10, 0x11, 0x12, 0x13, 0x31, 0x7E, 0x7F, 0x80];
+
 /// The refusal "busy, repeat request".
-const BUSY: u8 = 0x21;
+pub(crate) const BUSY: u8 = 0x21;
 
 /// What came back to a request for every ECU, by ECU.
 #[derive(Debug)]

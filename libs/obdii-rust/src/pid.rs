@@ -177,7 +177,7 @@ fn fuel_system_status(status: u8) -> String {
 
 /// Rounded half away from zero, unlike `{:.1}`, and without a minus in front of a zero: -0.04
 /// is "0.0".
-fn to_fixed(value: f64, decimals: usize) -> String {
+pub(crate) fn to_fixed(value: f64, decimals: usize) -> String {
     let factor = 10f64.powi(i32::try_from(decimals).expect("a few decimals"));
     let rounded = (value.abs() * factor + 0.5).floor() / factor;
     let sign = if value < 0.0 && rounded != 0.0 {

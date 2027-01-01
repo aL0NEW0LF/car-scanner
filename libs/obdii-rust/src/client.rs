@@ -19,6 +19,7 @@ use crate::{
 
 mod freeze_frame;
 mod module_scan;
+mod monitor_tests;
 mod readiness;
 mod target;
 mod trouble_codes;
@@ -32,6 +33,9 @@ const MAX_PIDS_PER_REQUEST: usize = 6;
 
 /// Grouping is given up after this many PIDs that the ECU only answered on their own.
 const MAX_GROUPING_STRIKES: u8 = 3;
+
+/// For an ECU that is busy, or whose conditions aren't right yet.
+const REFUSED_WAIT: Duration = Duration::from_millis(200);
 
 /// What [`ObdClient::connect`] found out about the adapter and the car.
 #[derive(Clone, PartialEq)]
@@ -844,6 +848,12 @@ impl ObdClient {
             answers.failure = Some(ObdError::Adapter { command, reply });
         }
         Ok(answers)
+    }
+
+    /// Lets time pass before an ECU that refused for the moment is asked again. Nothing is expected
+    /// to come.
+    async fn wait_after_refusal(&self) -> Result<(), ObdError> {
+        self.elm.next_reply(REFUSED_WAIT).await.map(drop)
     }
 
     /// The reply to a command, `None` if there is none.

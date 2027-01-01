@@ -3,20 +3,13 @@
 use std::time::Duration;
 
 use super::ObdClient;
+use crate::ecus::NOT_SUPPORTED;
 use crate::frame_parser::Bus;
 use crate::{DiagnosticModule, ModuleAddress, ModuleIdentification, ObdError, UdsTroubleCode};
 
 /// A module answers within this, or the adapter says `NO DATA`.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const PROBE_ATTEMPTS: usize = 2;
-
-/// For a module that is busy, or whose conditions aren't right yet.
-const REFUSED_WAIT: Duration = Duration::from_millis(200);
-
-/// Refusals that asking again doesn't change, because the module doesn't know the request, or not in
-/// this session: general reject, service or sub-function not supported (also in the active session;
-/// 80 is KWP 2000's code for that), wrong format, out of range.
-const NOT_SUPPORTED: [u8; 8] = [0x10, 0x11, 0x12, 0x13, 0x31, 0x7E, 0x7F, 0x80];
 
 /// The outcome of [`ObdClient::scan_modules`]: each address is in one of the two lists.
 #[derive(Debug)]
@@ -196,8 +189,7 @@ impl ObdClient {
             // It would be cut short again.
             ObdError::LongReply { .. } => return Ok(Err(first)),
             _ if is_unsupported(&first) => return Ok(Err(first)),
-            // Nothing is expected to come: this only lets time pass.
-            ObdError::NegativeResponse { .. } => drop(self.elm.next_reply(REFUSED_WAIT).await?),
+            ObdError::NegativeResponse { .. } => self.wait_after_refusal().await?,
             _ => {}
         }
         Ok(match unless_over(module.read_fault_codes().await)? {
