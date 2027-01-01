@@ -1,6 +1,7 @@
 package io.github.al0new0lf.obd.simulator
 
 import io.github.al0new0lf.obd.encodeDtc
+import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -89,12 +90,15 @@ public class SimulatedEcu internal constructor(
             0x0F -> listOf(temperature(s.intakeAir))
             0x11 -> listOf(percent(s.throttle))
             0x13 -> listOf(0x03) // O2 sensors present: bank 1 sensors 1 and 2
+            0x14 -> listOf(byte(s.sensorBefore * 200), fuelTrim(s.shortTrim))
+            0x15 -> listOf(byte(s.sensorBehind * 200), 0xFF) // not used for the fuel trim
             0x1C -> listOf(0x06) // OBD standard: EOBD (Europe)
             0x1F -> word(s.runtimeSec.toDouble())
             0x21 -> word(if (storedCodes.isNotEmpty()) 37.0 else 0.0) // km driven with MIL on
             0x30 -> listOf(warmUpsSinceClear(nowMs))
             0x31 -> word(distanceSinceClearKm(nowMs).toDouble())
             0x33 -> listOf(101) // barometric pressure, kPa
+            0x3C -> word((s.catalyst + 40) * 10)
             0x42 -> word(s.voltage * 1000)
             0x46 -> listOf(temperature(AMBIENT_C))
             else -> return Reply.NoData
@@ -209,6 +213,10 @@ public class SimulatedEcu internal constructor(
         val longTrim: Double,
         val voltage: Double,
         val runtimeSec: Long,
+        /** Voltages of the oxygen sensors before and behind the catalyst. */
+        val sensorBefore: Double,
+        val sensorBehind: Double,
+        val catalyst: Double,
     )
 
     private enum class Phase { IDLE, ACCELERATE, CRUISE, DECELERATE }
@@ -249,6 +257,12 @@ public class SimulatedEcu internal constructor(
             Phase.DECELERATE -> listOf(8.0, 14.0, 22.0, 10.0)
         }
 
+        // Around the right mixture, the first sensor swings between lean and rich. A good catalyst evens that out
+        // for the second one; behind a worn one (P0420), much of it still arrives.
+        val swing = sin(t * 2 * PI / SENSOR_SWING_S)
+        val fuelCut = phase == Phase.DECELERATE
+        val passesThrough = if (faulty) 0.7 else 0.05
+
         return Snapshot(
             speed = (speed + noise(0.4)).coerceAtLeast(0.0),
             rpm = rpm,
@@ -263,6 +277,9 @@ public class SimulatedEcu internal constructor(
             longTrim = if (faulty) 8.6 else 6.1,
             voltage = 14.15 + noise(0.05),
             runtimeSec = t.toLong(),
+            sensorBefore = if (fuelCut) 0.04 else 0.45 + 0.35 * swing,
+            sensorBehind = if (fuelCut) 0.06 else 0.65 - 0.3 * passesThrough * (1 - swing),
+            catalyst = AMBIENT_C + 480 * (1 - exp(-t / 60)),
         )
     }
 
@@ -280,8 +297,8 @@ public class SimulatedEcu internal constructor(
 
         /** Mode 01 PIDs this ECU answers. */
         public val SUPPORTED_PIDS: Set<Int> = setOf(
-            0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x13, 0x1C, 0x1F,
-            0x21, 0x30, 0x31, 0x33,
+            0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x13, 0x14, 0x15, 0x1C, 0x1F,
+            0x21, 0x30, 0x31, 0x33, 0x3C,
             0x42, 0x46,
         )
 
@@ -289,6 +306,7 @@ public class SimulatedEcu internal constructor(
         private const val NRC_SERVICE_NOT_SUPPORTED = 0x11
         private const val AMBIENT_C = 12.0
         private const val DRIVE_CYCLE_S = 70.0
+        private const val SENSOR_SWING_S = 1.7
         private const val AVERAGE_KMH = 43.0
         private const val INITIAL_KM_SINCE_CLEAR = 1873
         private const val MISFIRE_RETURNS_AFTER_MS = 90_000L

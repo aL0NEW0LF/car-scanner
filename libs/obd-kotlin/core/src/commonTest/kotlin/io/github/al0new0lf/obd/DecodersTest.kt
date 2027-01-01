@@ -64,6 +64,16 @@ class DecodersTest {
         assertEquals(listOf(0x2A, 0xBC), encodeDtc("p2abc"))
     }
 
+    /** Two bytes each, though only the first is shown: in a grouped reply, the next value starts after both. */
+    @Test
+    fun oxygenSensorVoltagesAreDecoded() {
+        val values = splitMultiPidReply(listOf(0x41, 0x14, 0x19, 0x7A, 0x15, 0x8D, 0xFF, 0x05, 0x80), listOf(0x14, 0x15, 0x05))!!
+        assertEquals(listOf("0.125", "0.705", "88"), values.values.map { it.text })
+        assertEquals("V", values.getValue(0x15).unit)
+        assertEquals("1.275", Pids.decode(0x14, listOf(0xFF, 0xFF))!!.text)
+        assertNull(Pids.decode(0x14, listOf(0x8D)))
+    }
+
     @Test
     fun pidValuesAreDecoded() {
         val rpm = Pids.decode(0x0C, listOf(0x21, 0x70))!!
@@ -76,6 +86,7 @@ class DecodersTest {
         assertEquals("0.0", Pids.decode(0x06, listOf(0x80))!!.text)
         assertEquals("3661", Pids.decode(0x1F, listOf(0x0E, 0x4D))!!.text)
         assertEquals("14.15", Pids.decode(0x42, listOf(0x37, 0x46))!!.text)
+        assertEquals("612.4", Pids.decode(0x3C, listOf(0x19, 0x7C))!!.text)
         assertTrue(Pids.decode(0x03, listOf(0x02, 0x00))!!.text.startsWith("Closed loop"))
         assertNull(Pids.decode(0x03, listOf(0x02, 0x00))!!.value)
         assertNull(Pids.decode(0x0C, listOf(0x21)), "too few bytes")

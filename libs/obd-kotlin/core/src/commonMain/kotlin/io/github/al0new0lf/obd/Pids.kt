@@ -46,6 +46,9 @@ public object Pids {
     private fun fuelTrim(b: List<Int>) = (a(b) - 128) * 100 / 128
     private fun temperature(b: List<Int>) = a(b) - 40
 
+    /** The second byte is the fuel trim of this sensor alone, FF if it isn't used for that: left out. */
+    private fun sensorVoltage(b: List<Int>) = a(b) / 200
+
     private fun spec(pid: Int, name: String, unit: String, bytes: Int, decimals: Int, formula: (List<Int>) -> Double) =
         Spec(pid, name, unit, bytes, decimals, formula)
 
@@ -66,6 +69,9 @@ public object Pids {
         spec(0x0F, "Intake air temp", "°C", 1, 0, ::temperature),
         spec(0x10, "Air flow (MAF)", "g/s", 2, 2) { ab(it) / 100 },
         spec(0x11, "Throttle", "%", 1, 1, ::percent),
+        // Which sensors 16 to 1B are depends on the car (PID 13 or 1D says); these two are the same in both layouts.
+        spec(0x14, "O2 sensor B1S1", "V", 2, 3, ::sensorVoltage),
+        spec(0x15, "O2 sensor B1S2", "V", 2, 3, ::sensorVoltage),
         spec(0x1F, "Time since start", "s", 2, 0, ::ab),
         spec(0x21, "Distance with MIL on", "km", 2, 0, ::ab),
         spec(0x22, "Fuel rail pressure (relative)", "kPa", 2, 0) { ab(it) * 0.079 },

@@ -4,6 +4,7 @@ import io.github.al0new0lf.obd.EcuNotRespondingException
 import io.github.al0new0lf.obd.ModuleAddress
 import io.github.al0new0lf.obd.ObdClient
 import io.github.al0new0lf.obd.ObdOptions
+import io.github.al0new0lf.obd.Pids
 import io.github.al0new0lf.obd.WriteNotAllowedException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
@@ -67,6 +68,23 @@ class ObdClientSimulatorTest {
         assertEquals(listOf(0x0C, 0x0D, 0x05, 0x04, 0x11, 0x42), values.keys.toList())
         assertTrue(values.getValue(0x0C).value!! in 600.0..6000.0)
         assertTrue(values.getValue(0x42).value!! in 13.0..15.0)
+    }
+
+    /** The sensor behind the catalyst swings with the first one only if the catalyst is worn, as P0420 says. */
+    @Test
+    fun theSecondOxygenSensorAgreesWithTheCodes() {
+        for (faulty in listOf(true, false)) {
+            val ecu = SimulatedEcu(startMs = 0, Random(1), faulty)
+            fun swing(pid: Int): Double {
+                val volts = (0L..10_000L step 100).map { now ->
+                    val reply = ecu.handle(listOf(0x01, pid), now) as SimulatedEcu.Reply.Positive
+                    Pids.decode(pid, reply.bytes.drop(2))!!.value!!
+                }
+                return volts.max() - volts.min()
+            }
+            assertTrue(swing(0x14) > 0.6, "faulty: $faulty")
+            assertEquals(faulty, swing(0x15) > 0.3, "faulty: $faulty, ${swing(0x15)} V")
+        }
     }
 
     @Test
