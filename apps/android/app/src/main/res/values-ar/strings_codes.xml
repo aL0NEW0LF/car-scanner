@@ -24,6 +24,8 @@
     <string name="codes_freeze_frame_heading">ظروف المحرك المحفوظة عند تسجيل الرمز %1$s</string>
     <string name="codes_freeze_frame_hint">تبيّن ما إذا ظهر العطل والمحرك بارد أو ساخن، في وضع الخمول أو تحت الحمل، وعلى أي سرعة…</string>
     <string name="codes_freeze_frame_values_unknown">تعذّرت قراءة قيمها.</string>
+    <!-- Instead of the heading and the values. %1$s: the fault code. -->
+    <string name="codes_freeze_frame_all_zero">حفظت السيارة %1$s من دون ظروف المحرك: فهي تعطي 0 لكل قيمة.</string>
 
     <string name="codes_readiness_title">مراقبات الجاهزية</string>
     <string name="codes_readiness_intro">الاختبارات الذاتية للانبعاثات في السيارة. تقرؤها مراكز الفحص عبر OBD.</string>
@@ -57,14 +59,6 @@
     <string name="codes_no_self_tests">لا تُبلغ السيارة عن أي اختبارات ذاتية</string>
     <string name="codes_no_self_tests_detail">ضوء فحص المحرك مطفأ، لكن من دون اختبارات ذاتية لا شيء هنا يُبيّن هل السيارة جاهزة للفحص الفني.</string>
     <string name="codes_since_clear">منذ آخر مسح للرموز: %1$s</string>
-    <plurals name="codes_warm_ups">
-        <item quantity="zero">لا دورات تسخين</item>
-        <item quantity="one">دورة تسخين واحدة</item>
-        <item quantity="two">دورتا تسخين</item>
-        <item quantity="few">%1$s دورات تسخين</item>
-        <item quantity="many">%1$s دورة تسخين</item>
-        <item quantity="other">%1$s دورة تسخين</item>
-    </plurals>
     <string name="codes_monitor_complete">✓ مكتملة</string>
     <string name="codes_monitor_incomplete">… غير مكتملة</string>
     <string name="codes_not_fitted">غير موجودة في هذا المحرك: %1$s</string>

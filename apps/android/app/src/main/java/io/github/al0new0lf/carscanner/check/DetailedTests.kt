@@ -38,9 +38,10 @@ internal suspend fun ObdClient.readDetailedTests(onProgress: (done: Int, total: 
 
 /**
  * A result outside its limits is worth a question even without a code, but isn't one: the engine computer
- * confirms most faults over several trips. Results close to a limit are only mentioned.
+ * confirms most faults over several trips. Results close to a limit are only mentioned. [readings] are those of the same
+ * check: its fault codes, and when they were cleared, say what a failed test can mean.
  */
-internal fun detailedTestFindings(tests: DetailedTests): List<Finding> {
+internal fun detailedTestFindings(tests: DetailedTests, readings: UsedCarReadings): List<Finding> {
     tests.problem?.let {
         return listOf(notRead(uiText(R.string.detailed_tests_check_unread_title), uiText(R.string.detailed_tests_check_problem, it)))
     }
@@ -62,7 +63,7 @@ internal fun detailedTestFindings(tests: DetailedTests): List<Finding> {
                 Finding(
                     Severity.Caution,
                     uiPlural(R.plurals.detailed_tests_check_failed, groups.failed.size),
-                    uiText(R.string.detailed_tests_check_failed_detail, monitorNames(groups.failed, groups.severalEcus)),
+                    failedTestsDetail(monitorNames(groups.failed, groups.severalEcus), readings),
                 ),
             )
         }
@@ -102,6 +103,18 @@ internal fun detailedTestFindings(tests: DetailedTests): List<Finding> {
             )
         }
     }
+}
+
+private fun failedTestsDetail(names: UiText, readings: UsedCarReadings): UiText {
+    val codes = readings.codes
+    val hasCodes = codes.stored.isNotEmpty() || codes.pending.isNotEmpty() || !codes.permanent.isNullOrEmpty()
+    return UiText.Joined(
+        listOfNotNull(
+            uiText(if (hasCodes) R.string.detailed_tests_check_failed_with_codes else R.string.detailed_tests_check_failed_detail, names),
+            uiText(R.string.detailed_tests_check_failed_cleared).takeIf { readings.clearedRecently != false },
+            uiText(R.string.detailed_tests_check_failed_advice),
+        ),
+    )
 }
 
 /** Several tests of the same system are named once: the report has each. */

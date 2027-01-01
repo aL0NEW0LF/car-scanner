@@ -82,7 +82,12 @@
         <item quantity="other">%1$s résultats de tests détaillés sont hors limites</item>
     </plurals>
     <!-- %1$s: list of systems. -->
-    <string name="detailed_tests_check_failed_detail">%1$s. Il peut s’agir d’un défaut qui n’a pas encore de code, ou qui n’en a plus. Si les codes viennent d’être effacés, c’est peut-être aussi un test qui n’a pas encore été refait. Faites vérifier ce point.</string>
+    <string name="detailed_tests_check_failed_detail">%1$s. Il peut s’agir d’un défaut qui n’a pas encore de code, ou qui n’en a plus.</string>
+    <!-- Instead of the one above, if the check found fault codes. %1$s: list of systems. -->
+    <string name="detailed_tests_check_failed_with_codes">%1$s. Il peut s’agir du même défaut que l’un des codes trouvés, ou d’un défaut qui n’a pas encore de code.</string>
+    <!-- After either, unless the codes are known to be older; then the advice. -->
+    <string name="detailed_tests_check_failed_cleared">Si les codes viennent d’être effacés, c’est peut-être aussi un test qui n’a pas encore été refait.</string>
+    <string name="detailed_tests_check_failed_advice">Faites vérifier ce point.</string>
     <plurals name="detailed_tests_check_close">
         <item quantity="one">%1$s résultat de test détaillé est proche d’une limite</item>
         <item quantity="many">%1$s résultats de tests détaillés sont proches d’une limite</item>

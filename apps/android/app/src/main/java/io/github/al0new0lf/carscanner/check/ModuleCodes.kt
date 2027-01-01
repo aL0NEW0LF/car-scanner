@@ -2,6 +2,7 @@ package io.github.al0new0lf.carscanner.check
 
 import io.github.al0new0lf.carscanner.R
 import io.github.al0new0lf.carscanner.ui.UiText
+import io.github.al0new0lf.carscanner.ui.answerNeverCame
 import io.github.al0new0lf.carscanner.ui.dtcStatusLabels
 import io.github.al0new0lf.carscanner.ui.failureReason
 import io.github.al0new0lf.carscanner.ui.rawText
@@ -76,8 +77,14 @@ internal fun moduleCodeFindings(r: UsedCarReadings, modules: List<ModuleScanResu
  */
 internal fun engineCodesFinding(r: UsedCarReadings): Finding? {
     val engine = r.modules.orEmpty().firstOrNull { it.address == r.engine && it.faultCodesReadFailed } ?: return null
-    val reason = engine.faultCodesError?.let(::failureReason) ?: return null
-    return notRead(uiText(R.string.check_engine_codes_unread_title), uiText(R.string.check_engine_codes_unread_detail, reason))
+    val error = engine.faultCodesError ?: return null
+    val detail = if (error.answerNeverCame) {
+        // The scan has asked twice already: asking again won't make the adapter wait longer.
+        uiText(R.string.check_engine_codes_never_came_detail)
+    } else {
+        uiText(R.string.check_engine_codes_unread_detail, failureReason(error))
+    }
+    return notRead(uiText(R.string.check_engine_codes_unread_title), detail)
 }
 
 /** The codes of [module] for the report, which has already listed the OBD ones. */

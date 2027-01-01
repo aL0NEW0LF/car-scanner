@@ -73,6 +73,18 @@ class FailureReasonsTest {
         assertEquals("the adapter didn't finish its reply", carNotReachedReason(e).inEnglish())
     }
 
+    /** The reply of an adapter that calls itself ELM327 v2.1, to the request for a SIMOS11.1's fault codes. */
+    @Test
+    fun anAnswerThatWasOnlyAnnouncedIsNotGarbage() {
+        val lost = AdapterErrorException("1902AF", "7E8037F1978AAAAAAAA")
+        assertEquals("the car asked for more time, but its answer never came", failureReason(lost).inEnglish())
+        assertTrue(AdapterErrorException("1902AF", "7E8 03 7F 19 78 / 7E8 03 7F 19 78").answerNeverCame)
+        // Something else went wrong as well, or it was about another request.
+        assertFalse(AdapterErrorException("1902AF", "7E8037F1978AAAAAAAA / CAN ERROR").answerNeverCame)
+        assertFalse(AdapterErrorException("22F187", "7E8037F1978AAAAAAAA").answerNeverCame)
+        assertFalse(ObdTimeoutException("1902AF").answerNeverCame)
+    }
+
     @Test
     fun onlyANegativeResponseIsTheCarRefusing() {
         fun message(e: ObdException) = requestFailedMessage(e, R.string.msg_car_refused_the_request).inEnglish()

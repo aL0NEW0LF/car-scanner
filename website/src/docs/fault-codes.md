@@ -18,6 +18,8 @@ If one of the car's computers doesn't answer, the app says that something is mis
 
 When the car confirms a fault, it saves the conditions at that moment: speed, temperature, load and so on. They show whether the fault appeared cold or hot, at idle or under load.
 
+Some cars save only the code and give 0 for every value. The app then says so instead of showing zeros as real conditions.
+
 ## Readiness monitors
 
 These are the car's emissions self-tests, which inspection stations also read. They start again after the codes are cleared or the battery is disconnected.

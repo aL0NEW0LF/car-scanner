@@ -270,6 +270,18 @@ class UsedCarCheckTest {
         light.finding("The distance driven with the check-engine light on couldn't be read")
     }
 
+    /** They stay at the highest number that fits. */
+    @Test
+    fun aCounterAtItsMaximumIsNotExact() {
+        fun since(km: Int?, warmUps: Int?, minutes: Int? = null) =
+            sinceClear(km, warmUps, minutes, DistanceUnit.Kilometers)?.inEnglish()
+
+        assertEquals("7071 km, 255 warm-ups or more", since(7071, 255))
+        assertEquals("65535 km or more, 254 warm-ups", since(65535, 254))
+        assertEquals("1092 h 15 min of engine running or more", since(null, null, 65535))
+        assertNull(since(null, null))
+    }
+
     /** Distance and warm-ups come with the car's status, but a status that doesn't come says nothing about them. */
     @Test
     fun countersAreReadWithoutTheStatus() = runTest {

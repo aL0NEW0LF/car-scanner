@@ -21,4 +21,6 @@
     <!-- The engine answered the module scan, but not with its fault codes. %1$s: one of the msg_reason_ texts. -->
     <string name="check_engine_codes_unread_title">تعذّرت قراءة القائمة الكاملة لرموز أعطال المحرك</string>
     <string name="check_engine_codes_unread_detail">قد يعثر البحث عن وحدات التحكم على رموز ليست بين رموز OBD، لكن طلبها من المحرك فشل: %1$s. أعد الفحص.</string>
+    <!-- The same, when the engine announced an answer that never came. -->
+    <string name="check_engine_codes_never_came_detail">قد يعثر البحث عن وحدات التحكم على رموز ليست بين رموز OBD. طلب المحرك مزيدًا من الوقت لسردها، لكن ردّه لم يصل. تتوقف بعض المحوّلات عن الانتظار مبكرًا: على الأرجح لن تفيد إعادة الفحص، لكن قد يفيد محوّل آخر.</string>
 </resources>

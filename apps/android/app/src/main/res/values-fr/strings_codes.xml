@@ -24,6 +24,8 @@
     <string name="codes_freeze_frame_heading">Conditions du moteur enregistrées à l’apparition de %1$s</string>
     <string name="codes_freeze_frame_hint">Indique si le défaut est apparu à froid ou à chaud, au ralenti ou en charge, à quelle vitesse…</string>
     <string name="codes_freeze_frame_values_unknown">Les valeurs n’ont pas pu être lues.</string>
+    <!-- Instead of the heading and the values. %1$s: the fault code. -->
+    <string name="codes_freeze_frame_all_zero">La voiture a enregistré %1$s sans les conditions du moteur\u00A0: elle donne 0 pour chaque valeur.</string>
 
     <string name="codes_readiness_title">Moniteurs de préparation</string>
     <string name="codes_readiness_intro">Les autotests antipollution de la voiture. Les centres de contrôle technique les lisent via l’OBD.</string>
@@ -48,11 +50,6 @@
     <string name="codes_no_self_tests">La voiture n’indique aucun autotest</string>
     <string name="codes_no_self_tests_detail">Le voyant moteur est éteint, mais sans autotests, rien ici n’indique si la voiture est prête pour le contrôle technique.</string>
     <string name="codes_since_clear">Depuis le dernier effacement des codes\u00A0: %1$s</string>
-    <plurals name="codes_warm_ups">
-        <item quantity="one">%1$s cycle de chauffe</item>
-        <item quantity="many">%1$s cycles de chauffe</item>
-        <item quantity="other">%1$s cycles de chauffe</item>
-    </plurals>
     <string name="codes_monitor_complete">✓ Terminé</string>
     <string name="codes_monitor_incomplete">… Incomplet</string>
     <string name="codes_not_fitted">Absents sur ce moteur\u00A0: %1$s</string>

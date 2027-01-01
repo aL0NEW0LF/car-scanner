@@ -18,4 +18,6 @@
     <!-- The engine answered the module scan, but not with its fault codes. %1$s: one of the msg_reason_ texts. -->
     <string name="check_engine_codes_unread_title">La liste complète des codes défaut du moteur n’a pas pu être lue</string>
     <string name="check_engine_codes_unread_detail">La recherche de calculateurs peut trouver des codes qui ne figurent pas parmi les codes OBD, mais leur demande au moteur a échoué\u00A0: %1$s. Relancez le contrôle.</string>
+    <!-- The same, when the engine announced an answer that never came. -->
+    <string name="check_engine_codes_never_came_detail">La recherche de calculateurs peut trouver des codes qui ne figurent pas parmi les codes OBD. Le moteur a demandé un délai pour les donner, mais sa réponse n’est jamais arrivée. Certains adaptateurs cessent d’attendre trop tôt\u00A0: relancer le contrôle n’y changera sans doute rien, mais un autre adaptateur peut convenir.</string>
 </resources>

@@ -37,10 +37,15 @@ class DetailedTestsTest {
     private val notRun = MonitorTest("7E8", 0x3C, 0x82, 0xFE, 0, 0, 0)
 
     /** A car with nothing else to say about it. */
-    private fun check(tests: DetailedTests?) = UsedCarCheck(
+    private fun check(
+        tests: DetailedTests?,
+        codes: TroubleCodes = TroubleCodes(stored = emptyList(), pending = emptyList(), permanent = null),
+        km: Int? = 5000,
+        warmUps: Int? = 200,
+    ) = UsedCarCheck(
         UsedCarReadings(
-            TroubleCodes(stored = emptyList(), pending = emptyList(), permanent = null),
-            Readiness.parse(listOf(0x00, 0x07, 0x65, 0x00), warmUps = 200, kmSinceClear = 5000),
+            codes,
+            Readiness.parse(listOf(0x00, 0x07, 0x65, 0x00), warmUps = warmUps, kmSinceClear = km),
             modules = listOf(ModuleScanResult(ModuleAddress(0x7E1, 0x7E9), identification = null, faultCodes = emptyList())),
             detailedTests = tests,
         ),
@@ -61,6 +66,26 @@ class DetailedTestsTest {
         assertEquals(Severity.Caution, finding.severity)
         assertTrue(finding.detail.inEnglish(), finding.detail.inEnglish().startsWith("Misfires, cylinder 1. This can mean"))
         assertFalse(result.findings.any { "within" in it.title.inEnglish() })
+    }
+
+    /** What a failed test can mean depends on what else the check found. */
+    @Test
+    fun aFailedTestIsExplainedByTheCodesAndTheirAge() {
+        val catalyst = DetailedTests(MonitorTests(listOf(MonitorTest("7E8", 0x21, 0x84, 0x05, 0x9B00, 0, 0x8000))))
+        fun detail(stored: List<String>, pending: List<String> = stored, km: Int?, warmUps: Int?) =
+            check(catalyst, TroubleCodes(stored, pending, permanent = null), km, warmUps)
+                .finding("1 detailed test result is outside its limits").detail.inEnglish()
+
+        val noCode = "Catalyst, bank 1. This can mean a fault that doesn't have a code yet, or no longer has one."
+        val withCode = "Catalyst, bank 1. This can be the same fault as one of the codes found, or one that doesn't have a code yet."
+        val cleared = "If the codes were just cleared, it can also be a test that hasn't run again."
+        val advice = "Have it looked into."
+
+        assertEquals("$withCode $advice", detail(listOf("P0420"), km = 7071, warmUps = 255))
+        assertEquals("$noCode $advice", detail(emptyList(), km = 7071, warmUps = 255))
+        assertEquals("$withCode $cleared $advice", detail(emptyList(), pending = listOf("P0420"), km = 12, warmUps = 3))
+        // The car may not say when they were cleared.
+        assertEquals("$noCode $cleared $advice", detail(emptyList(), km = null, warmUps = null))
     }
 
     @Test

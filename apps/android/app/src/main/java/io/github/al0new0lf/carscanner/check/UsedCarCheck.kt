@@ -48,6 +48,11 @@ internal const val KM_SINCE_CLEAR_PID = 0x31
 internal const val MINUTES_SINCE_CLEAR_PID = 0x4E
 private val SINCE_CLEAR_PIDS = setOf(WARM_UPS_SINCE_CLEAR_PID, KM_SINCE_CLEAR_PID, MINUTES_SINCE_CLEAR_PID)
 
+/** The highest number that each counter can give. It stays there, so the car may have counted more. */
+private const val MAX_WARM_UPS = 0xFF
+private const val MAX_KM = 0xFFFF
+private const val MAX_MINUTES = 0xFFFF
+
 /** What the car reported for a used-car check. */
 data class UsedCarReadings(
     val codes: TroubleCodes,
@@ -78,6 +83,18 @@ data class UsedCarReadings(
 ) {
     val kmSinceClear: Int? get() = readiness?.kmSinceClear ?: kmReadAlone
     val warmUpsSinceClear: Int? get() = readiness?.warmUpsSinceClear ?: warmUpsReadAlone
+
+    /** Null if the car counts nothing since then, or if it couldn't be read. */
+    internal val clearedRecently: Boolean?
+        get() {
+            val km = kmSinceClear
+            val warmUps = warmUpsSinceClear
+            val minutes = minutesSinceClear
+            if (km == null && warmUps == null && minutes == null) return null
+            return (km != null && km < RECENT_CLEAR_KM) ||
+                (warmUps != null && warmUps < RECENT_CLEAR_WARM_UPS) ||
+                (minutes != null && minutes < RECENT_CLEAR_ENGINE_MINUTES)
+        }
 }
 
 /**
@@ -164,7 +181,7 @@ fun assessUsedCar(r: UsedCarReadings, distanceUnit: DistanceUnit = DistanceUnit.
     addAll(clearFindings(r, distanceUnit))
     addAll(statusFindings(r))
     readiness?.let { addAll(readinessFindings(it)) }
-    r.detailedTests?.let { addAll(detailedTestFindings(it)) }
+    r.detailedTests?.let { addAll(detailedTestFindings(it, r)) }
     addAll(moduleFindings(r))
     addAll(coverageFindings(r))
 }.sortedWith(compareBy({ it.severity.ordinal }, { !it.incomplete }))
@@ -182,21 +199,15 @@ private fun missingCodeFindings(codes: TroubleCodes): List<Finding> = listOf(
 }
 
 private fun clearFindings(r: UsedCarReadings, distanceUnit: DistanceUnit): List<Finding> {
-    val km = r.kmSinceClear
-    val warmUps = r.warmUpsSinceClear
-    val minutes = r.minutesSinceClear
-    val since = sinceClear(km, warmUps, minutes, distanceUnit) ?: return listOf(
+    val since = sinceClear(r.kmSinceClear, r.warmUpsSinceClear, r.minutesSinceClear, distanceUnit) ?: return listOf(
         if (r.supportedPids.any { it in SINCE_CLEAR_PIDS }) {
             notRead(uiText(R.string.check_clear_unread_title), uiText(R.string.check_clear_unread_detail))
         } else {
             Finding(Severity.Info, uiText(R.string.check_clear_unknown_title), uiText(R.string.check_clear_unknown_detail))
         },
     )
-    val recent = (km != null && km < RECENT_CLEAR_KM) ||
-        (warmUps != null && warmUps < RECENT_CLEAR_WARM_UPS) ||
-        (minutes != null && minutes < RECENT_CLEAR_ENGINE_MINUTES)
     return listOf(
-        if (recent) {
+        if (r.clearedRecently == true) {
             Finding(Severity.Caution, uiText(R.string.check_cleared_recently_title), uiText(R.string.check_cleared_recently_detail, since))
         } else {
             Finding(Severity.Good, uiText(R.string.check_not_cleared_recently_title), uiText(R.string.check_not_cleared_recently_detail, since))
@@ -205,11 +216,17 @@ private fun clearFindings(r: UsedCarReadings, distanceUnit: DistanceUnit): List<
 }
 
 /** "1873 km, 112 warm-ups"; null if the car reports none of them. */
-internal fun sinceClear(km: Int?, warmUps: Int?, engineMinutes: Int?, distanceUnit: DistanceUnit): UiText? = listOfNotNull(
-    km?.let { distanceUnit.text(it) },
-    warmUps?.let { uiPlural(R.plurals.check_since_warm_ups, it) },
-    engineMinutes?.let { uiText(R.string.check_since_engine_time, formatEngineTime(it)) },
-).takeIf { it.isNotEmpty() }?.let { UiText.Joined(it, uiText(R.string.list_separator)) }
+internal fun sinceClear(km: Int?, warmUps: Int?, engineMinutes: Int?, distanceUnit: DistanceUnit): UiText? =
+    sinceClearCounts(km, warmUps, engineMinutes, distanceUnit).takeIf { it.isNotEmpty() }?.let { UiText.Joined(it, uiText(R.string.list_separator)) }
+
+/** Each of them on its own: "255 warm-ups or more". */
+internal fun sinceClearCounts(km: Int?, warmUps: Int?, engineMinutes: Int?, distanceUnit: DistanceUnit): List<UiText> = listOfNotNull(
+    km?.let { distanceUnit.text(it).orMore(it >= MAX_KM) },
+    warmUps?.let { uiPlural(R.plurals.check_since_warm_ups, it).orMore(it >= MAX_WARM_UPS) },
+    engineMinutes?.let { uiText(R.string.check_since_engine_time, formatEngineTime(it)).orMore(it >= MAX_MINUTES) },
+)
+
+private fun UiText.orMore(atMaximum: Boolean): UiText = if (atMaximum) uiText(R.string.count_or_more, this) else this
 
 private fun formatEngineTime(minutes: Int): UiText =
     if (minutes < 60) uiText(R.string.check_minutes, minutes) else uiText(R.string.check_hours_minutes, minutes / 60, minutes % 60)
