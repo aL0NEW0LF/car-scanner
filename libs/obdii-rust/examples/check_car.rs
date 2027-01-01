@@ -41,8 +41,9 @@ use obdii::{
 /// Windows can take this long to find out that a Bluetooth adapter isn't there.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Engine speed, speed, coolant, intake air, throttle, load.
-const VALUES: [u8; 6] = [0x0C, 0x0D, 0x05, 0x0F, 0x11, 0x04];
+/// Engine speed, speed, coolant, intake air, throttle, load, and the oxygen sensors before and
+/// behind the catalyst.
+const VALUES: [u8; 8] = [0x0C, 0x0D, 0x05, 0x0F, 0x11, 0x04, 0x14, 0x15];
 const ROUNDS: u32 = 10;
 
 fn main() -> ExitCode {

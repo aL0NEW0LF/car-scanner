@@ -30,7 +30,7 @@ dependency on the app and can be used on its own.
   29-bit and extended addresses, and `send_raw` sends a command as typed, for a console.
 - A write guard for all of this: what could change something in the car is refused, unless you allow it (see
   [Safety](#safety)).
-- `PidSpec`: what the library can decode, 40 of the standard values (mode 01), with their names and units.
+- `PidSpec`: what the library can decode, 42 of the standard values (mode 01), with their names and units.
 - `Elm327`: the driver below it. It sends one command at a time and stays in step, after a timeout and when a future
   is dropped half way, so that no reply is taken for the answer to another command.
 - `identify_adapter`: whether the adapter is an ELM327, an OBDLink or a clone, and what it can't do.

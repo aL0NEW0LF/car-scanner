@@ -107,7 +107,12 @@ fn temperature(bytes: &[u8]) -> f64 {
     a(bytes) - 40.0
 }
 
-static ALL: [PidSpec; 40] = [
+/// The second byte is the fuel trim of this sensor alone, FF if it isn't used for that: left out.
+fn sensor_voltage(bytes: &[u8]) -> f64 {
+    a(bytes) / 200.0
+}
+
+static ALL: [PidSpec; 42] = [
     PidSpec {
         pid: 0x03,
         name: "Fuel system",
@@ -129,6 +134,10 @@ static ALL: [PidSpec; 40] = [
     number(0x0F, "Intake air temp", "°C", 1, 0, temperature),
     number(0x10, "Air flow (MAF)", "g/s", 2, 2, |b| ab(b) / 100.0),
     number(0x11, "Throttle", "%", 1, 1, percent),
+    // Which sensors 16 to 1B are depends on the car (PID 13 or 1D says); these two are the same in
+    // both layouts.
+    number(0x14, "O2 sensor B1S1", "V", 2, 3, sensor_voltage),
+    number(0x15, "O2 sensor B1S2", "V", 2, 3, sensor_voltage),
     number(0x1F, "Time since start", "s", 2, 0, ab),
     number(0x21, "Distance with MIL on", "km", 2, 0, ab),
     number(0x22, "Fuel rail pressure (relative)", "kPa", 2, 0, |b| {
@@ -245,6 +254,7 @@ mod tests {
         assert_eq!(text(0x06, &[0x00]), "-100.0");
         assert_eq!(text(0x06, &[0x80]), "0.0");
         assert_eq!(text(0x1F, &[0x0E, 0x4D]), "3661");
+        assert_eq!(text(0x3C, &[0x19, 0x7C]), "612.4");
         assert_eq!(text(0x42, &[0x37, 0x46]), "14.15");
         assert_eq!(
             text(0x03, &[0x02, 0x00]),
@@ -253,6 +263,18 @@ mod tests {
         assert_eq!(decode(0x03, &[0x02, 0x00]).unwrap().value, None);
         assert_eq!(decode(0x0C, &[0x21]), None, "too few bytes");
         assert_eq!(decode(0x99, &[1]), None, "unknown");
+    }
+
+    /// Two bytes each, though only the first is shown: in a reply with several values, the next
+    /// one starts after both.
+    #[test]
+    fn oxygen_sensor_voltages() {
+        let reply = [0x41, 0x14, 0x19, 0x7A, 0x15, 0x8D, 0xFF, 0x05, 0x80];
+        let values = split_multi_pid_reply(&reply, &[0x14, 0x15, 0x05]).unwrap();
+        let shown: Vec<_> = values.iter().map(|v| (v.text.as_str(), v.unit)).collect();
+        assert_eq!(shown, [("0.125", "V"), ("0.705", "V"), ("88", "°C")]);
+        assert_eq!(text(0x14, &[0xFF, 0xFF]), "1.275");
+        assert_eq!(decode(0x14, &[0x8D]), None, "too few bytes");
     }
 
     #[test]

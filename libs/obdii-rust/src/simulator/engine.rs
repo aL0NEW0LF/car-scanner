@@ -9,6 +9,7 @@ const MISFIRE: &str = "P0301";
 const NRC_SERVICE_NOT_SUPPORTED: u8 = 0x11;
 const AMBIENT_CELSIUS: f64 = 12.0;
 const DRIVE_CYCLE_S: f64 = 70.0;
+const SENSOR_SWING_S: f64 = 1.7;
 const AVERAGE_KMH: f64 = 43.0;
 const INITIAL_KM_SINCE_CLEAR: u32 = 1873;
 const INITIAL_WARM_UPS: u8 = 112;
@@ -32,9 +33,9 @@ const MONITOR_COMPLETE_AFTER_MS: [(u8, u64); 4] = [
 ];
 
 /// Mode 01 PIDs this ECU answers.
-const SUPPORTED_PIDS: [u8; 21] = [
-    0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x13, 0x1C, 0x1F, 0x21,
-    0x30, 0x31, 0x33, 0x42, 0x46,
+const SUPPORTED_PIDS: [u8; 24] = [
+    0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x13, 0x14, 0x15, 0x1C,
+    0x1F, 0x21, 0x30, 0x31, 0x33, 0x3C, 0x42, 0x46,
 ];
 
 /// Simulated engine ECU of a petrol 1.2 3-cylinder (roughly a 2012 SEAT Ibiza 6J), answering
@@ -145,12 +146,15 @@ impl Engine {
             0x0F => vec![temperature(now.intake_air)],
             0x11 => vec![percent(now.throttle)],
             0x13 => vec![0x03], // O2 sensors present: bank 1 sensors 1 and 2
-            0x1C => vec![0x06], // OBD standard: EOBD (Europe)
+            0x14 => vec![byte(now.sensor_before * 200.0), fuel_trim(now.short_trim)],
+            0x15 => vec![byte(now.sensor_behind * 200.0), 0xFF], // not used for the fuel trim
+            0x1C => vec![0x06],                                  // OBD standard: EOBD (Europe)
             0x1F => word(now.runtime_s.floor()),
             0x21 => word(if self.stored.is_empty() { 0.0 } else { 37.0 }), // km driven with MIL on
             0x30 => vec![self.warm_ups_since_clear(now_ms)],
             0x31 => word(f64::from(self.km_since_clear(now_ms))),
             0x33 => vec![101], // barometric pressure, kPa
+            0x3C => word((now.catalyst + 40.0) * 10.0),
             0x42 => word(now.voltage * 1000.0),
             0x46 => vec![temperature(AMBIENT_CELSIUS)],
             _ => return None,
@@ -323,6 +327,10 @@ struct Snapshot {
     long_trim: f64,
     voltage: f64,
     runtime_s: f64,
+    /// Voltages of the oxygen sensors before and behind the catalyst.
+    sensor_before: f64,
+    sensor_behind: f64,
+    catalyst: f64,
 }
 
 impl Snapshot {
@@ -358,6 +366,18 @@ impl Snapshot {
             (speed * rpm_per_kmh).max(idle_rpm + 50.0) + random.noise(25.0)
         };
 
+        // Around the right mixture, the first sensor swings between lean and rich. A good catalyst
+        // evens that out for the second one; behind a worn one (P0420), much of it still arrives.
+        let swing = (t * std::f64::consts::TAU / SENSOR_SWING_S).sin();
+        let passes_through = if faulty { 0.7 } else { 0.05 };
+        let (sensor_before, sensor_behind) = match cycle {
+            47.0..62.0 => (0.04, 0.06), // slowing down, without fuel
+            _ => (
+                0.45 + 0.35 * swing,
+                0.65 - 0.3 * passes_through * (1.0 - swing),
+            ),
+        };
+
         Self {
             speed: (speed + random.noise(0.4)).max(0.0),
             rpm,
@@ -373,6 +393,9 @@ impl Snapshot {
             long_trim: if faulty { 8.6 } else { 6.1 },
             voltage: 14.15 + random.noise(0.05),
             runtime_s: t,
+            sensor_before,
+            sensor_behind,
+            catalyst: AMBIENT_CELSIUS + 480.0 * (1.0 - (-t / 60.0).exp()),
         }
     }
 }
@@ -406,4 +429,37 @@ fn temperature(celsius: f64) -> u8 {
 
 fn fuel_trim(percent: f64) -> u8 {
     byte(percent * 128.0 / 100.0 + 128.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::PidSpec;
+
+    /// The sensor behind the catalyst swings with the first one only if the catalyst is worn, as
+    /// P0420 says.
+    #[test]
+    fn the_second_oxygen_sensor_agrees_with_the_codes() {
+        for faulty in [true, false] {
+            let engine = Engine::new(0, faulty);
+            let mut random = Random::new(1);
+            let mut swing = |pid| {
+                let volts = (0..=10_000).step_by(100).map(|now| {
+                    let data = engine.pid(pid, now, &mut random).unwrap();
+                    PidSpec::find(pid)
+                        .unwrap()
+                        .decode(&data)
+                        .unwrap()
+                        .value
+                        .unwrap()
+                });
+                let (min, max) = volts.fold((f64::MAX, f64::MIN), |(min, max), v| {
+                    (min.min(v), max.max(v))
+                });
+                max - min
+            };
+            assert!(swing(0x14) > 0.6, "faulty: {faulty}");
+            assert_eq!(swing(0x15) > 0.3, faulty, "{} V", swing(0x15));
+        }
+    }
 }
