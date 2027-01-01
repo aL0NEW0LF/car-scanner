@@ -94,16 +94,16 @@ fn settings_change_the_layout_until_a_reset() {
     let terminal = Terminal::new(DemoScenario::IbizaRunning);
     assert_eq!(
         terminal.send("0100"),
-        ["41 00 BE 3E A0 13"],
+        ["41 00 BE 3E B8 13"],
         "after a search"
     );
     assert_eq!(terminal.send("ATDP"), ["AUTO, ISO 15765-4 (CAN 11/500)"]);
     terminal.set(&["ATE0", "ATH1"]);
-    assert_eq!(terminal.send("0100"), ["7E8 06 41 00 BE 3E A0 13"]);
+    assert_eq!(terminal.send("0100"), ["7E8 06 41 00 BE 3E B8 13"]);
     terminal.set(&["ATS0"]);
-    assert_eq!(terminal.send("0100"), ["7E8064100BE3EA013"]);
+    assert_eq!(terminal.send("0100"), ["7E8064100BE3EB813"]);
     assert_eq!(terminal.send("ATZ"), ["ELM327 v2.1"]);
-    assert_eq!(terminal.send("0100"), ["41 00 BE 3E A0 13"]);
+    assert_eq!(terminal.send("0100"), ["41 00 BE 3E B8 13"]);
 }
 
 #[test]
@@ -408,7 +408,7 @@ fn manufacturer_values_follow_the_drive() {
 #[test]
 fn a_car_on_29_bit_can() {
     let terminal = Terminal::on_the_bus(DemoScenario::Can29Bit);
-    assert_eq!(terminal.send("0100"), ["18 DA F1 10 06 41 00 BE 3E A0 13"]);
+    assert_eq!(terminal.send("0100"), ["18 DA F1 10 06 41 00 BE 3E B8 13"]);
     terminal.point_at("DA18F1", "18DAF118");
     assert_eq!(
         terminal.send("22F197"),
