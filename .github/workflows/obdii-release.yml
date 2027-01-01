@@ -69,6 +69,10 @@ jobs:
       - name: Toolchain
         run: rustup toolchain install
 
+      # The semver check builds the documentation with all features.
+      - name: D-Bus, for Bluetooth LE
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libdbus-1-dev
+
       # crates.io asks API clients for a User-Agent.
       - name: What crates.io already has
         id: registry
