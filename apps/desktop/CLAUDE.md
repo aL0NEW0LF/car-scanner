@@ -25,6 +25,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test -p obdii                                      # library only (fast, no GPUI)
 cargo test -p obdii <name>                               # tests whose name contains <name>
 cargo run -p obdii --example check_car -- demo           # all it can read; a COM port or IP:port for a real car
+cargo test -p obdii --features bluetooth-le              # with Bluetooth LE, which is off by default
 cargo +1.85 check -p obdii                               # library MSRV (CI job "obdii library")
 RUSTDOCFLAGS="-D warnings" cargo doc -p obdii --no-deps  # docs.rs docs, warnings as errors
 cargo publish -p obdii --dry-run                         # package check (CI runs it)
@@ -42,7 +43,9 @@ The app toolchain is pinned in `rust-toolchain.toml`. Linux needs `apps/desktop/
 - Before 1.0, breaking API changes need a minor bump at release; `cargo-semver-checks` enforces
   it in `obdii-release.yml`. Avoid breaking changes unless agreed.
 - Keep library dependencies few and light (`async-io`, `async-lock` and `futures-io`, which GPUI
-  brings anyway, and `serial2`).
+  brings anyway, and `serial2`). Bluetooth LE is the feature `bluetooth-le`, off by default, as `btleplug` brings Tokio
+  and needs Rust 1.88 (`OBD_BLE_MSRV` in `desktop-ci.yml`), and D-Bus headers on Linux. **Code of the feature isn't
+  compiled without `--features bluetooth-le`**: run clippy and the tests of `obdii` both ways.
 - The library's API is **async and works with any runtime**: never use Tokio's types in it, as GPUI doesn't run on
   Tokio. `obdii::blocking` wraps it for programs without async code: every public async function gets its wrapper
   there, a line or two each. Logic and its tests belong in the async part.
@@ -93,6 +96,11 @@ What differs on purpose:
 - `SerialTransport` (`serial.rs`) has no Kotlin counterpart: on a computer, Bluetooth Classic is a serial port. Its calls
   block, so two threads do them (`serial/threads.rs`). They can outlive the transport for a moment, and Linux and macOS
   let two readers open one port: `IN_USE` keeps a new connection from losing its first reply to the last one's thread.
+- `BleTransport` (`bluetooth_le.rs`) is `BleConnector.kt`, `BleProfile.kt` and `BleScanner.kt` of `libs/obd-kotlin/android`.
+  `btleplug` only works inside Tokio, so all of it runs in one thread with a runtime of its own, and nothing of both is
+  in the API. That thread and those of the serial port hand over bytes through `handover.rs`. Whatever needs the system
+  is behind the traits in `bluetooth_le/radio.rs`, so the tests have a radio that does what they say; `SystemRadio` itself
+  can only be tried by hand. Characteristics come sorted by UUID here, not in the order of the device as on Android.
 - `examples/check_car.rs` is for real cars and **must stay read-only**: no `allow_writes`, no clear, no session.
 - Nothing panics on what an adapter sends: a reply that can't be read is reported as damaged.
 

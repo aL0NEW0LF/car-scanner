@@ -33,6 +33,7 @@ dependency on the app and can be used on its own.
 - `SerialTransport`: USB adapters, and those with Bluetooth Classic, through their serial port.
 - `TcpTransport`: Wi-Fi adapters, and anything else that speaks ELM327 over TCP. `StreamTransport` takes any other
   stream with `AsyncRead` and `AsyncWrite`; for the rest, implement `ObdTransport`.
+- `BleTransport`: adapters with Bluetooth LE, with the feature `bluetooth-le`. Not tried with a real adapter yet.
 - `simulator`: a simulated adapter with a car behind it, to develop and test without either.
 - `RecordingTransport` and `ReplayTransport`: record a session with a real car as readable text, and replay it as a test.
 
@@ -81,7 +82,37 @@ Pair a Bluetooth adapter in the settings of the system first; the PIN is usually
 - macOS names the port after the adapter.
 
 The baud rate only matters for USB. Most adapters have 38400, the default; if one doesn't answer, try 9600 and 115200.
-Bluetooth LE adapters have no serial port.
+
+### Bluetooth LE adapters
+
+Some adapters (Vgate iCar Pro BLE, Veepeak BLE+, OBDLink CX, many sold as "for iPhone") have no serial port, and
+needn't be paired. They take a feature, which isn't on by default because of the crates it needs:
+
+```toml
+obdii = { version = "…", features = ["bluetooth-le"] }
+```
+
+```rust
+use std::time::Duration;
+use obdii::{BleTransport, ObdClient};
+
+let devices = BleTransport::scan(Duration::from_secs(5)).await?; // the nearest first
+for device in &devices {
+    println!("{} {:?} {:?}", device.id, device.name, device.rssi);
+}
+let adapter = devices.iter().find(|device| device.name.as_deref() == Some("OBDII")).ok_or("no adapter")?;
+let client = ObdClient::new(BleTransport::connect(&adapter.id, Duration::from_secs(15)).await?);
+```
+
+The scan finds every device around, not only adapters: let the user choose by name. `scan_with` shows them as they come.
+
+- The feature needs Rust 1.88. On Linux it also takes BlueZ and, to compile, the headers of D-Bus (`libdbus-1-dev` on
+  Debian and Ubuntu).
+- A macOS app needs `NSBluetoothAlwaysUsageDescription` in its `Info.plist`. In a terminal, it is the terminal that has
+  to be allowed to use Bluetooth.
+- A few adapters, such as the OBDLink CX, only talk to a paired computer: pair them in the settings of the system first.
+- `BleProfile::KNOWN` has the GATT layouts of common adapters. Others are searched for a characteristic that sends and
+  one that can be written to. If that finds the wrong ones, give your own to `connect_with`.
 
 ### Trying it on a car
 
@@ -93,6 +124,7 @@ cargo run -p obdii --example check_car                             # lists the s
 cargo run -p obdii --example check_car -- COM5 --log target/car.log
 cargo run -p obdii --example check_car -- 192.168.0.10:35000       # Wi-Fi
 cargo run -p obdii --example check_car -- demo                     # no car needed
+cargo run -p obdii --features bluetooth-le --example check_car -- ble      # lists Bluetooth LE devices; add an ID
 ```
 
 The log has everything that was sent and received, with the VIN and serial numbers masked. It helps when you
@@ -358,7 +390,7 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 
 ## Planned
 
-- Bluetooth LE adapters.
+- Values of the manufacturers (odometer, oil temperature…), which the Kotlin library reads with OBDb signal sets.
 
 ## Installation
 

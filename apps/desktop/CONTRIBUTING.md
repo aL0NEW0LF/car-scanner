@@ -39,7 +39,8 @@ the app's demo adapter.
 - **Library MSRV**: `obdii` supports Rust 1.85 (`rust-version` in `libs/obdii-rust/Cargo.toml`), older than
   the app's toolchain, and CI builds it with that version. Don't use newer language or standard
   library features there; raise the MSRV only when a dependency needs it, and update
-  `OBD_MSRV` in `.github/workflows/desktop-ci.yml` with it.
+  `OBD_MSRV` in `.github/workflows/desktop-ci.yml` with it. Only its feature `bluetooth-le` needs a
+  newer one (`OBD_BLE_MSRV`).
 - **Style**: `cargo fmt`, and `cargo clippy --workspace --all-targets -- -D warnings` must be
   clean. Follow the existing code. Comments explain why, not what.
 - **Dependencies**: keep `Cargo.lock` committed and never delete it to "fix" a build. Update one
