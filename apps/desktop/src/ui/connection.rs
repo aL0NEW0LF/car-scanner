@@ -15,7 +15,7 @@ use obdii::simulator::DemoScenario;
 use obdii::{AdapterFamily, AdapterIdentity, SerialTransport};
 
 use super::parts::{Section, column, fact, icon, nothing_here, notice, row};
-use crate::adapter::{Adapter, DEFAULT_WIFI_ADDRESS};
+use crate::adapter::{Adapter, DEFAULT_WIFI_ADDRESS, serial_ports};
 use crate::scanner::{Car, Connection, Scanner};
 
 /// The speeds that USB adapters come with, the usual one first.
@@ -84,7 +84,7 @@ impl ConnectionPage {
     }
 
     fn list_ports(&mut self, cx: &mut Context<Self>) {
-        let ports = cx.background_spawn(async { SerialTransport::ports() });
+        let ports = cx.background_spawn(async { serial_ports() });
         cx.spawn(async move |this, cx| {
             let ports = ports.await;
             let _ = this.update(cx, |this, cx| {

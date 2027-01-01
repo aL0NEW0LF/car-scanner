@@ -75,6 +75,18 @@ impl Adapter {
     }
 }
 
+/// The serial ports of this computer.
+#[cfg(not(test))]
+pub fn serial_ports() -> io::Result<Vec<PathBuf>> {
+    SerialTransport::ports()
+}
+
+/// In tests, the same on every computer: some have dozens, which push the rest of the page away.
+#[cfg(test)]
+pub fn serial_ports() -> io::Result<Vec<PathBuf>> {
+    Ok(vec!["COM5".into()])
+}
+
 #[cfg(not(test))]
 fn simulated(scenario: DemoScenario) -> SimulatedElm327 {
     SimulatedElm327::new(scenario)
