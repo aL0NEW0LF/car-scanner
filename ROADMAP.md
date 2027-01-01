@@ -82,7 +82,7 @@ Not planned in any order yet. An issue that says how you would use one helps to 
 | Item | What it involves |
 |---|---|
 | **Fuel use and cost per trip** | Work it out from the values that the car reports, which differ from car to car. |
-| **More standard live values** | Such as the oxygen sensors: decoding them in the library, then offering them on the dashboard. |
+| **More standard live values** | Such as the wideband oxygen sensors: decoding them in the library, then offering them on the dashboard. |
 | **Fault code descriptions in French and Arabic** | They are only in English today, and have to be written in the project's own words. |
 | **Trips on a map** | Optional, as it needs the phone's location. The location must stay on the phone like the rest of the trip. |
 | **BMW i3 and plug-in hybrid battery values** | Still to be decided. The app leaves this module out for safety: on some cars, another module could misread a request to it as a command that changes something. |

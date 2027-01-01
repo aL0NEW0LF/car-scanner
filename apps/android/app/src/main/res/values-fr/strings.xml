@@ -32,6 +32,9 @@
     <string name="pid_timing_advance">Avance à l’allumage</string>
     <string name="pid_short_fuel_trim_b1">Correction court terme B1</string>
     <string name="pid_long_fuel_trim_b1">Correction long terme B1</string>
+    <string name="pid_o2_sensor_b1s1">Sonde lambda B1S1</string>
+    <string name="pid_o2_sensor_b1s2">Sonde lambda B1S2</string>
+    <string name="pid_catalyst_temp">Temp. catalyseur B1S1</string>
     <string name="pid_battery_voltage">Tension batterie</string>
     <string name="pid_ecu_voltage">Tension calculateur</string>
     <string name="pid_ambient_temp">Temp. extérieure</string>

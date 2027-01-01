@@ -2,11 +2,13 @@ The **Live** tab shows what the engine is doing right now. A trip records it.
 
 ## The dashboard
 
-The dashboard shows the values your car supports, out of these: engine speed, vehicle speed, coolant temperature, engine load, throttle, intake pressure and temperature, air flow, timing advance, fuel trims, voltages, ambient temperature, barometric pressure, fuel level, oil temperature and time since start.
+The dashboard shows the values your car supports, out of these: engine speed, vehicle speed, coolant temperature, engine load, throttle, intake pressure and temperature, air flow, timing advance, fuel trims, oxygen sensors, catalyst temperature, voltages, ambient temperature, barometric pressure, fuel level, oil temperature and time since start.
 
 - **Tap a tile** to see its chart, with the lowest, average and highest value.
 - **Choose values** picks what is shown and in which order. Fewer values refresh faster.
 - **Your car's own values** can be there too, up to 8 of them. Pin them on the [Car data](/docs/car-data/) tab.
+
+**O2 sensor B1S1** is the oxygen sensor before the catalytic converter, and **O2 sensor B1S2** the one behind it. With a warm engine, the first one keeps swinging between low and high. The second should stay fairly steady: if it swings along, the converter may be worn. Go by the numbers on the chart: it zooms in, so even a tiny change looks like a wave. To see more, hide the other values, so that these two refresh faster.
 
 The screen stays on while the tab is open. You can turn that off in the settings.
 

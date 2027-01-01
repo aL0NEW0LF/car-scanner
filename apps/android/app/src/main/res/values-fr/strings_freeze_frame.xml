@@ -10,7 +10,6 @@
     <string name="frame_commanded_egr">EGR commandée</string>
     <string name="frame_warm_ups">Cycles de chauffe depuis l’effacement des codes</string>
     <string name="frame_distance_since_clear">Distance depuis l’effacement des codes</string>
-    <string name="frame_catalyst_temp">Temp. catalyseur B1S1</string>
     <string name="frame_absolute_load">Charge absolue</string>
     <string name="frame_commanded_lambda">Lambda commandé</string>
     <string name="frame_relative_throttle">Papillon (relatif)</string>

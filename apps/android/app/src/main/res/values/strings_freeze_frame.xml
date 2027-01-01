@@ -11,7 +11,6 @@
     <string name="frame_commanded_egr">Commanded EGR</string>
     <string name="frame_warm_ups">Warm-ups since codes cleared</string>
     <string name="frame_distance_since_clear">Distance since codes cleared</string>
-    <string name="frame_catalyst_temp">Catalyst temp B1S1</string>
     <string name="frame_absolute_load">Absolute load</string>
     <string name="frame_commanded_lambda">Commanded lambda</string>
     <string name="frame_relative_throttle">Relative throttle</string>

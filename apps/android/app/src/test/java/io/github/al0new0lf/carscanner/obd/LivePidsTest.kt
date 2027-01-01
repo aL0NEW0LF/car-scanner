@@ -1,7 +1,9 @@
 package io.github.al0new0lf.carscanner.obd
 
+import io.github.al0new0lf.carscanner.trip.TripCsv
 import io.github.al0new0lf.obd.AdapterInfo
 import io.github.al0new0lf.obd.Pids
+import io.github.al0new0lf.obd.SupportedPids
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -46,6 +48,18 @@ class LivePidsTest {
         assertEquals("rpm", DASHBOARD_PIDS.first { it.pid == 0x0C }.unit)
         assertEquals("°C", DASHBOARD_PIDS.first { it.pid == 0x05 }.unit)
         assertEquals("V", DASHBOARD_PIDS.first { it.pid == BATTERY_VOLTAGE }.unit)
+    }
+
+    /** What a 2012 SEAT Ibiza 1.2 reports: the sensors before and behind its catalyst, and how hot that is. */
+    @Test
+    fun theCatalystCanBeWatched() {
+        val ibiza = SupportedPids.decode(listOf(0xBE, 0x3E, 0xB8, 0x13), 0x00) +
+            SupportedPids.decode(listOf(0x80, 0x05, 0xA0, 0x11), 0x20) + SupportedPids.decode(listOf(0xFE, 0xD0, 0x04, 0x00), 0x40)
+        val shown = availableDashboardPids(adapterInfo(ibiza, batteryVoltage = 13.9))
+        assertEquals(
+            listOf("O2 sensor B1S1 (V)", "O2 sensor B1S2 (V)", "Catalyst temp B1S1 (degC)"),
+            shown.filter { it.pid in setOf(0x14, 0x15, 0x3C) }.map { TripCsv.header(it.name, it.unit) },
+        )
     }
 
     @Test
