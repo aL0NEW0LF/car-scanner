@@ -175,6 +175,18 @@ class ModuleCodesTest {
         assertFalse(result.report(), result.report().contains("ENGINE"))
     }
 
+    /** The scan has asked twice, and the same adapter will stop waiting again. */
+    @Test
+    fun anAnswerThatNeverCameIsNotWorthAnotherCheck() {
+        val error = AdapterErrorException("1902AF", "7E8037F1978AAAAAAAA")
+        val lost = check(noCodes, module(0x7E0, "SIMOS11.1").copy(faultCodes = null, faultCodesError = error), cleanGearbox)
+
+        assertEquals(Verdict.Incomplete, lost.verdict)
+        val detail = lost.finding("The engine's full list of fault codes couldn't be read").detail.inEnglish()
+        assertFalse(detail, detail.contains("Run the check again") || detail.contains("7F"))
+        assertTrue(detail, detail.contains("another adapter may"))
+    }
+
     /** Only what may have hidden codes: an engine that doesn't know the service, or ignores it, is an ordinary one. */
     @Test
     fun anEngineWhoseListOfCodesWasLostIsIncomplete() {
