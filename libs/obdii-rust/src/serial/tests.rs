@@ -32,7 +32,7 @@ impl ScriptedPort {
 
     fn start(&self, write_limit: Duration) -> Elm327 {
         Elm327::new(SerialTransport {
-            threads: PortThreads::start(self.clone(), write_limit).unwrap(),
+            link: start_threads::<Self>(self.clone(), write_limit).unwrap(),
         })
     }
 
@@ -91,7 +91,7 @@ fn connection() -> (TcpStream, TcpStream) {
 
 fn transport(port: TcpStream) -> SerialTransport {
     SerialTransport {
-        threads: PortThreads::start(port, WRITE_LIMIT).unwrap(),
+        link: start_threads::<TcpStream>(port, WRITE_LIMIT).unwrap(),
     }
 }
 
@@ -250,14 +250,14 @@ fn a_write_waits_for_the_one_before() {
         stuck: Some(ErrorKind::TimedOut),
         ..Script::default()
     });
-    let mut threads = PortThreads::start(port, LONG).unwrap();
+    let mut link = start_threads::<ScriptedPort>(port, LONG).unwrap();
     let mut cx = Context::from_waker(Waker::noop());
     assert!(matches!(
-        threads.poll_write(&mut cx, b"ATI\r"),
+        link.poll_write(&mut cx, b"ATI\r"),
         Poll::Ready(Ok(4))
     ));
-    assert!(threads.poll_write(&mut cx, b"ATZ\r").is_pending());
-    assert!(threads.poll_flush(&mut cx).is_pending());
+    assert!(link.poll_write(&mut cx, b"ATZ\r").is_pending());
+    assert!(link.poll_flush(&mut cx).is_pending());
 }
 
 #[test]
@@ -287,7 +287,7 @@ fn a_flood_waits_until_it_is_read() {
     let flood = bytes.clone();
     let sender = thread::spawn(move || theirs.write_all(&flood).map(|()| theirs));
     thread::sleep(ms(300));
-    let waiting = transport.threads.waiting();
+    let waiting = transport.link.waiting();
     assert!((64 * 1024..66 * 1024).contains(&waiting), "{waiting}");
 
     let mut received: Vec<u8> = Vec::new();
@@ -427,7 +427,7 @@ mod terminals {
         let (ours, theirs) = SerialPort::pair().unwrap();
         let adapter = answer(theirs);
         let elm = Elm327::new(SerialTransport {
-            threads: PortThreads::start(ours, WRITE_LIMIT).unwrap(),
+            link: start_threads::<SerialPort>(ours, WRITE_LIMIT).unwrap(),
         });
         for command in ["ATZ", "ATE0", "0100"] {
             let reply = plain_block_on(elm.send(command)).unwrap();

@@ -1,7 +1,7 @@
 //! OBD-II for ELM327-compatible adapters (USB, Bluetooth, Wi-Fi), built for the
 //! quirks of cheap clone adapters.
 //!
-//! **Work in progress.** So far, [`ObdClient`] connects to the car, reads its live values
+//! **Work in progress**, not tried on a real car yet. [`ObdClient`] connects to the car, reads its live values
 //! and [fault codes](TroubleCodes), the values [saved with one](FreezeFrame) and the
 //! self-tests ([whether they have run](Readiness) and [their results](MonitorTests)),
 //! [clears the codes](ObdClient::clear_trouble_codes), and sends requests of your own, to
@@ -9,9 +9,9 @@
 //! are](ObdClient::scan_modules) and [what the adapter can do](ObdClient::identify_adapter).
 //! Below it is the driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
 //! lines. [`SerialTransport`] is for USB and Bluetooth adapters, [`TcpTransport`] for
-//! Wi-Fi ones, and the [`simulator`] to try it all without a car. [`RecordingTransport`] records
+//! Wi-Fi ones, `BleTransport` for Bluetooth LE (with the feature `bluetooth-le`), and the [`simulator`] to try it all without a car. [`RecordingTransport`] records
 //! a session with a real one, and [`ReplayTransport`] plays it back in a test. With the feature `signal-sets`, the module
-//! `signal_sets` reads values of the manufacturers, such as the odometer. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
+//! `signal_sets` reads values of the manufacturers, such as the odometer.
 //!
 //! ```no_run
 //! use std::time::Duration;
@@ -46,6 +46,8 @@
 
 mod adapter_setup;
 pub mod blocking;
+#[cfg(feature = "bluetooth-le")]
+mod bluetooth_le;
 mod client;
 mod dtc;
 mod ecus;
@@ -54,6 +56,7 @@ mod error;
 mod frame_parser;
 mod freeze_frame;
 mod guard;
+mod handover;
 mod hex;
 mod identification;
 mod module;
@@ -77,6 +80,8 @@ mod transport;
 mod trouble_codes;
 mod uds_codes;
 
+#[cfg(feature = "bluetooth-le")]
+pub use bluetooth_le::{BleDevice, BleProfile, BleTransport};
 pub use client::{
     AdapterCapability, AdapterFamily, AdapterIdentity, AdapterInfo, ConnectStep, ModuleScan,
     ObdClient, ScannedModule, UnansweredModule,
