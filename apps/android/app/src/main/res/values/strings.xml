@@ -9,6 +9,9 @@
     <!-- Between fault codes with their descriptions, which may contain commas. -->
     <string name="code_list_separator">"; "</string>
 
+    <!-- A counter that stopped at the highest number it can give. %1$s: what it counts, e.g. "255 warm-ups". -->
+    <string name="count_or_more">%1$s or more</string>
+
     <!-- A distance in a sentence: "1873 km". Converted to miles when the user picks them in the settings. -->
     <string name="unit_distance_km">%1$s km</string>
     <string name="unit_distance_mi">%1$s mi</string>
@@ -119,6 +122,7 @@
     <!-- %1$s: the adapter's own words, such as CAN ERROR. -->
     <string name="msg_reason_adapter_replied">the adapter replied \"%1$s\"</string>
     <string name="msg_reason_adapter_empty">the adapter sent an empty reply</string>
+    <string name="msg_reason_answer_never_came">the car asked for more time, but its answer never came</string>
     <!-- %1$s: one of the msg_refusal_ texts; %2$s and %3$s: hexadecimal. -->
     <string name="msg_reason_refused">%1$s (service %2$s, code %3$s)</string>
     <string name="msg_refusal_general">general reject</string>

@@ -88,7 +88,12 @@
         <item quantity="other">%1$s نتيجة اختبار مفصَّل خارج حدودها</item>
     </plurals>
     <!-- %1$s: list of systems. -->
-    <string name="detailed_tests_check_failed_detail">%1$s. قد يعني هذا عطلًا لا رمز له بعد، أو لم يعد له رمز. وإذا مُسحت الرموز للتو، فقد يكون أيضًا اختبارًا لم يُجرَ من جديد. اطلب فحص ذلك.</string>
+    <string name="detailed_tests_check_failed_detail">%1$s. قد يعني هذا عطلًا لا رمز له بعد، أو لم يعد له رمز.</string>
+    <!-- Instead of the one above, if the check found fault codes. %1$s: list of systems. -->
+    <string name="detailed_tests_check_failed_with_codes">%1$s. قد يكون هذا العطل نفسه الذي يشير إليه أحد الرموز الموجودة، أو عطلًا لا رمز له بعد.</string>
+    <!-- After either, unless the codes are known to be older; then the advice. -->
+    <string name="detailed_tests_check_failed_cleared">وإذا مُسحت الرموز للتو، فقد يكون أيضًا اختبارًا لم يُجرَ من جديد.</string>
+    <string name="detailed_tests_check_failed_advice">اطلب فحص ذلك.</string>
     <plurals name="detailed_tests_check_close">
         <item quantity="zero">لا نتائج اختبارات مفصَّلة قريبة من الحدود</item>
         <item quantity="one">نتيجة اختبار مفصَّل واحدة قريبة من أحد الحدود</item>

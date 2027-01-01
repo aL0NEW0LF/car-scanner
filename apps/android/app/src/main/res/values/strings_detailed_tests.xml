@@ -82,7 +82,12 @@
         <item quantity="other">%1$s detailed test results are outside their limits</item>
     </plurals>
     <!-- %1$s: list of systems. -->
-    <string name="detailed_tests_check_failed_detail">%1$s. This can mean a fault that doesn\'t have a code yet, or no longer has one. If the codes were just cleared, it can also be a test that hasn\'t run again. Have it looked into.</string>
+    <string name="detailed_tests_check_failed_detail">%1$s. This can mean a fault that doesn\'t have a code yet, or no longer has one.</string>
+    <!-- Instead of the one above, if the check found fault codes. %1$s: list of systems. -->
+    <string name="detailed_tests_check_failed_with_codes">%1$s. This can be the same fault as one of the codes found, or one that doesn\'t have a code yet.</string>
+    <!-- After either, unless the codes are known to be older; then the advice. -->
+    <string name="detailed_tests_check_failed_cleared">If the codes were just cleared, it can also be a test that hasn\'t run again.</string>
+    <string name="detailed_tests_check_failed_advice">Have it looked into.</string>
     <plurals name="detailed_tests_check_close">
         <item quantity="one">%1$s detailed test result is close to a limit</item>
         <item quantity="other">%1$s detailed test results are close to a limit</item>

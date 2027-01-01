@@ -7,6 +7,9 @@
     <!-- Between fault codes with their descriptions, which may contain commas. -->
     <string name="code_list_separator">"؛ "</string>
 
+    <!-- A counter that stopped at the highest number it can give. %1$s: what it counts, e.g. "255 warm-ups". -->
+    <string name="count_or_more">%1$s أو أكثر</string>
+
     <!-- A distance in a sentence: "1873 km". Converted to miles when the user picks them in the settings. -->
     <string name="unit_distance_km">%1$s كم</string>
     <string name="unit_distance_mi">%1$s ميل</string>
@@ -117,6 +120,7 @@
     <string name="msg_reason_adapter_silent">المحوّل لا يستجيب</string>
     <string name="msg_reason_adapter_replied">ردّ المحوّل بـ «%1$s»</string>
     <string name="msg_reason_adapter_empty">أرسل المحوّل ردًا فارغًا</string>
+    <string name="msg_reason_answer_never_came">طلبت السيارة مزيدًا من الوقت، لكن ردّها لم يصل</string>
     <!-- %1$s: one of the msg_refusal_ texts; %2$s and %3$s: hexadecimal. -->
     <string name="msg_reason_refused">%1$s (الخدمة %2$s، الرمز %3$s)</string>
     <string name="msg_refusal_general">رفض عام</string>

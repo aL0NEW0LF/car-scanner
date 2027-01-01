@@ -50,15 +50,27 @@ private val EcuNotRespondingException.carIsSilent: Boolean
         }
     }
 
+/**
+ * The car said that its answer would take longer (`7F xx 78`, "response pending"), and nothing else came. Many clones
+ * stop listening then, also those that claim to be a version that waits.
+ */
+internal val ObdException.answerNeverCame: Boolean
+    get() {
+        if (this !is AdapterErrorException) return false
+        val pending = "7F${command.take(2)}78"
+        return reply.split(" / ").all { pending in it.replace(" ", "") }
+    }
+
 /** Why one request failed, as part of a sentence. The adapter's own words are kept as they are. */
 fun failureReason(e: ObdException): UiText = when (e) {
     is NoDataException -> uiText(R.string.msg_reason_no_answer)
     is ObdTimeoutException -> uiText(R.string.msg_reason_adapter_unfinished)
     is UnsupportedAddressException -> uiText(R.string.addressing_reason_unsupported, e.command)
     is LongReplyException -> uiText(R.string.addressing_reason_long_reply)
-    is AdapterErrorException -> when (e.reply) {
+    is AdapterErrorException -> when {
         // The library's words, not the adapter's.
-        "(empty reply)" -> uiText(R.string.msg_reason_adapter_empty)
+        e.reply == "(empty reply)" -> uiText(R.string.msg_reason_adapter_empty)
+        e.answerNeverCame -> uiText(R.string.msg_reason_answer_never_came)
         // So is this prefix; "replied" already says it.
         else -> uiText(R.string.msg_reason_adapter_replied, e.reply.removePrefix("unexpected reply: "))
     }

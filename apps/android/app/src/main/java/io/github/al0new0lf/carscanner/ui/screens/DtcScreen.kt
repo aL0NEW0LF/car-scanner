@@ -21,12 +21,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.al0new0lf.carscanner.R
+import io.github.al0new0lf.carscanner.check.sinceClearCounts
 import io.github.al0new0lf.carscanner.check.withDashboardHint
 import io.github.al0new0lf.carscanner.ui.CodeListText
 import io.github.al0new0lf.carscanner.ui.DtcState
@@ -39,14 +39,15 @@ import io.github.al0new0lf.carscanner.ui.UiText
 import io.github.al0new0lf.carscanner.ui.asString
 import io.github.al0new0lf.carscanner.ui.codeListText
 import io.github.al0new0lf.carscanner.ui.codeSystemLabel
+import io.github.al0new0lf.carscanner.ui.hasOnlyZeros
 import io.github.al0new0lf.carscanner.ui.liveReading
 import io.github.al0new0lf.carscanner.ui.ltr
 import io.github.al0new0lf.carscanner.ui.missingReasons
 import io.github.al0new0lf.carscanner.ui.monitorLabel
 import io.github.al0new0lf.carscanner.ui.pidLabel
+import io.github.al0new0lf.carscanner.ui.rawText
 import io.github.al0new0lf.carscanner.ui.stateText
 import io.github.al0new0lf.carscanner.ui.steadySpeed
-import io.github.al0new0lf.carscanner.ui.text
 import io.github.al0new0lf.carscanner.ui.uiPlural
 import io.github.al0new0lf.carscanner.ui.uiText
 import io.github.al0new0lf.obd.DtcDescriptions
@@ -172,6 +173,13 @@ private fun FreezeFrameCard(freezeFrame: FreezeFrame?) {
                 dtc == null && freezeFrame.missing.isNotEmpty() ->
                     Muted(uiText(R.string.ecus_freeze_frame_unknown, missingReasons(freezeFrame.missing)).asString())
                 dtc == null -> Muted(stringResource(R.string.codes_freeze_frame_none))
+                freezeFrame.hasOnlyZeros -> {
+                    Text(stringResource(R.string.codes_freeze_frame_all_zero, dtc), style = MaterialTheme.typography.bodyLarge)
+                    DtcDescriptions.describe(dtc).description?.let { Muted("$dtc: $it") }
+                    if (freezeFrame.missing.isNotEmpty()) {
+                        Muted(uiText(R.string.ecus_freeze_frame_another, missingReasons(freezeFrame.missing)).asString())
+                    }
+                }
                 else -> {
                     Text(
                         stringResource(R.string.codes_freeze_frame_heading, dtc),
@@ -239,12 +247,9 @@ private fun ReadinessCard(readiness: Readiness) {
                 }
             }
 
-            val sinceClear = listOfNotNull(
-                readiness.kmSinceClear?.let { LocalUnits.current.distance.text(it).asString() },
-                readiness.warmUpsSinceClear?.let { pluralStringResource(R.plurals.codes_warm_ups, it, it) },
-            )
+            val sinceClear = sinceClearCounts(readiness.kmSinceClear, readiness.warmUpsSinceClear, engineMinutes = null, LocalUnits.current.distance)
             if (sinceClear.isNotEmpty()) {
-                Muted(stringResource(R.string.codes_since_clear, sinceClear.joinToString(" · ")))
+                Muted(uiText(R.string.codes_since_clear, UiText.Joined(sinceClear, rawText(" · "))).asString())
             }
 
             // Without the light, the verdict says so.

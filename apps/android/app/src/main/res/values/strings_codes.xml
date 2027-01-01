@@ -27,6 +27,8 @@
     <string name="codes_freeze_frame_heading">Engine conditions saved when %1$s was set</string>
     <string name="codes_freeze_frame_hint">Shows whether the fault appeared cold or hot, at idle or under load, at what speed…</string>
     <string name="codes_freeze_frame_values_unknown">Its values couldn\'t be read.</string>
+    <!-- Instead of the heading and the values. %1$s: the fault code. -->
+    <string name="codes_freeze_frame_all_zero">The car saved %1$s without the engine conditions: it gives 0 for every value.</string>
 
     <string name="codes_readiness_title">Readiness monitors</string>
     <string name="codes_readiness_intro">The car\'s emissions self-tests. Inspection stations read them over OBD.</string>
@@ -52,10 +54,6 @@
     <string name="codes_no_self_tests_detail">The check-engine light is off, but without self-tests nothing here says whether the car is ready for an inspection.</string>
     <!-- %1$s: e.g. "1234 km · 12 warm-ups". -->
     <string name="codes_since_clear">Since codes were last cleared: %1$s</string>
-    <plurals name="codes_warm_ups">
-        <item quantity="one">%1$s warm-up</item>
-        <item quantity="other">%1$s warm-ups</item>
-    </plurals>
     <string name="codes_monitor_complete">✓ Complete</string>
     <string name="codes_monitor_incomplete">… Incomplete</string>
     <!-- %1$s: list of monitor names. -->
