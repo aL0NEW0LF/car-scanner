@@ -472,3 +472,22 @@ mod terminals {
         }
     }
 }
+
+#[test]
+fn leaves_out_the_ports_that_linux_only_has_a_name_for() {
+    let ttys = std::env::temp_dir().join(format!("obdii-ttys-{}", std::process::id()));
+    for (name, kind) in [
+        ("ttyS0", Some("4\n")),
+        ("ttyS1", Some("0\n")),
+        ("ttyUSB0", None),
+    ] {
+        std::fs::create_dir_all(ttys.join(name)).unwrap();
+        if let Some(kind) = kind {
+            std::fs::write(ttys.join(name).join("type"), kind).unwrap();
+        }
+    }
+    let is_placeholder = |port: &str| is_placeholder(Path::new(port), &ttys);
+    let found = ["/dev/ttyS0", "/dev/ttyS1", "/dev/ttyUSB0", "/dev/rfcomm0"].map(is_placeholder);
+    std::fs::remove_dir_all(&ttys).unwrap();
+    assert_eq!(found, [false, true, false, false]);
+}
