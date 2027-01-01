@@ -347,6 +347,42 @@ impl ObdClient {
         }
     }
 
+    /// Reads the car's VIN (mode 09 PID 02) again. [`connect`](Self::connect) has read it already:
+    /// see [`AdapterInfo::vin`]. Another read helps if it is missing there, or to make sure that
+    /// this is still the same car.
+    ///
+    /// `None` if the car doesn't report it, or didn't answer: it is asked for again if the engine's
+    /// answer didn't come or was cut short, but only once. `None` is thus no sign of another car.
+    ///
+    /// This is personal data: don't log it.
+    ///
+    /// # Errors
+    ///
+    /// [`ObdError::ConnectionLost`] if the link fails.
+    pub async fn read_vin(&self) -> Result<Option<String>, ObdError> {
+        let mut vin = None;
+        for _ in 0..2 {
+            let Some(answers) = optional(self.exchange(&[0x09, 0x02]).await)? else {
+                continue;
+            };
+            let reply = answers.positive.iter().min_by(|a, b| a.ecu.cmp(&b.ecu));
+            vin = reply.and_then(|reply| decode_vin(&reply.data)).or(vin);
+            if vin.is_some() {
+                let car = self.car();
+                let main = car.ecus.main();
+                if main.is_none() || reply.is_some_and(|reply| Some(reply.ecu.as_str()) == main) {
+                    break;
+                }
+            }
+            // It has understood the request, and has none.
+            let has_none = |reply: &EcuResponse| NO_SUCH_SERVICE.contains(&reply.data[2]);
+            if answers.positive.is_empty() && answers.refused.iter().any(has_none) {
+                return Ok(None);
+            }
+        }
+        Ok(vin)
+    }
+
     /// The battery voltage at the OBD port in volts, as the adapter measures it (`ATRV`), e.g.
     /// 12.6 with the engine off or about 14 while the alternator charges. This works before
     /// [`connect`](Self::connect) and with the ignition off. It is not a precise measurement:
@@ -622,32 +658,6 @@ impl ObdClient {
             );
         }
         Ok(supported)
-    }
-
-    /// The VIN (mode 09 PID 02), or `None` if the car doesn't report it. Asked for again if the
-    /// engine's answer didn't come or was cut short.
-    async fn read_vin(&self) -> Result<Option<String>, ObdError> {
-        let mut vin = None;
-        for _ in 0..2 {
-            let Some(answers) = optional(self.exchange(&[0x09, 0x02]).await)? else {
-                continue;
-            };
-            let reply = answers.positive.iter().min_by(|a, b| a.ecu.cmp(&b.ecu));
-            vin = reply.and_then(|reply| decode_vin(&reply.data)).or(vin);
-            if vin.is_some() {
-                let car = self.car();
-                let main = car.ecus.main();
-                if main.is_none() || reply.is_some_and(|reply| Some(reply.ecu.as_str()) == main) {
-                    break;
-                }
-            }
-            // It has understood the request, and has none.
-            let has_none = |reply: &EcuResponse| NO_SUCH_SERVICE.contains(&reply.data[2]);
-            if answers.positive.is_empty() && answers.refused.iter().any(has_none) {
-                return Ok(None);
-            }
-        }
-        Ok(vin)
     }
 
     // ---- Live values ----

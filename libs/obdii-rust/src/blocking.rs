@@ -165,6 +165,15 @@ impl ObdClient {
         block_on(self.inner.read_pids(pids))
     }
 
+    /// Reads the car's VIN again: see [`crate::ObdClient::read_vin`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::read_vin`].
+    pub fn read_vin(&self) -> Result<Option<String>, ObdError> {
+        block_on(self.inner.read_vin())
+    }
+
     /// The battery voltage at the OBD port: see [`crate::ObdClient::read_battery_voltage`].
     ///
     /// # Errors
