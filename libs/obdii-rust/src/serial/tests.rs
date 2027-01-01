@@ -228,9 +228,10 @@ fn a_port_that_takes_nothing_is_given_up() {
 
 #[test]
 fn a_slow_port_is_not_given_up() {
+    let command = format!("{:59}", "ATSH7E1");
     let mut writes = VecDeque::new();
-    for _ in 0..10 {
-        writes.extend((0..8).map(|_| Err(ErrorKind::TimedOut.into())));
+    for _ in 0..=command.len() {
+        writes.extend((0..3).map(|_| Err(ErrorKind::TimedOut.into())));
         writes.push_back(Ok(1));
     }
     let port = ScriptedPort::new(Script {
@@ -238,10 +239,14 @@ fn a_slow_port_is_not_given_up() {
         writes,
         ..Script::default()
     });
-    // Longer than one byte takes, shorter than all of them.
-    let elm = port.start(ms(300));
-    plain_block_on(elm.send("ATSH7E1  ")).unwrap();
-    assert_eq!(port.written(), "ATSH7E1  \r");
+    // Shorter than all the bytes take, and much longer than one: a busy computer can make each pause
+    // many times as long.
+    let limit = ms(600);
+    let elm = port.start(limit);
+    let start = Instant::now();
+    plain_block_on(elm.send(&command)).unwrap();
+    assert!(start.elapsed() > limit);
+    assert_eq!(port.written(), format!("{command}\r"));
 }
 
 #[test]
