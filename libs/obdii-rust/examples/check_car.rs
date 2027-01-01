@@ -9,23 +9,22 @@
 //! cargo run -p obdii --example check_car -- demo                    simulated car
 //! ```
 //!
-//! With `--log FILE` at the end, what was sent and received is written to a new file. The answers
-//! with the VIN and a module's serial number are masked there, as they stand for this one car.
+//! With `--log FILE` at the end, what was sent and received is written to a new file, which the
+//! library can replay. The VIN and serial numbers are masked there, as they stand for this one car.
 
 use std::env;
 use std::error::Error;
 use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::io::{self, Seek, Write};
 use std::net::SocketAddr;
 use std::process::ExitCode;
-use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use obdii::blocking::{self, ObdClient};
 use obdii::simulator::{DemoScenario, SimulatedElm327};
 use obdii::{
     Dtc, MissingAnswer, ModuleAddress, ModuleScan, MonitorStatus, ObdError, ObdTransport, PidValue,
-    SerialTransport,
+    Recording, RecordingTransport, SerialTransport,
 };
 
 /// Windows can take this long to find out that a Bluetooth adapter isn't there.
@@ -34,9 +33,6 @@ const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
 /// Engine speed, speed, coolant, intake air, throttle, load.
 const VALUES: [u8; 6] = [0x0C, 0x0D, 0x05, 0x0F, 0x11, 0x04];
 const ROUNDS: u32 = 10;
-
-/// The requests whose answers are masked in the log: the VIN, and a module's serial number.
-const MASKED: [&str; 2] = ["0902", "22F18C"];
 
 fn main() -> ExitCode {
     match run() {
@@ -50,11 +46,11 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let mut args: Vec<String> = env::args().skip(1).collect();
-    let mut log = None;
+    let mut file = None;
     if let Some(at) = args.iter().position(|arg| arg == "--log") {
         let name = args.get(at + 1).ok_or("--log needs the name of a file")?;
         // Never over an older log.
-        log = Some(File::create_new(name).map_err(|e| format!("{name}: {e}"))?);
+        file = Some(File::create_new(name).map_err(|e| format!("{name}: {e}"))?);
         args.drain(at..at + 2);
     }
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -73,11 +69,14 @@ fn run() -> Result<(), Box<dyn Error>> {
     } else {
         Box::new(blocking::open_serial(target, baud_rate, OPEN_TIMEOUT)?)
     };
-    let client = match log {
-        Some(file) => ObdClient::new(Logged::new(transport, file)?),
-        None => ObdClient::new(transport),
+    let recorder = RecordingTransport::new(transport);
+    let log = Log {
+        file,
+        recording: recorder.recording(),
     };
-    check(&client)
+    let result = check(&ObdClient::new(recorder), &log);
+    log.save();
+    result
 }
 
 fn list_ports() -> Result<(), Box<dyn Error>> {
@@ -93,9 +92,12 @@ fn list_ports() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
+fn check(client: &ObdClient, log: &Log) -> Result<(), Box<dyn Error>> {
     let start = Instant::now();
-    let info = client.connect_with(|step| println!("  {step:?}"))?;
+    let info = client.connect_with(|step| {
+        println!("  {step:?}");
+        log.save();
+    })?;
     println!("Connected in {:.1} s", start.elapsed().as_secs_f64());
     let unknown = || "unknown".to_owned();
     println!(
@@ -115,19 +117,19 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
         }
     );
 
-    section("Battery", client.read_battery_voltage(), |voltage| {
+    section(log, "Battery", client.read_battery_voltage(), |voltage| {
         println!(
             "  {}",
             voltage.map_or_else(unknown, |volts| format!("{volts} V"))
         );
     })?;
-    section("Live values", read_values(client), |(values, time)| {
+    section(log, "Live values", read_values(client), |(values, time)| {
         for value in &values {
             println!("  {}: {} {}", value.name, value.text, value.unit);
         }
         println!("  {} values in {} ms", values.len(), time.as_millis());
     })?;
-    section("Fault codes", client.read_trouble_codes(), |codes| {
+    section(log, "Fault codes", client.read_trouble_codes(), |codes| {
         print_codes("Stored", &codes.stored);
         print_codes("Pending", &codes.pending);
         match &codes.permanent {
@@ -136,7 +138,7 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
         }
         print_missing(&codes.missing);
     })?;
-    section("Freeze frame", client.read_freeze_frame(0), |frame| {
+    section(log, "Freeze frame", client.read_freeze_frame(0), |frame| {
         let Some(frame) = frame else {
             return println!("  none");
         };
@@ -145,7 +147,7 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
         }
         print_missing(&frame.missing);
     })?;
-    section("Readiness", client.read_readiness(), |readiness| {
+    section(log, "Readiness", client.read_readiness(), |readiness| {
         let Some(readiness) = readiness else {
             return println!("  not reported");
         };
@@ -162,30 +164,36 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
         print_missing(&readiness.missing);
     })?;
 
-    section("Self-test results", client.read_monitor_tests(), |tests| {
-        let Some(tests) = tests else {
-            return println!("  not reported");
-        };
-        for test in &tests.results {
-            println!(
-                "  {} {:02X}/{:02X} {}: {test} ({:?})",
-                test.ecu,
-                test.monitor_id,
-                test.test_id,
-                test.monitor_name().as_deref().unwrap_or("no name"),
-                test.status()
-            );
-        }
-        if !tests.unread.is_empty() {
-            println!("  MISSING: {:02X?}", tests.unread);
-        }
-    })?;
+    section(
+        log,
+        "Self-test results",
+        client.read_monitor_tests(),
+        |tests| {
+            let Some(tests) = tests else {
+                return println!("  not reported");
+            };
+            for test in &tests.results {
+                println!(
+                    "  {} {:02X}/{:02X} {}: {test} ({:?})",
+                    test.ecu,
+                    test.monitor_id,
+                    test.test_id,
+                    test.monitor_name().as_deref().unwrap_or("no name"),
+                    test.status()
+                );
+            }
+            if !tests.unread.is_empty() {
+                println!("  MISSING: {:02X?}", tests.unread);
+            }
+        },
+    )?;
 
     // Requests to single modules, then again one to the whole car: the adapter has to be pointed at
     // each of them and back.
     let engine = ModuleAddress::new(0x7E0, 0x7E8).ok_or("not an address")?;
     if client.can_reach(engine) {
         section(
+            log,
             "Engine module",
             client.module(engine).read_identification(),
             |id| {
@@ -209,6 +217,7 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
             },
         )?;
         section(
+            log,
             "Engine module's fault codes",
             client.module(engine).read_fault_codes(),
             |codes| {
@@ -225,16 +234,21 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
     let addresses = client.obd_modules();
     if addresses.iter().all(|&address| client.can_reach(address)) {
         let start = Instant::now();
-        section("Module scan", client.scan_modules(&addresses), |scan| {
-            print_scan(&scan);
-            println!(
-                "  {} addresses in {:.1} s",
-                addresses.len(),
-                start.elapsed().as_secs_f64()
-            );
-        })?;
+        section(
+            log,
+            "Module scan",
+            client.scan_modules(&addresses),
+            |scan| {
+                print_scan(&scan);
+                println!(
+                    "  {} addresses in {:.1} s",
+                    addresses.len(),
+                    start.elapsed().as_secs_f64()
+                );
+            },
+        )?;
     }
-    section("Live value after it", client.read_pid(0x0C), |value| {
+    section(log, "Live value after it", client.read_pid(0x0C), |value| {
         println!("  {}: {} {}", value.name, value.text, value.unit);
     })?;
     println!("\nDone in {:.1} s.", start.elapsed().as_secs_f64());
@@ -243,10 +257,12 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
 
 /// Prints a result, or why there is none. Only a lost connection ends the program.
 fn section<T>(
+    log: &Log,
     title: &str,
     result: Result<T, ObdError>,
     print: impl FnOnce(T),
 ) -> Result<(), ObdError> {
+    log.save();
     println!("\n{title}");
     match result {
         Ok(value) => print(value),
@@ -320,78 +336,27 @@ fn with_cause(error: &dyn Error) -> String {
     }
 }
 
-/// Writes down what goes through a transport, in the format of the Kotlin library's session logs.
-struct Logged {
-    transport: Box<dyn ObdTransport>,
-    file: BufWriter<File>,
-    start: Instant,
-    /// Until the end of a reply to one of [`MASKED`].
-    is_masked: bool,
+/// What was sent and received so far, in a file if the user wants one.
+struct Log {
+    file: Option<File>,
+    recording: Recording,
 }
 
-impl Logged {
-    fn new(transport: Box<dyn ObdTransport>, file: File) -> std::io::Result<Self> {
-        let mut file = BufWriter::new(file);
-        writeln!(file, "obd-transcript 1")?;
-        writeln!(
-            file,
-            "# The digits of the replies to 0902 (VIN) and 22F18C (serial number) are masked with X."
-        )?;
-        Ok(Self {
-            transport,
-            file,
-            start: Instant::now(),
-            is_masked: false,
-        })
-    }
-
-    fn write(&mut self, kind: &str, bytes: &[u8]) {
-        let text: String = (bytes.iter())
-            .map(|&byte| match byte {
-                b'0'..=b'9' | b'A'..=b'F' if self.is_masked && kind == "RX" => "X".to_owned(),
-                b'"' | b'\\' => format!("\\{}", char::from(byte)),
-                b'\r' => "\\r".to_owned(),
-                b'\n' => "\\n".to_owned(),
-                b' '..=b'~' => char::from(byte).to_string(),
-                _ => format!("\\x{byte:02X}"),
-            })
-            .collect();
-        let time = self.start.elapsed().as_millis();
-        // Flushed each time: the end matters most if the program is stopped.
-        let result =
-            writeln!(self.file, "{time} {kind} \"{text}\"").and_then(|()| self.file.flush());
-        if let Err(error) = result {
+impl Log {
+    /// Called after each step: the program may be stopped at any time.
+    fn save(&self) {
+        let Some(file) = &self.file else { return };
+        if let Err(error) = self.write(file) {
             eprintln!("The log can't be written: {error}");
         }
     }
-}
 
-impl ObdTransport for Logged {
-    fn poll_read(
-        &mut self,
-        cx: &mut Context<'_>,
-        buffer: &mut [u8],
-    ) -> Poll<Result<usize, ObdError>> {
-        let result = self.transport.poll_read(cx, buffer);
-        if let Poll::Ready(Ok(count @ 1..)) = result {
-            self.write("RX", &buffer[..count]);
-            if buffer[..count].contains(&b'>') {
-                self.is_masked = false;
-            }
-        }
-        result
-    }
-
-    fn poll_write(&mut self, cx: &mut Context<'_>, bytes: &[u8]) -> Poll<Result<usize, ObdError>> {
-        let result = self.transport.poll_write(cx, bytes);
-        if let Poll::Ready(Ok(count @ 1..)) = result {
-            self.is_masked |= (MASKED.iter()).any(|request| bytes.starts_with(request.as_bytes()));
-            self.write("TX", &bytes[..count]);
-        }
-        result
-    }
-
-    fn poll_flush(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), ObdError>> {
-        self.transport.poll_flush(cx)
+    fn write(&self, mut file: &File) -> io::Result<()> {
+        let program = concat!("check_car ", env!("CARGO_PKG_VERSION"));
+        let transcript = self.recording.transcript().with_vin_redacted();
+        let text = transcript.with_metadata("program", program).to_string();
+        file.rewind()?;
+        file.write_all(text.as_bytes())?;
+        file.set_len(text.len() as u64)
     }
 }
