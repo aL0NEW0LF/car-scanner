@@ -77,7 +77,8 @@ impl SerialTransport {
     /// Bluetooth it makes no difference.
     pub const DEFAULT_BAUD_RATE: u32 = 38_400;
 
-    /// The serial ports of this computer, whatever is connected to them.
+    /// The serial ports of this computer, whatever is connected to them. Linux has names for built-in
+    /// ports that the computer doesn't have, often `/dev/ttyS0` to `/dev/ttyS31`: those are left out.
     ///
     /// # Errors
     ///
@@ -85,6 +86,7 @@ impl SerialTransport {
     pub fn ports() -> io::Result<Vec<PathBuf>> {
         let mut ports = SerialPort::available_ports()?;
         ports.extend(bluetooth_ports());
+        ports.retain(|port| !is_placeholder(port, Path::new("/sys/class/tty")));
         Ok(tidy(ports))
     }
 
@@ -273,6 +275,14 @@ fn bluetooth_ports() -> Vec<PathBuf> {
         .filter_map(|entry| Some(entry.ok()?.path()))
         .filter(|path| path.to_string_lossy().starts_with("/dev/rfcomm"))
         .collect()
+}
+
+/// Whether Linux only keeps the name for a port, and found none there: its type is 0, "unknown". USB
+/// and Bluetooth ports have no type, so without one the port is taken for real.
+fn is_placeholder(port: &Path, ttys: &Path) -> bool {
+    port.file_name()
+        .and_then(|name| std::fs::read_to_string(ttys.join(name).join("type")).ok())
+        .is_some_and(|kind| kind.trim() == "0")
 }
 
 /// Sorted, with COM10 after COM9. Of the two names that macOS has for each port, only the one for
