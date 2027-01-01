@@ -9,7 +9,8 @@
 //! driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
 //! lines. [`SerialTransport`] is for USB and Bluetooth adapters, [`TcpTransport`] for
 //! Wi-Fi ones, and the [`simulator`] to try it all without a car. [`RecordingTransport`] records
-//! a session with a real one, and [`ReplayTransport`] plays it back in a test. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
+//! a session with a real one, and [`ReplayTransport`] plays it back in a test. With the feature `signal-sets`, the module
+//! `signal_sets` reads values of the manufacturers, such as the odometer. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
 //!
 //! ```no_run
 //! use std::time::Duration;
@@ -63,6 +64,8 @@ mod readiness;
 mod recording;
 mod replay;
 mod serial;
+#[cfg(feature = "signal-sets")]
+pub mod signal_sets;
 pub mod simulator;
 mod stream;
 mod tcp;

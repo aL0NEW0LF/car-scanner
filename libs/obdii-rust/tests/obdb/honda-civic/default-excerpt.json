@@ -1,0 +1,3 @@
+{ "commands": [
+{"hdr": "DA10", "rax": "10", "cmd": {"22": "2600"}, "freq": 60, "dbgfilter": {"to": 2014, "years": [2021], "from": 2027}, "signals": [{"id": "CIVIC_RAW_10_2600", "path": "ECU", "fmt": {"len": 8, "max": 255, "unit": "scalar"}, "name": "Raw first byte of 10 22 2600", "description": "Captured to learn this reply's layout. Its listed contents: ECU identity / diagnostic identification."}]}
+]}
