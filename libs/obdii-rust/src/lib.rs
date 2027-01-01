@@ -5,8 +5,9 @@
 //! and [fault codes](TroubleCodes), the values [saved with one](FreezeFrame) and the
 //! self-tests ([whether they have run](Readiness) and [their results](MonitorTests)),
 //! [clears the codes](ObdClient::clear_trouble_codes), and sends requests of your own, to
-//! every ECU or to [one module](DiagnosticModule). It also [finds out](ObdClient::scan_modules) which modules there are. Below it is the
-//! driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
+//! every ECU or to [one module](DiagnosticModule). It also finds out [which modules there
+//! are](ObdClient::scan_modules) and [what the adapter can do](ObdClient::identify_adapter).
+//! Below it is the driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
 //! lines. [`SerialTransport`] is for USB and Bluetooth adapters, [`TcpTransport`] for
 //! Wi-Fi ones, and the [`simulator`] to try it all without a car. [`RecordingTransport`] records
 //! a session with a real one, and [`ReplayTransport`] plays it back in a test. With the feature `signal-sets`, the module
@@ -77,7 +78,8 @@ mod trouble_codes;
 mod uds_codes;
 
 pub use client::{
-    AdapterInfo, ConnectStep, ModuleScan, ObdClient, ScannedModule, UnansweredModule,
+    AdapterCapability, AdapterFamily, AdapterIdentity, AdapterInfo, ConnectStep, ModuleScan,
+    ObdClient, ScannedModule, UnansweredModule,
 };
 pub use dtc::{Dtc, ParseDtcError};
 pub use elm327::Elm327;

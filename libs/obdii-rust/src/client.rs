@@ -17,6 +17,7 @@ use crate::{
     ObdTransport, PidSpec, PidValue, ProtocolAttempt,
 };
 
+mod adapter_identity;
 mod freeze_frame;
 mod module_scan;
 mod monitor_tests;
@@ -24,6 +25,7 @@ mod readiness;
 mod target;
 mod trouble_codes;
 
+pub use adapter_identity::{AdapterCapability, AdapterFamily, AdapterIdentity};
 pub use module_scan::{ModuleScan, ScannedModule, UnansweredModule};
 use target::{Adapter, Pointer, Setting, Target};
 pub(crate) use trouble_codes::CLEAR_TIMEOUT;
