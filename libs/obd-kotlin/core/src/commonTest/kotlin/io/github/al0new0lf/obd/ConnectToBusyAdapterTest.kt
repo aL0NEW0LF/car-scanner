@@ -298,6 +298,15 @@ class ConnectToBusyAdapterTest {
         }
     }
 
+    /** The banner with the version comes among the settings, after one without it. */
+    @Test
+    fun aVersionThatComesLateIsKept() = runTest {
+        for (first in listOf("ELM 327\r\r>", "\r\rOBDII v1.5\r\r>")) {
+            val adapter = LastingAdapter(now(), banners = listOf(first, "\r\rELM327 v2.1\r\r>"), buffers = true)
+            assertEquals("ELM327 v2.1", assertConnects(adapter, first).adapterVersion, first)
+        }
+    }
+
     /** Neither a banner nor `ATD`: then the settings are put back one by one, once the protocol is known. */
     @Test
     fun withoutAnyResetTheHeaderIsSetBeforeTheNextRequest() = runTest {
