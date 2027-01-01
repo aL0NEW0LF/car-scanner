@@ -22,6 +22,7 @@ dependency on the app and can be used on its own.
 - Freeze frame (mode 02): the values that the car saved with a fault code.
 - Readiness: whether the check-engine light is on, which self-tests have run, and the distance since the codes were
   cleared.
+- Self-test results in detail (mode 06): what each test measured and the limits it was compared with.
 - Requests of your own: `request` asks every ECU, `module` one of them (engine, gearbox, ABS…) with UDS, at 11-bit,
   29-bit and extended addresses, and `send_raw` sends a command as typed, for a console.
 - A write guard for all of this: what could change something in the car is refused, unless you allow it (see
@@ -83,8 +84,8 @@ Bluetooth LE adapters have no serial port.
 
 ### Trying it on a car
 
-`check_car` is a small program that connects and shows what it can read: values, fault codes, freeze frame, self-tests,
-modules. It changes nothing in the car. In a copy of the repository:
+`check_car` is a small program that connects and shows what it can read: values, fault codes, freeze frame, self-tests
+and their results, modules. It changes nothing in the car. In a copy of the repository:
 
 ```shell
 cargo run -p obdii --example check_car                             # lists the serial ports
@@ -223,6 +224,32 @@ if let Some(readiness) = client.read_readiness().await? {
 
 Both have a `missing` too, for ECUs that should have answered and didn't. `all_complete` is only true without any.
 
+### Self-test results
+
+Readiness only says whether the self-tests have run. Their results (mode 06) can show a part that is getting weak before
+there is a fault code for it:
+
+```rust
+use obdii::MonitorTestStatus;
+
+if let Some(tests) = client.read_monitor_tests().await? {
+    for test in &tests.results {
+        if test.status() == MonitorTestStatus::Failed {
+            // Catalyst, bank 1: 0.56000, at least 0.70001
+            println!("{}: {test}", test.monitor_name().as_deref().unwrap_or("Unknown test"));
+        }
+    }
+    if !tests.unread.is_empty() {
+        println!("Not read: {:02X?}", tests.unread);
+    }
+}
+```
+
+It is `None` for a car that doesn't report them, and for any car before CAN, where the layout was up to the car maker.
+Each test has a value, its limits and its unit, and a `status`: `Passed`, `Failed`, `NotRun` or `NoLimits`. A failed test
+isn't a fault code: most codes need the failure to be seen again. It takes one request per monitor, often dozens;
+`read_monitor_tests_with` tells how far it is.
+
 ### Requests of your own
 
 ```rust
@@ -277,7 +304,6 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 
 ## Planned
 
-- Detailed test results (mode 06).
 - Bluetooth LE adapters.
 - Session recording and replay.
 
