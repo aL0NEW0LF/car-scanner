@@ -1,7 +1,8 @@
 name: CI
 
 # The Android app and the Kotlin library. The desktop app and the Rust library have desktop-ci.yml, and the
-# website has website-ci.yml: a change that only touches those doesn't start this one.
+# website has website-ci.yml: a change that only touches those doesn't start this one. Nor does one that only
+# touches notes and docs: no build or test here reads a Markdown file. Should one ever do, '**/*.md' has to go.
 on:
   push:
     branches: [main]
@@ -16,6 +17,9 @@ on:
       - '.github/workflows/obdii-release.yml'
       - 'website/**'
       - '.github/workflows/website-*.yml'
+      - '**/*.md'
+      - '.claude/**'
+      - '.github/ISSUE_TEMPLATE/**'
   pull_request:
     paths-ignore: *others
   workflow_dispatch:
