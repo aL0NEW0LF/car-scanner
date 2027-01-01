@@ -89,10 +89,7 @@ What differs on purpose:
   On 29-bit CAN, `obd_modules` also has the ECUs that first answered after `connect`. The wait after a refusal goes
   through the driver (`Elm327::next_reply`), so that it runs on the transport's clock.
 - A replay that doesn't match is `ObdError::ReplayMismatch`, not a panic. `ObdError::is_fatal` keeps the client's
-  fallbacks from hiding it, and it stays: everything sent later fails too. The replay's own answers also come after the
-  last recorded reply, where Kotlin stays silent.
-- Where a copy of the VIN has a byte that fits twice, `with_vin_redacted` masks both. Kotlin picks one, which can leave a
-  character of the VIN.
+  fallbacks from hiding it, and it stays: everything sent later fails too.
 - What was recorded is read through a handle (`Recording`, `ReplayProgress`), as the client owns the transport.
 - `Debug` of `AdapterInfo` masks the VIN, and that of `ModuleIdentification` the serial number.
 - `SerialTransport` (`serial.rs`) has no Kotlin counterpart: on a computer, Bluetooth Classic is a serial port. Its calls
