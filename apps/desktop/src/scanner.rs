@@ -7,10 +7,12 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::{AppContext as _, AsyncApp, Context, SharedString, Task, WeakEntity};
 use obdii::{
-    AdapterIdentity, AdapterInfo, ConnectStep, ObdClient, ObdError, ObdProtocol, ObdTransport,
+    AdapterIdentity, AdapterInfo, ConnectStep, ObdClient, ObdError, ObdOptions, ObdProtocol,
+    ObdTransport,
 };
 
 use crate::adapter::Adapter;
+use crate::codes::{self, Afterwards, Ending, FaultCodes, Work};
 use crate::failure::ConnectError;
 use crate::live::{LiveData, LiveValue, Reading};
 
@@ -56,6 +58,7 @@ pub struct Car {
 
 pub struct Scanner {
     connection: Connection,
+    codes: FaultCodes,
     /// Whether someone looks at the live values. Nobody else needs them, and the adapter does one
     /// thing at a time.
     live_visible: bool,
@@ -63,21 +66,29 @@ pub struct Scanner {
     connecting: Option<Task<()>>,
     identifying: Option<Task<()>>,
     polling: Option<Task<()>>,
+    /// Reading the fault codes, or clearing them.
+    diagnosing: Option<Task<()>>,
 }
 
 impl Scanner {
     pub fn new() -> Self {
         Self {
             connection: Connection::Disconnected,
+            codes: FaultCodes::default(),
             live_visible: false,
             connecting: None,
             identifying: None,
             polling: None,
+            diagnosing: None,
         }
     }
 
     pub fn connection(&self) -> &Connection {
         &self.connection
+    }
+
+    pub fn codes(&self) -> &FaultCodes {
+        &self.codes
     }
 
     pub fn car(&self) -> Option<&Car> {
@@ -102,7 +113,8 @@ impl Scanner {
         self.connect_through(adapter, link, cx);
     }
 
-    fn connect_through(
+    /// [`connect`](Self::connect) through a link that is open already.
+    pub(crate) fn connect_through(
         &mut self,
         adapter: Adapter,
         link: Task<io::Result<Box<dyn ObdTransport>>>,
@@ -139,6 +151,10 @@ impl Scanner {
         info: AdapterInfo,
         cx: &mut Context<Self>,
     ) {
+        // Codes of one car must never pass for those of another.
+        if info.vin.is_none() || info.vin != self.codes.vin {
+            self.codes = FaultCodes::default();
+        }
         self.connection = Connection::Connected(Box::new(Car {
             client: client.clone(),
             adapter,
@@ -171,6 +187,7 @@ impl Scanner {
     /// Ends the connection, or an attempt to connect.
     pub fn disconnect(&mut self, cx: &mut Context<Self>) {
         self.close();
+        self.codes.connection_ended(Ending::ByUser);
         self.connection = Connection::Disconnected;
         cx.notify();
     }
@@ -183,6 +200,7 @@ impl Scanner {
             adapter.name()
         );
         self.close();
+        self.codes.connection_ended(Ending::Lost);
         self.connection = Connection::Failed {
             adapter,
             message: message.into(),
@@ -194,9 +212,110 @@ impl Scanner {
         self.connecting = None;
         self.identifying = None;
         self.polling = None;
+        self.diagnosing = None;
         if let Some(car) = self.car() {
             car.client.close();
         }
+    }
+
+    /// The client, if it is free for something that the user asks for on the page with the codes.
+    fn start_diagnosing(&mut self, work: Work) -> Option<Arc<ObdClient>> {
+        if self.codes.work.is_some() {
+            return None;
+        }
+        let car = self.car()?;
+        let (client, vin) = (car.client.clone(), car.info.vin.clone());
+        self.codes.work = Some(work);
+        self.codes.notice = None;
+        self.codes.vin = vin;
+        Some(client)
+    }
+
+    /// Reads the fault codes, the freeze frame and the self-tests.
+    pub fn read_codes(&mut self, cx: &mut Context<Self>) {
+        let Some(client) = self.start_diagnosing(Work::Reading) else {
+            return;
+        };
+        cx.notify();
+        self.diagnosing = Some(cx.spawn(async move |this, cx| {
+            let result = match codes::read(&client).await {
+                Ok(report) => Ok(Ok(report)),
+                Err(error @ ObdError::ConnectionLost { .. }) => Err(error),
+                Err(error) => codes::why_not_read(&client, &error).await.map(Err),
+            };
+            let _ = this.update(cx, |this, cx| {
+                match result {
+                    Ok(Ok(report)) => this.codes.report = Some(report),
+                    Ok(Err((why, keep))) => this.codes.could_not_read(&why, keep),
+                    Err(_) => return this.connection_lost(cx),
+                }
+                this.codes.work = None;
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Asks the user to confirm [`clear_codes`](Self::clear_codes).
+    pub fn ask_to_clear_codes(&mut self, cx: &mut Context<Self>) {
+        if self.car().is_some() && self.codes.work.is_none() {
+            self.codes.asking = true;
+            cx.notify();
+        }
+    }
+
+    /// The user doesn't want to clear them.
+    pub fn keep_codes(&mut self, cx: &mut Context<Self>) {
+        self.codes.asking = false;
+        cx.notify();
+    }
+
+    /// Clears the fault codes, then reads what is left. Only after
+    /// [`ask_to_clear_codes`](Self::ask_to_clear_codes) on the same connection: without that
+    /// question, nothing is sent.
+    pub fn clear_codes(&mut self, cx: &mut Context<Self>) {
+        if !std::mem::take(&mut self.codes.asking) {
+            return;
+        }
+        let Some(client) = self.start_diagnosing(Work::Clearing(None)) else {
+            return;
+        };
+        cx.notify();
+        self.diagnosing = Some(cx.spawn(async move |this, cx| {
+            let clear = match codes::clear(&client).await {
+                Ok(clear) => clear,
+                Err(error) => {
+                    let _ = this.update(cx, |this, cx| {
+                        if let ObdError::ConnectionLost { .. } = error {
+                            return this.connection_lost(cx);
+                        }
+                        this.codes.work = None;
+                        this.codes.clear_refused(&error);
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            // From now on, those read before may be gone.
+            let known = Some(clear.clone());
+            let _ = this.update(cx, |this, cx| {
+                this.codes.report = None;
+                this.codes.work = Some(Work::Clearing(known));
+                cx.notify();
+            });
+            let executor = cx.background_executor().clone();
+            let afterwards = codes::read_after(&client, &clear, &executor).await;
+            let _ = this.update(cx, |this, cx| {
+                let Ok(afterwards) = afterwards else {
+                    return this.connection_lost(cx);
+                };
+                this.codes.work = None;
+                this.codes.notice = Some(clear.notice(&afterwards));
+                if let Afterwards::Read(report) = afterwards {
+                    this.codes.report = Some(*report);
+                }
+                cx.notify();
+            });
+        }));
     }
 
     /// Reads the live values for as long as somebody sees them.
@@ -262,8 +381,10 @@ async fn shake_hands(
     cx: &mut AsyncApp,
 ) -> Result<(Arc<ObdClient>, AdapterInfo), ConnectError> {
     let transport = link.await.map_err(ConnectError::Link)?;
-    // Without `allow_writes`: nothing in this app changes the car yet.
-    let client = Arc::new(ObdClient::new(transport));
+    // For clearing the fault codes, which is the only write in this app: see `clear_codes`.
+    let mut options = ObdOptions::default();
+    options.allow_writes = true;
+    let client = Arc::new(ObdClient::with_options(transport, options));
     let info = client
         .connect_with(|now| {
             let _ = scanner.update(cx, |this, cx| {
@@ -341,95 +462,27 @@ mod tests {
     use std::cell::RefCell;
     use std::io;
     use std::rc::Rc;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicU8, Ordering};
-    use std::task::{Context, Poll};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     use gpui_kit::{AppContext as _, Entity, Task, TestAppContext};
-    use obdii::simulator::{DemoScenario, SimulatedElm327, SimulatedTime};
-    use obdii::{ObdError, ObdTransport};
+    use obdii::simulator::DemoScenario;
 
     use super::{Connection, SILENCE, Scanner};
     use crate::adapter::Adapter;
+    use crate::fake_link::{FakeLink, Faults};
     use crate::live::LiveValue;
 
     const DEMO: Adapter = Adapter::Demo(DemoScenario::IbizaRunning);
     const ENGINE_SPEED: LiveValue = LiveValue::Pid(0x0C);
 
-    const WORKS: u8 = 0;
-    const IGNITION_OFF: u8 = 1;
-    const UNPLUGGED: u8 = 2;
-
-    /// The demo car, until something happens to it.
-    struct Link {
-        car: SimulatedElm327,
-        state: Arc<AtomicU8>,
-        /// What the adapter says by itself while the car is asleep.
-        reply: Vec<u8>,
-    }
-
-    impl Link {
-        fn new() -> (Self, Arc<AtomicU8>) {
-            let car = SimulatedElm327::new(DemoScenario::IbizaRunning);
-            let state = Arc::new(AtomicU8::new(WORKS));
-            let link = Self {
-                car: car.with_time(SimulatedTime::new()),
-                state: state.clone(),
-                reply: Vec::new(),
-            };
-            (link, state)
-        }
-    }
-
-    impl ObdTransport for Link {
-        fn poll_read(
-            &mut self,
-            cx: &mut Context<'_>,
-            buffer: &mut [u8],
-        ) -> Poll<Result<usize, ObdError>> {
-            if self.state.load(Ordering::Relaxed) == UNPLUGGED {
-                return Poll::Ready(Err(ObdError::ConnectionLost { cause: None }));
-            }
-            if self.reply.is_empty() {
-                return self.car.poll_read(cx, buffer);
-            }
-            let length = self.reply.len().min(buffer.len());
-            buffer[..length].copy_from_slice(&self.reply[..length]);
-            self.reply.drain(..length);
-            Poll::Ready(Ok(length))
-        }
-
-        fn poll_write(
-            &mut self,
-            cx: &mut Context<'_>,
-            bytes: &[u8],
-        ) -> Poll<Result<usize, ObdError>> {
-            let asleep = self.state.load(Ordering::Relaxed) == IGNITION_OFF;
-            if asleep && !bytes.starts_with(b"AT") {
-                self.reply.extend(b"NO DATA\r\r>");
-                return Poll::Ready(Ok(bytes.len()));
-            }
-            self.car.poll_write(cx, bytes)
-        }
-
-        fn now(&self) -> Instant {
-            self.car.now()
-        }
-
-        fn poll_time(&mut self, cx: &mut Context<'_>, deadline: Instant) -> Option<Poll<()>> {
-            self.car.poll_time(cx, deadline)
-        }
-    }
-
-    fn connected(cx: &mut TestAppContext) -> (Entity<Scanner>, Arc<AtomicU8>) {
-        let (link, state) = Link::new();
+    fn connected(cx: &mut TestAppContext) -> (Entity<Scanner>, Faults) {
+        let (link, faults) = FakeLink::new(DemoScenario::IbizaRunning);
         let scanner = cx.new(|_| Scanner::new());
         scanner.update(cx, |scanner, cx| {
             scanner.connect_through(DEMO, Task::ready(Ok(Box::new(link))), cx);
         });
         cx.run_until_parked();
-        (scanner, state)
+        (scanner, faults)
     }
 
     fn show_live(scanner: &Entity<Scanner>, visible: bool, cx: &mut TestAppContext) {
@@ -517,13 +570,13 @@ mod tests {
 
     #[gpui_kit::test]
     fn says_when_the_car_stops_answering(cx: &mut TestAppContext) {
-        let (scanner, state) = connected(cx);
+        let (scanner, faults) = connected(cx);
         let is_silent = |cx: &TestAppContext| {
             scanner.read_with(cx, |scanner, _| scanner.car().unwrap().is_silent)
         };
         show_live(&scanner, true, cx);
 
-        state.store(IGNITION_OFF, Ordering::Relaxed);
+        faults.fall_asleep();
         let_pass(Duration::from_secs(1), cx);
         assert!(!is_silent(cx), "one lost answer is no reason to worry");
         let_pass(SILENCE, cx);
@@ -535,16 +588,16 @@ mod tests {
             assert!(live.reading(LiveValue::Battery).is_some());
         });
 
-        state.store(WORKS, Ordering::Relaxed);
+        faults.wake_up();
         let_pass(Duration::from_secs(1), cx);
         assert!(!is_silent(cx));
     }
 
     #[gpui_kit::test]
     fn says_when_the_connection_is_lost_and_connects_again(cx: &mut TestAppContext) {
-        let (scanner, state) = connected(cx);
+        let (scanner, faults) = connected(cx);
         show_live(&scanner, true, cx);
-        state.store(UNPLUGGED, Ordering::Relaxed);
+        faults.unplug();
         let_pass(Duration::from_secs(1), cx);
         let message = failure(&scanner, cx);
         assert!(message.contains("was lost"), "{message}");

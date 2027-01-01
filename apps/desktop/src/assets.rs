@@ -7,7 +7,7 @@ use gpui_kit::{AssetSource, Result, SharedString};
 
 // Beyond those that the components of the kit bring. `IconName` has many more: one that is used
 // without being listed here stays invisible.
-icon_assets!(AppIcons, [Gauge, Plug]);
+icon_assets!(AppIcons, [Engine, Gauge, Plug]);
 
 pub struct AppAssets;
 

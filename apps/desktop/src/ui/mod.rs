@@ -1,6 +1,7 @@
 //! The window: a sidebar with the pages, and the page beside it.
 
 mod chart;
+mod codes;
 mod connection;
 mod live;
 mod parts;
@@ -20,6 +21,7 @@ use gpui_kit::{
 
 use crate::actions::ToggleSidebar;
 use crate::scanner::{Connection, Scanner};
+use codes::CodesPage;
 use connection::ConnectionPage;
 use live::LivePage;
 use parts::status_dot;
@@ -40,15 +42,17 @@ const WINDOW_BUTTONS: Pixels = if cfg!(target_os = "macos") {
 pub enum Page {
     Connection,
     Live,
+    Codes,
 }
 
 impl Page {
-    const ALL: [Self; 2] = [Self::Connection, Self::Live];
+    const ALL: [Self; 3] = [Self::Connection, Self::Live, Self::Codes];
 
     fn title(self) -> &'static str {
         match self {
             Self::Connection => "Connection",
             Self::Live => "Live values",
+            Self::Codes => "Fault codes",
         }
     }
 
@@ -56,6 +60,7 @@ impl Page {
         match self {
             Self::Connection => IconName::Plug,
             Self::Live => IconName::Gauge,
+            Self::Codes => IconName::Engine,
         }
     }
 }
@@ -66,6 +71,7 @@ pub struct Workspace {
     sidebar_hidden: bool,
     connection: Entity<ConnectionPage>,
     live: Entity<LivePage>,
+    codes: Entity<CodesPage>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -79,7 +85,8 @@ impl Workspace {
         });
 
         let open_live = cx.listener(|this, _: &(), _, cx| this.open(Page::Live, cx));
-        let open_connection = cx.listener(|this, _: &(), _, cx| this.open(Page::Connection, cx));
+        let open_connection = || cx.listener(|this, _: &(), _, cx| this.open(Page::Connection, cx));
+        let (from_live, from_codes) = (open_connection(), open_connection());
         Self {
             page: Page::Connection,
             sidebar_hidden: false,
@@ -94,7 +101,15 @@ impl Workspace {
             live: cx.new(|cx| {
                 LivePage::new(
                     scanner.clone(),
-                    move |window, cx| open_connection(&(), window, cx),
+                    move |window, cx| from_live(&(), window, cx),
+                    cx,
+                )
+            }),
+            codes: cx.new(|cx| {
+                CodesPage::new(
+                    scanner.clone(),
+                    move |window, cx| from_codes(&(), window, cx),
+                    window,
                     cx,
                 )
             }),
@@ -243,6 +258,7 @@ impl Render for Workspace {
         let page = match self.page {
             Page::Connection => self.connection.clone().into_any_element(),
             Page::Live => self.live.clone().into_any_element(),
+            Page::Codes => self.codes.clone().into_any_element(),
         };
         h_flex()
             .size_full()
@@ -384,6 +400,75 @@ mod tests {
         wait_for(window, "choose-adapter", cx).await;
         click(window, "choose-adapter", cx);
         wait_for(window, "connect-wifi", cx).await;
+    }
+
+    #[gpui_kit::test]
+    async fn the_codes_are_cleared_only_after_the_question(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Codes, cx));
+        wait_for(window, "choose-adapter", cx).await;
+        click(window, "choose-adapter", cx);
+        connect_demo(window, DemoScenario::IbizaRunning, cx);
+        wait_for(window, "disconnect", cx).await;
+
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Codes, cx));
+        wait_for(window, "read-codes", cx).await;
+        click(window, "read-codes", cx);
+        wait_for(window, "clear-codes", cx).await;
+        let stored = |cx: &TestAppContext| {
+            workspace.read_with(cx, |workspace, cx| {
+                let codes = workspace.scanner.read(cx).codes();
+                let report = codes.report.as_ref().filter(|_| codes.work.is_none());
+                report.map(|report| report.codes.stored.len())
+            })
+        };
+        cx.run_until_parked();
+        assert_eq!(stored(cx), Some(2));
+
+        for how in ["cancel", "escape"] {
+            click(window, "clear-codes", cx);
+            wait_for(window, "dialog", cx).await;
+            match how {
+                "escape" => cx.simulate_keystrokes(window, "escape"),
+                button => click_in_dialog(window, button, cx),
+            }
+            no_dialog(window, cx).await;
+            assert_eq!(stored(cx), Some(2), "{how}");
+        }
+
+        click(window, "clear-codes", cx);
+        wait_for(window, "dialog", cx).await;
+        cx.simulate_keystrokes(window, "enter");
+        cx.run_until_parked();
+        assert_eq!(stored(cx), Some(2), "Enter must not answer the question");
+        click_in_dialog(window, "clear", cx);
+        no_dialog(window, cx).await;
+        cx.run_until_parked();
+        assert_eq!(stored(cx), Some(0));
+
+        // The question goes away with the connection that it was asked on.
+        click(window, "clear-codes", cx);
+        wait_for(window, "dialog", cx).await;
+        workspace.update(cx, |workspace, cx| {
+            workspace
+                .scanner
+                .update(cx, |scanner, cx| scanner.disconnect(cx));
+        });
+        no_dialog(window, cx).await;
+    }
+
+    fn click_in_dialog(window: AnyWindowHandle, id: &'static str, cx: &mut TestAppContext) {
+        cx.update_window(window, |_, window, cx| {
+            window.within("dialog").click(id, cx);
+        })
+        .unwrap();
+    }
+
+    async fn no_dialog(window: AnyWindowHandle, cx: &mut TestAppContext) {
+        cx.wait_for(window, SECOND, |window, _| {
+            window.try_find("dialog").is_none()
+        })
+        .await;
     }
 
     #[gpui_kit::test]
