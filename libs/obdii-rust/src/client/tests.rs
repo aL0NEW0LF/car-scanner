@@ -1,6 +1,7 @@
 mod busy_adapter;
 mod clear_codes;
 mod freeze_frame;
+mod identification;
 mod module_codes;
 mod modules;
 mod readiness;
@@ -716,6 +717,10 @@ fn a_client_can_be_sent_and_shared() {
     check_send(client.clear_trouble_codes());
     check_send(client.read_freeze_frame(0));
     check_send(client.read_readiness());
+    let module = client.module(ModuleAddress::new(0x7E0, 0x7E8).unwrap());
+    check_send(module.read_identification());
+    check_send(module.read_fault_codes());
+    check_send(module.clear_fault_codes());
 }
 
 #[test]

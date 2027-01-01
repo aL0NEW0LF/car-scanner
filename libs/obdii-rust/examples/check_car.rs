@@ -9,8 +9,8 @@
 //! cargo run -p obdii --example check_car -- demo                    simulated car
 //! ```
 //!
-//! With `--log FILE` at the end, what was sent and received is written to a new file. The answer
-//! with the VIN is masked there, as the VIN is personal data.
+//! With `--log FILE` at the end, what was sent and received is written to a new file. The answers
+//! with the VIN and a module's serial number are masked there, as they stand for this one car.
 
 use std::env;
 use std::error::Error;
@@ -35,8 +35,8 @@ const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
 const VALUES: [u8; 6] = [0x0C, 0x0D, 0x05, 0x0F, 0x11, 0x04];
 const ROUNDS: u32 = 10;
 
-/// The manufacturer's part number of a module.
-const PART_NUMBER: u16 = 0xF187;
+/// The requests whose answers are masked in the log: the VIN, and a module's serial number.
+const MASKED: [&str; 2] = ["0902", "22F18C"];
 
 fn main() -> ExitCode {
     match run() {
@@ -166,10 +166,29 @@ fn check(client: &ObdClient) -> Result<(), Box<dyn Error>> {
     // the first and back.
     let engine = ModuleAddress::new(0x7E0, 0x7E8).ok_or("not an address")?;
     if client.can_reach(engine) {
-        let part_number = client.module(engine).read_identifier(PART_NUMBER);
-        section("Engine module", part_number, |number| {
-            println!("  Part number: {}", String::from_utf8_lossy(&number).trim());
-        })?;
+        section(
+            "Engine module",
+            client.module(engine).read_identification(),
+            |id| {
+                let not_told = || "not told".to_owned();
+                println!("  Name:        {}", id.system_name.unwrap_or_else(not_told));
+                println!("  Part number: {}", id.part_number.unwrap_or_else(not_told));
+                println!(
+                    "  Software:    {}",
+                    id.software_version.unwrap_or_else(not_told)
+                );
+                println!(
+                    "  Hardware:    {}",
+                    id.hardware_number.unwrap_or_else(not_told)
+                );
+                let serial = if id.serial_number.is_some() {
+                    "read (not shown)"
+                } else {
+                    "not told"
+                };
+                println!("  Serial:      {serial}");
+            },
+        )?;
         section(
             "Engine module's fault codes",
             client.module(engine).read_fault_codes(),
@@ -252,7 +271,7 @@ struct Logged {
     transport: Box<dyn ObdTransport>,
     file: BufWriter<File>,
     start: Instant,
-    /// Until the end of the reply with the VIN.
+    /// Until the end of a reply to one of [`MASKED`].
     is_masked: bool,
 }
 
@@ -262,7 +281,7 @@ impl Logged {
         writeln!(file, "obd-transcript 1")?;
         writeln!(
             file,
-            "# The digits of the reply to 0902, which has the VIN, are masked with X."
+            "# The digits of the replies to 0902 (VIN) and 22F18C (serial number) are masked with X."
         )?;
         Ok(Self {
             transport,
@@ -312,7 +331,7 @@ impl ObdTransport for Logged {
     fn poll_write(&mut self, cx: &mut Context<'_>, bytes: &[u8]) -> Poll<Result<usize, ObdError>> {
         let result = self.transport.poll_write(cx, bytes);
         if let Poll::Ready(Ok(count @ 1..)) = result {
-            self.is_masked |= bytes.starts_with(b"0902");
+            self.is_masked |= (MASKED.iter()).any(|request| bytes.starts_with(request.as_bytes()));
             self.write("TX", &bytes[..count]);
         }
         result

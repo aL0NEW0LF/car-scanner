@@ -16,7 +16,8 @@ dependency on the app and can be used on its own.
 - Fault codes: stored, pending and permanent (modes 03, 07 and 0A), from every ECU, with offline descriptions of the
   common generic ones. An ECU that doesn't answer is reported, never taken for one without codes.
 - Clearing the fault codes (mode 04), if you allow it. Every ECU that keeps codes has to confirm it.
-- Fault codes of single modules (ABS, airbag…), with UDS: reading them with their status, and clearing them.
+- Single modules (ABS, airbag…), with UDS: their name, part number and versions, and their fault codes with status, to
+  read and to clear.
 - Freeze frame (mode 02): the values that the car saved with a fault code.
 - Readiness: whether the check-engine light is on, which self-tests have run, and the distance since the codes were
   cleared.
@@ -91,7 +92,7 @@ cargo run -p obdii --example check_car -- 192.168.0.10:35000       # Wi-Fi
 cargo run -p obdii --example check_car -- demo                     # no car needed
 ```
 
-The log has everything that was sent and received, with the VIN masked. It helps when you
+The log has everything that was sent and received, with the VIN and serial number masked. It helps when you
 [report a problem](https://github.com/aL0NEW0LF/car-scanner/issues).
 
 ### Fault codes
@@ -159,6 +160,16 @@ CAN, with modules that speak UDS; those of older cars often speak something else
 
 `abs.clear_fault_codes()` clears those of this module only. The same goes for it as for `clear_trouble_codes`: it needs
 `allow_writes`, **ask the user first**, and read the codes again afterwards.
+
+### Identifying a module
+
+```rust
+let abs = client.module(obdii::ModuleAddress::new(0x760, 0x768).unwrap());
+let id = abs.read_identification().await?;
+println!("{:?} {:?}", id.system_name, id.part_number); // Some("ABS ESP") Some("SIM0ABS0001")
+```
+
+It also has the software version, the hardware number and the serial number. Each is `None` if the module doesn't tell.
 
 ### Freeze frame and readiness
 
@@ -233,7 +244,7 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 
 ## Planned
 
-- Identification of single modules, a scan for them, detailed test results (mode 06).
+- A scan for the car's modules, detailed test results (mode 06).
 - Bluetooth LE adapters.
 - Session recording and replay.
 
@@ -263,7 +274,7 @@ in the car, and those that would take away a setting the client relies on.
 codes.
 
 The VIN is personal data. `AdapterInfo` hides most of it in its `Debug` output, so that it doesn't end up in a log by
-accident.
+accident. `ModuleIdentification` does the same with the serial number.
 
 ## License
 

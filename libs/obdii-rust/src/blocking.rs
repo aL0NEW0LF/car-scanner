@@ -24,9 +24,9 @@ use std::time::Duration;
 use async_io::block_on;
 
 use crate::{
-    AdapterInfo, ConnectStep, EcuResponse, FreezeFrame, ModuleAddress, ObdError, ObdOptions,
-    ObdTransport, PidValue, Readiness, SerialTransport, TcpTransport, TroubleCodes, UdsSession,
-    UdsTroubleCode,
+    AdapterInfo, ConnectStep, EcuResponse, FreezeFrame, ModuleAddress, ModuleIdentification,
+    ObdError, ObdOptions, ObdTransport, PidValue, Readiness, SerialTransport, TcpTransport,
+    TroubleCodes, UdsSession, UdsTroubleCode,
 };
 
 /// [`TcpTransport::connect`], but waits for the connection.
@@ -339,6 +339,16 @@ impl DiagnosticModule<'_> {
     /// Those of [`crate::DiagnosticModule`].
     pub fn read_identifier(&self, identifier: u16) -> Result<Vec<u8>, ObdError> {
         block_on(self.inner.read_identifier(identifier))
+    }
+
+    /// Reads what the module says about itself: see
+    /// [`crate::DiagnosticModule::read_identification`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::DiagnosticModule::read_identification`].
+    pub fn read_identification(&self) -> Result<ModuleIdentification, ObdError> {
+        block_on(self.inner.read_identification())
     }
 
     /// Reads the fault codes that failed: see [`crate::DiagnosticModule::read_fault_codes`].

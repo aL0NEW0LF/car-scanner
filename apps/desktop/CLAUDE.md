@@ -55,7 +55,7 @@ Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names,
 `ObdOptions.kt`, the simulator (`libs/obd-kotlin/simulator`) as the module `simulator`, and of `ObdClient.kt` and
 `EveryEcu.kt` (`client.rs`, `ecus.rs`) connecting, live values, reading and clearing fault codes (`client/trouble_codes.rs`), freeze frame,
 readiness, requests and the write guard; `Readiness.kt`, `DtcDescriptions.kt` (`dtc.rs`), `ModuleAddressing.kt`
-(`module_address.rs`), and `DiagnosticModule.kt` (`module.rs`, `uds_codes.rs`) without identification. The Kotlin
+(`module_address.rs`), and `DiagnosticModule.kt` (`module.rs`, `uds_codes.rs`, `identification.rs`). The Kotlin
 tests are the specification: port them with the code.
 
 **The write guard is `guard.rs`, and its rules must stay the same as Kotlin's** (`isWrite`, `isUnknown` and what
@@ -83,7 +83,7 @@ What differs on purpose:
   the adapter can't show addresses, the list of every ECU counts, not only the first.
 - A fault code is a type, `Dtc`, which knows its description and system. The texts are Kotlin's: when one changes, change
   the other. `pending_known` isn't stored, it follows from `missing`, and a refusal's code is in `MissingReason`.
-- `Debug` of `AdapterInfo` masks the VIN.
+- `Debug` of `AdapterInfo` masks the VIN, and that of `ModuleIdentification` the serial number.
 - `SerialTransport` (`serial.rs`) has no Kotlin counterpart: on a computer, Bluetooth Classic is a serial port. Its calls
   block, so two threads do them (`serial/threads.rs`). They can outlive the transport for a moment, and Linux and macOS
   let two readers open one port: `IN_USE` keeps a new connection from losing its first reply to the last one's thread.
