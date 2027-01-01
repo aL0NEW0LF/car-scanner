@@ -117,6 +117,20 @@ fn check(client: &ObdClient, log: &Log) -> Result<(), Box<dyn Error>> {
         }
     );
 
+    section(log, "Adapter", client.identify_adapter(), |adapter| {
+        println!("  Kind:        {:?}", adapter.family);
+        println!(
+            "  Firmware:    {}",
+            adapter.firmware.unwrap_or_else(unknown)
+        );
+        println!(
+            "  Description: {}",
+            adapter.description.unwrap_or_else(unknown)
+        );
+        for (capability, accepted) in &adapter.capabilities {
+            println!("  {capability:?}: {}", if *accepted { "yes" } else { "no" });
+        }
+    })?;
     section(log, "Battery", client.read_battery_voltage(), |voltage| {
         println!(
             "  {}",
