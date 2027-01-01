@@ -3,9 +3,9 @@
 //!
 //! **Work in progress.** So far, [`ObdClient`] connects to the car, reads its live values
 //! and [fault codes](TroubleCodes), the values [saved with one](FreezeFrame) and the
-//! [self-tests](Readiness), [clears the codes](ObdClient::clear_trouble_codes), and sends
-//! requests of your own, to every ECU or to [one module](DiagnosticModule). It also
-//! [finds out](ObdClient::scan_modules) which modules there are. Below it is the
+//! self-tests ([whether they have run](Readiness) and [their results](MonitorTests)),
+//! [clears the codes](ObdClient::clear_trouble_codes), and sends requests of your own, to
+//! every ECU or to [one module](DiagnosticModule). It also [finds out](ObdClient::scan_modules) which modules there are. Below it is the
 //! driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
 //! lines. [`SerialTransport`] is for USB and Bluetooth adapters, [`TcpTransport`] for
 //! Wi-Fi ones, and the [`simulator`] to try it all without a car. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
@@ -55,6 +55,7 @@ mod hex;
 mod identification;
 mod module;
 mod module_address;
+mod monitor_tests;
 mod options;
 mod pid;
 mod readiness;
@@ -79,6 +80,7 @@ pub use freeze_frame::FreezeFrame;
 pub use identification::ModuleIdentification;
 pub use module::{DiagnosticModule, UdsSession};
 pub use module_address::ModuleAddress;
+pub use monitor_tests::{MonitorTest, MonitorTestStatus, MonitorTests};
 pub use options::{ObdOptions, ObdProtocol};
 pub use pid::{PidSpec, PidValue};
 pub use readiness::{Monitor, MonitorStatus, Readiness};

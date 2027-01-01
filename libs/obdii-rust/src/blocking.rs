@@ -25,8 +25,8 @@ use async_io::block_on;
 
 use crate::{
     AdapterInfo, ConnectStep, EcuResponse, FreezeFrame, ModuleAddress, ModuleIdentification,
-    ModuleScan, ObdError, ObdOptions, ObdTransport, PidValue, Readiness, SerialTransport,
-    TcpTransport, TroubleCodes, UdsSession, UdsTroubleCode,
+    ModuleScan, MonitorTests, ObdError, ObdOptions, ObdTransport, PidValue, Readiness,
+    SerialTransport, TcpTransport, TroubleCodes, UdsSession, UdsTroubleCode,
 };
 
 /// [`TcpTransport::connect`], but waits for the connection.
@@ -215,6 +215,29 @@ impl ObdClient {
     /// Those of [`crate::ObdClient::read_readiness`].
     pub fn read_readiness(&self) -> Result<Option<Readiness>, ObdError> {
         block_on(self.inner.read_readiness())
+    }
+
+    /// Reads the results of the self-tests in detail (mode 06): see
+    /// [`crate::ObdClient::read_monitor_tests`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::read_monitor_tests`].
+    pub fn read_monitor_tests(&self) -> Result<Option<MonitorTests>, ObdError> {
+        block_on(self.inner.read_monitor_tests())
+    }
+
+    /// The same, with `on_progress` told how far it is: see
+    /// [`crate::ObdClient::read_monitor_tests_with`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::read_monitor_tests`].
+    pub fn read_monitor_tests_with(
+        &self,
+        on_progress: impl FnMut(usize, usize),
+    ) -> Result<Option<MonitorTests>, ObdError> {
+        block_on(self.inner.read_monitor_tests_with(on_progress))
     }
 
     /// Sends any request to all ECUs: see [`crate::ObdClient::request`].
