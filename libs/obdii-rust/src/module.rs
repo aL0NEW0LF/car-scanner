@@ -1,10 +1,17 @@
 use std::time::Duration;
 
 use crate::client::CLEAR_TIMEOUT;
-use crate::{DtcStatus, ModuleAddress, ObdClient, ObdError, UdsTroubleCode};
+use crate::identification::identifier_text;
+use crate::{DtcStatus, ModuleAddress, ModuleIdentification, ObdClient, ObdError, UdsTroubleCode};
 
 /// A refusal: something in the request is out of range.
 const REQUEST_OUT_OF_RANGE: u8 = 0x31;
+
+/// Name, part number, software version, hardware number and serial number.
+const IDENTIFICATION: [u16; 5] = [0xF197, 0xF187, 0xF189, 0xF191, 0xF18C];
+
+/// Then the bus or the adapter has a problem, and each further request can take seconds to fail.
+const MAX_IDENTIFICATION_ERRORS: usize = 2;
 
 /// A UDS diagnostic session (ISO 14229-1). The programming session is left out on purpose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -136,6 +143,79 @@ impl<'a> DiagnosticModule<'a> {
         Ok(reply.split_off(reply.len().min(3)))
     }
 
+    /// Reads what the module says about itself: its name, part number, software version, hardware
+    /// number and serial number. Each is asked for on its own, as many modules refuse several at once.
+    ///
+    /// What the module refuses or doesn't answer is `None`, and so is a value that got lost.
+    ///
+    /// ```
+    /// # use obdii::simulator::{DemoScenario, SimulatedElm327, SimulatedTime};
+    /// use obdii::{ModuleAddress, ObdClient};
+    ///
+    /// # async_io::block_on(async {
+    /// # let car = SimulatedElm327::new(DemoScenario::IbizaRunning).with_time(SimulatedTime::new());
+    /// # let client = ObdClient::new(car);
+    /// # client.connect().await?;
+    /// let abs = client.module(ModuleAddress::new(0x760, 0x768).unwrap());
+    /// let id = abs.read_identification().await?;
+    /// assert_eq!(id.system_name.unwrap(), "ABS ESP");
+    /// assert_eq!(id.part_number.unwrap(), "SIM0ABS0001");
+    /// # Ok::<(), obdii::ObdError>(())
+    /// # }).unwrap();
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Those of [`DiagnosticModule`], if the module answered nothing at all, and
+    /// [`ObdError::ConnectionLost`] in any case.
+    pub async fn read_identification(&self) -> Result<ModuleIdentification, ObdError> {
+        let mut texts = [const { None }; IDENTIFICATION.len()];
+        let mut has_answered = false;
+        let mut errors = vec![];
+        for (text, identifier) in texts.iter_mut().zip(IDENTIFICATION) {
+            match self.read_identifier(identifier).await {
+                Ok(data) => {
+                    has_answered = true;
+                    *text = identifier_text(&data);
+                }
+                // After a reply that is too long, a shorter one can still be read.
+                Err(ObdError::NegativeResponse { .. } | ObdError::LongReply { .. }) => {
+                    has_answered = true;
+                }
+                // Some modules stay silent instead of refusing.
+                Err(ObdError::NoData { .. }) => {}
+                Err(error) if is_same_for_all(&error) => return Err(error),
+                // A bad reply to one is no reason to lose the others.
+                Err(error) => {
+                    errors.push(error);
+                    if errors.len() == MAX_IDENTIFICATION_ERRORS {
+                        break;
+                    }
+                }
+            }
+        }
+        if !has_answered {
+            let no_data = || ObdError::NoData {
+                command: format!("22{:04X}", IDENTIFICATION[0]),
+            };
+            return Err(errors.into_iter().next().unwrap_or_else(no_data));
+        }
+        let [
+            system_name,
+            part_number,
+            software_version,
+            hardware_number,
+            serial_number,
+        ] = texts;
+        Ok(ModuleIdentification {
+            system_name,
+            part_number,
+            software_version,
+            hardware_number,
+            serial_number,
+        })
+    }
+
     /// Reads the fault codes of this module that failed, now or since they were last cleared (UDS
     /// service 19): those that match [`DtcStatus::FAILED`].
     ///
@@ -201,5 +281,18 @@ impl<'a> DiagnosticModule<'a> {
         self.request_timeout(&[0x14, 0xFF, 0xFF, 0xFF], timeout)
             .await
             .map(drop)
+    }
+}
+
+/// Whether an error has nothing to do with the request itself, so that no other one would work.
+fn is_same_for_all(error: &ObdError) -> bool {
+    match error {
+        ObdError::ConnectionLost { .. }
+        | ObdError::WrongBus { .. }
+        | ObdError::UnsupportedAddress { .. }
+        | ObdError::InvalidCommand { .. } => true,
+        // Without the settings that point the adapter at this module, nothing can be asked.
+        ObdError::Adapter { command, .. } => command.starts_with("AT"),
+        _ => false,
     }
 }
