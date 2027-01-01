@@ -176,16 +176,21 @@ fn check(client: &ObdClient, log: &Log) -> Result<(), Box<dyn Error>> {
     println!("  Protocol: {}", info.protocol.unwrap_or_else(unknown));
     println!("  ECUs:     {}", info.ecus.join(", "));
     println!("  Values:   {} supported", info.supported_pids.len());
-    let has_vin = info.vin.is_some_and(|vin| vin.len() == 17);
-    println!(
-        "  VIN:      {}",
-        if has_vin {
-            "read (not shown)"
-        } else {
-            "not reported"
-        }
-    );
+    let vin = if info.vin.is_some() {
+        "read (not shown)"
+    } else {
+        "not reported"
+    };
+    println!("  VIN:      {vin}");
 
+    section(log, "VIN, read again", client.read_vin(), |vin| {
+        let result = match vin {
+            None => "not reported",
+            vin if vin == info.vin => "the same",
+            Some(_) => "ANOTHER ONE",
+        };
+        println!("  {result}");
+    })?;
     section(log, "Adapter", client.identify_adapter(), |adapter| {
         println!("  Kind:        {:?}", adapter.family);
         println!(

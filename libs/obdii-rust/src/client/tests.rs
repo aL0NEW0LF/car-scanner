@@ -374,6 +374,70 @@ fn a_car_without_vin_is_not_asked_for_long() {
 }
 
 #[test]
+fn the_vin_can_be_read_again() {
+    let missed = [Some(NO_DATA); 2];
+    let (client, log) = engine().first("0902", &missed).client();
+    assert_eq!(block_on(client.connect()).unwrap().vin, None);
+    assert_eq!(block_on(client.read_vin()).unwrap().as_deref(), Some(VIN));
+    assert_eq!(asked(&log, "0902"), 3);
+
+    // The adapter is in another car now: what was read before doesn't count.
+    let other = VIN_REPLY.map(|frame| frame.replace("30 30 31", "30 30 32"));
+    let other = other.each_ref().map(String::as_str);
+    let moved = [Some(&VIN_REPLY[..]), Some(&other)];
+    let (client, _) = engine().first("0902", &moved).client();
+    let before = block_on(client.connect()).unwrap().vin;
+    let after = block_on(client.read_vin()).unwrap();
+    assert_eq!(before.as_deref(), Some(VIN));
+    assert_eq!(after.as_deref(), Some("DEMO0ELM327SIM002"));
+}
+
+/// One that the engine's module didn't send may belong to another car, as in a used gearbox.
+#[test]
+fn the_engines_vin_counts() {
+    let gearbox =
+        VIN_REPLY.map(|frame| frame.replace("7E8", "7E9").replace("30 30 31", "30 30 39"));
+    let gearbox = gearbox.each_ref().map(String::as_str);
+    let read = |then: &[&str]| {
+        let car = engine()
+            .with("0100", &[ENGINE_PIDS, GEARBOX_PIDS])
+            .with("0902", then);
+        let (client, _) = car
+            .first("0902", &[Some(&VIN_REPLY), Some(&gearbox)])
+            .client();
+        block_on(client.connect()).unwrap();
+        block_on(client.read_vin()).unwrap()
+    };
+    assert_eq!(read(&VIN_REPLY).as_deref(), Some(VIN));
+    let both = [&gearbox[..], &VIN_REPLY].concat();
+    assert_eq!(read(&both).as_deref(), Some(VIN));
+    // The only one there is.
+    assert_eq!(read(&gearbox).as_deref(), Some("DEMO0ELM327SIM009"));
+    assert_eq!(read(NO_DATA).as_deref(), Some("DEMO0ELM327SIM009"));
+}
+
+#[test]
+fn the_vin_is_asked_of_the_car_not_of_the_last_module() {
+    let (client, log) = engine().with("3E00", &["77E 02 7E 00"]).client();
+    block_on(client.connect()).unwrap();
+    let cluster = client.module(ModuleAddress::new(0x714, 0x77E).unwrap());
+    block_on(cluster.tester_present()).unwrap();
+    assert_eq!(block_on(client.read_vin()).unwrap().as_deref(), Some(VIN));
+    let sent = log.sent();
+    let header = sent.iter().rfind(|sent| sent.starts_with("ATSH"));
+    assert_eq!(header.unwrap(), "ATSH7DF");
+}
+
+#[test]
+fn a_lost_connection_is_not_a_car_without_vin() {
+    let (client, _) = engine().client();
+    block_on(client.connect()).unwrap();
+    client.close();
+    let vin = block_on(client.read_vin());
+    assert!(matches!(vin, Err(ObdError::ConnectionLost { .. })));
+}
+
+#[test]
 fn the_vin_is_not_in_the_debug_output() {
     let info = format!("{:?}", engine().connect().0);
     assert!(
