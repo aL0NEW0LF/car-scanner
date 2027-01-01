@@ -947,7 +947,7 @@ impl Patience {
 }
 
 /// For what can be done without: `None` on any error but a lost connection.
-fn optional<T>(result: Result<T, ObdError>) -> Result<Option<T>, ObdError> {
+pub(crate) fn optional<T>(result: Result<T, ObdError>) -> Result<Option<T>, ObdError> {
     match result {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.is_fatal() => Err(error),

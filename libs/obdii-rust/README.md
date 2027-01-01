@@ -23,6 +23,8 @@ dependency on the app and can be used on its own.
 - Readiness: whether the check-engine light is on, which self-tests have run, and the distance since the codes were
   cleared.
 - Self-test results in detail (mode 06): what each test measured and the limits it was compared with.
+- Values of the manufacturers, such as the odometer or the oil temperature, as the files of the
+  [OBDb](https://github.com/OBDb) describe them (feature `signal-sets`).
 - Requests of your own: `request` asks every ECU, `module` one of them (engine, gearbox, ABS…) with UDS, at 11-bit,
   29-bit and extended addresses, and `send_raw` sends a command as typed, for a console.
 - A write guard for all of this: what could change something in the car is refused, unless you allow it (see
@@ -113,6 +115,9 @@ cargo run -p obdii --example check_car -- COM5 --log target/car.log
 cargo run -p obdii --example check_car -- 192.168.0.10:35000       # Wi-Fi
 cargo run -p obdii --example check_car -- demo                     # no car needed
 ```
+
+With `--features signal-sets`, it also reads the [values of the manufacturer](#values-of-the-manufacturers-obdb-signal-sets)
+that an OBDb file describes: add `--signals default.json 2012` at the end, with the model year.
 
 The log has everything that was sent and received, with the VIN and serial numbers masked. It helps when you
 [report a problem](https://github.com/aL0NEW0LF/car-scanner/issues), as it can be
@@ -271,6 +276,47 @@ Each test has a value, its limits and its unit, and a `status`: `Passed`, `Faile
 isn't a fault code: most codes need the failure to be seen again. It takes one request per monitor, often dozens;
 `read_monitor_tests_with` tells how far it is.
 
+### Values of the manufacturers (OBDb signal sets)
+
+Beyond standard OBD-II, the [OBDb](https://github.com/OBDb) documents what the modules of each model report: the real
+odometer, oil temperature, gearbox values and more. Every model has a repository there, whose
+`signalsets/v3/default.json` (and files for some model years) lists the requests and how to decode the replies. With the
+feature `signal-sets`, the library reads those files. It contains none of them and downloads none: where a program gets
+them from is up to it.
+
+```rust
+use obdii::signal_sets::SignalSet;
+
+let set: SignalSet = json.parse()?; // e.g. OBDb/Seat-Ibiza, signalsets/v3/default.json
+for command in set.commands_for(Some(2012)) {
+    // Not every command can be sent, or is for the kind of CAN bus that this car has.
+    if !command.address().is_some_and(|address| client.can_reach(address)) {
+        continue;
+    }
+    match client.read_signals(command).await {
+        Ok(values) => {
+            for value in values {
+                let text = value.text.as_deref().unwrap_or("-");
+                println!("{}: {text} {}", value.signal.name, value.signal.unit_symbol()); // Odometer: 15501 km
+            }
+        }
+        Err(error) => println!("{error}"), // Most cars don't have every value.
+    }
+}
+```
+
+The decoding is checked against replies that OBDb contributors recorded. `refresh_seconds` of a command says how often its
+values are worth reading again, and `debug` that they are still being verified.
+
+Whatever a file says, it is only used to read, even with `allow_writes`: with the services 01, 21 and 22, and only in
+diagnostic sessions known to be for reading. A command that asks for anything else has no `address`, and neither has one
+that reads the VIN.
+
+**The data has its own license**: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), by the OBDb
+contributors. A program that uses it must credit them, for example with "Vehicle signal definitions from the OBDb
+(https://github.com/OBDb), by OBDb contributors, licensed under CC BY-SA 4.0". The OBDb's maintainers ask to be told before
+a product with their data launches.
+
 ### Requests of your own
 
 ```rust
@@ -386,7 +432,7 @@ from the repository:
 
 ```toml
 [dependencies]
-obdii = { git = "https://github.com/aL0NEW0LF/car-scanner" }
+obdii = { git = "https://github.com/aL0NEW0LF/car-scanner" } # features = ["signal-sets"]
 ```
 
 API documentation: <https://docs.rs/obdii>.

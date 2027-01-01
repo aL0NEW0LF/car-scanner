@@ -1,0 +1,27 @@
+command_id: 6F1.612.224A3A|e=12,fc=1,f=2019-
+test_cases:
+- expected_values:
+    X5_NORM_KNOCK_CTRL_4: 0.05303
+  response: |-
+    612F11007624A3A0001
+    612F1210F82
+- expected_values:
+    X5_NORM_KNOCK_CTRL_4: 0.06122
+  response: |-
+    612F11007624A3A0001
+    612F1213970
+- expected_values:
+    X5_NORM_KNOCK_CTRL_4: 0.06889
+  response: |-
+    612F11007624A3A0001
+    612F12160BA
+- expected_values:
+    X5_NORM_KNOCK_CTRL_4: 0.07631
+  response: |-
+    612F11007624A3A0001
+    612F12186BE
+- expected_values:
+    X5_NORM_KNOCK_CTRL_4: 0.19176
+  response: |-
+    612F11007624A3A0003
+    612F121D5E0
