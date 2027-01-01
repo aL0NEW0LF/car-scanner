@@ -115,9 +115,28 @@ What differs on purpose:
 
 ## Layout (app)
 
+The pages so far are Connection and Live values. The look is T3 Code's (github.com/pingdotgg/t3code), made with the
+components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs` before new markup.
+
 - `src/main.rs`: DPI setup, then application and window only.
 - `src/window.rs`: window options; `enable_per_monitor_dpi()` must run before any window opens.
-- `src/actions.rs`: global key bindings (Ctrl+Q quits).
+- `src/actions.rs`: global key bindings (Ctrl+Q quits, Ctrl+B hides the sidebar). `KeyBinding` doesn't accept `secondary-`.
+- `src/theme.rs`: the font Inter and the themes of `assets/themes/car-scanner.json`; the system decides between light
+  and dark. Take colours from `cx.theme()`, never literal ones.
+- `src/assets.rs`: the icons. One that isn't in the kit's default set must be listed there, or it stays invisible.
+- `src/scanner.rs`: `Scanner`, the only state and the only one that talks to the adapter, like Android's `CarScanner`;
+  pages observe it. Dropping a task is how a connection attempt or the polling ends. It polls only while the
+  Live values page is open. Its client has no `allow_writes`: when a feature needs it, the app must ask first.
+- `src/adapter.rs` (which adapters, and opening them), `src/failure.rs` (why it failed, in the user's words; the texts are
+  those of Android's `FailureReasons.kt`), `src/live.rs` (which values, readings, two minutes of history; the order is
+  that of Android's `DASHBOARD_PIDS`), `src/chart_math.rs`: pure and unit-tested.
+- `src/ui/mod.rs`: `Workspace`, the sidebar and the header, which is the title bar too. What is at its right must leave
+  room for the window buttons in the smallest window (560 x 420). A control in it needs a parent with `occlude()`, or
+  Windows drags the window instead of clicking it; clicks in headless tests and posted ones don't show that.
+- The app speaks English only for now.
+
+The time comes from `cx.background_executor().now()`, not `Instant::now()`, so that tests can move it on. Demo adapters
+have their own clock in tests (`adapter.rs`), so connecting takes none.
 
 ## CI/CD
 
