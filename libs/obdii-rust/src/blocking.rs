@@ -25,8 +25,8 @@ use async_io::block_on;
 
 use crate::{
     AdapterInfo, ConnectStep, EcuResponse, FreezeFrame, ModuleAddress, ModuleIdentification,
-    ObdError, ObdOptions, ObdTransport, PidValue, Readiness, SerialTransport, TcpTransport,
-    TroubleCodes, UdsSession, UdsTroubleCode,
+    ModuleScan, ObdError, ObdOptions, ObdTransport, PidValue, Readiness, SerialTransport,
+    TcpTransport, TroubleCodes, UdsSession, UdsTroubleCode,
 };
 
 /// [`TcpTransport::connect`], but waits for the connection.
@@ -250,6 +250,35 @@ impl ObdClient {
     /// [`crate::ObdClient::can_reach`].
     pub fn can_reach(&self, address: ModuleAddress) -> bool {
         self.inner.can_reach(address)
+    }
+
+    /// Where the standard OBD-II ECUs are: see [`crate::ObdClient::obd_modules`].
+    pub fn obd_modules(&self) -> Vec<ModuleAddress> {
+        self.inner.obd_modules()
+    }
+
+    /// Finds out which modules answer, and reads what they have to say: see
+    /// [`crate::ObdClient::scan_modules`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::scan_modules`].
+    pub fn scan_modules(&self, addresses: &[ModuleAddress]) -> Result<ModuleScan, ObdError> {
+        block_on(self.inner.scan_modules(addresses))
+    }
+
+    /// The same, with `on_progress` told how far it is: see
+    /// [`crate::ObdClient::scan_modules_with`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`crate::ObdClient::scan_modules`].
+    pub fn scan_modules_with(
+        &self,
+        addresses: &[ModuleAddress],
+        on_progress: impl FnMut(usize, usize),
+    ) -> Result<ModuleScan, ObdError> {
+        block_on(self.inner.scan_modules_with(addresses, on_progress))
     }
 
     /// Sends a command typed by a user: see [`crate::ObdClient::send_raw`]. Ask first if it

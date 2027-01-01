@@ -4,7 +4,8 @@
 //! **Work in progress.** So far, [`ObdClient`] connects to the car, reads its live values
 //! and [fault codes](TroubleCodes), the values [saved with one](FreezeFrame) and the
 //! [self-tests](Readiness), [clears the codes](ObdClient::clear_trouble_codes), and sends
-//! requests of your own, to every ECU or to [one module](DiagnosticModule). Below it is the
+//! requests of your own, to every ECU or to [one module](DiagnosticModule). It also
+//! [finds out](ObdClient::scan_modules) which modules there are. Below it is the
 //! driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
 //! lines. [`SerialTransport`] is for USB and Bluetooth adapters, [`TcpTransport`] for
 //! Wi-Fi ones, and the [`simulator`] to try it all without a car. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
@@ -67,7 +68,9 @@ mod transport;
 mod trouble_codes;
 mod uds_codes;
 
-pub use client::{AdapterInfo, ConnectStep, ObdClient};
+pub use client::{
+    AdapterInfo, ConnectStep, ModuleScan, ObdClient, ScannedModule, UnansweredModule,
+};
 pub use dtc::{Dtc, ParseDtcError};
 pub use elm327::Elm327;
 pub use error::{ObdError, ProtocolAttempt};

@@ -55,6 +55,7 @@ pub(crate) fn cancel_after<T>(polls: usize, future: impl Future<Output = T>) -> 
 pub(crate) struct Log(Arc<Mutex<Record>>);
 
 struct Record {
+    start: Instant,
     now: Instant,
     sent: Vec<String>,
     written: String,
@@ -63,8 +64,10 @@ struct Record {
 
 impl Log {
     fn new() -> Self {
+        let start = Instant::now();
         Self(Arc::new(Mutex::new(Record {
-            now: Instant::now(),
+            start,
+            now: start,
             sent: Vec::new(),
             written: String::new(),
             dropped: false,
@@ -77,6 +80,11 @@ impl Log {
 
     pub(crate) fn now(&self) -> Instant {
         self.with(|record| record.now)
+    }
+
+    /// When nothing had been sent yet.
+    pub(crate) fn start(&self) -> Instant {
+        self.with(|record| record.start)
     }
 
     /// The commands that the adapter got, whole.

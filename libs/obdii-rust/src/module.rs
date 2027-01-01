@@ -291,8 +291,6 @@ fn is_same_for_all(error: &ObdError) -> bool {
         | ObdError::WrongBus { .. }
         | ObdError::UnsupportedAddress { .. }
         | ObdError::InvalidCommand { .. } => true,
-        // Without the settings that point the adapter at this module, nothing can be asked.
-        ObdError::Adapter { command, .. } => command.starts_with("AT"),
-        _ => false,
+        error => error.is_refused_setting(),
     }
 }

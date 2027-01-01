@@ -40,7 +40,7 @@ fn check(client: &ObdClient, address: ModuleAddress) -> Result<(), ObdError> {
     block_on(client.module(address).tester_present())
 }
 
-fn connected_on_29_bit(car: Adapter) -> (ObdClient, Log) {
+pub(super) fn connected_on_29_bit(car: Adapter) -> (ObdClient, Log) {
     let car = car
         .with("ATZ", &["ELM327 v1.5"])
         .with(

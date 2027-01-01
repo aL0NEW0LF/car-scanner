@@ -127,6 +127,12 @@ impl ObdError {
     pub(crate) fn is_connection_lost(&self) -> bool {
         matches!(self, Self::ConnectionLost { .. })
     }
+
+    /// Whether the adapter refused a setting (`AT…`). Without those that point it at a module,
+    /// nothing can be asked there.
+    pub(crate) fn is_refused_setting(&self) -> bool {
+        matches!(self, Self::Adapter { command, .. } if command.starts_with("AT"))
+    }
 }
 
 impl fmt::Display for ObdError {
