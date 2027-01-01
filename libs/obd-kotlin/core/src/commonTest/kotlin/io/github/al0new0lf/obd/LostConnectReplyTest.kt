@@ -61,6 +61,33 @@ class LostConnectReplyTest {
         assertEquals(listOf("7E8", "7E9"), whole.ecus)
     }
 
+    /** Nothing tells their answers apart then, so none may be taken for a repetition of another. */
+    @Test
+    fun withoutAddressesEveryEcusListCounts() = runTest {
+        // None has the engine's speed, so they are asked again.
+        val one = "41 00 98 08 00 00"
+        val other = "41 00 80 01 00 00"
+        val all = setOf(0x01, 0x04, 0x05, 0x0D, 0x10)
+        for (protocol in listOf("6", "3")) {
+            for (again in listOf(listOf("NO DATA"), listOf("CAN ERROR"), listOf(one), listOf(other), listOf(other, one), null)) {
+                adapter = ScriptedAdapter(
+                    rejected = setOf("ATH1"),
+                    firstReplies = mapOf("0100" to listOf(listOf(one, other), again), "ATDPN" to listOf(listOf(protocol))),
+                )
+                val info = ObdClient(adapter).connect()
+                assertEquals(all, info.supportedPids, "protocol $protocol, then $again")
+                assertEquals(emptyList(), info.ecus)
+                assertEquals(2, asked("0100"))
+            }
+            // The second time, more of them answer.
+            adapter = ScriptedAdapter(
+                rejected = setOf("ATH1"),
+                firstReplies = mapOf("0100" to listOf(listOf(one), listOf(one, other)), "ATDPN" to listOf(listOf(protocol))),
+            )
+            assertEquals(all, ObdClient(adapter).connect().supportedPids, "protocol $protocol")
+        }
+    }
+
     @Test
     fun aCarWithoutTheEnginesAddressStillConnects() = runTest {
         val info = connect(mapOf("0100" to listOf("7EA 06 41 00 98 18 00 00")), lost = emptyMap())

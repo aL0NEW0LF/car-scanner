@@ -662,7 +662,7 @@ public class ObdClient(
         if (first.isEmpty() || first.any(::looksLikeEngine)) return first
         val again = responsesOrEmpty(0x01, 0x00)
         // Without addresses, nobody knows whose answers these are.
-        if (again.any { it.ecu.isEmpty() }) return if (again.size > first.size) again else first
+        if ((first + again).any { it.ecu.isEmpty() }) return if (again.size > first.size) again else first
         return (first + again).distinctBy { it.ecu }.sortedBy { it.ecu }
     }
 
