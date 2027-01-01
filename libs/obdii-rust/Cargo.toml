@@ -11,8 +11,9 @@ rust-version = "1.85"
 readme = "README.md"
 keywords = ["obd", "obd2", "elm327", "automotive", "diagnostics"]
 categories = ["hardware-support"]
-# Only what users need: keep tests data and the app out of the package.
-include = ["src/**/*.rs", "examples/*.rs", "README.md", "LICENSE"]
+# Only what users need: keep tests data and the app out of the package. A name without
+# the first slash would match in every folder, also that of the tests' data.
+include = ["/src/**/*.rs", "/examples/*.rs", "/README.md", "/LICENSE"]
 
 # This crate must never depend on the app (or on GPUI): it is released on its
 # own to crates.io, see apps/desktop/CONTRIBUTING.md.
@@ -28,10 +29,14 @@ serial2 = "0.2.41"
 btleplug = { version = "0.13.7", optional = true }
 futures-lite = { version = "2.6", optional = true }
 tokio = { version = "1.53", features = ["rt", "sync", "time"], optional = true }
+# Signal sets are JSON.
+serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
 
 [features]
 # Adapters with Bluetooth LE: `BleTransport`.
 bluetooth-le = ["dep:btleplug", "dep:futures-lite", "dep:tokio"]
+# Values of the manufacturers, as the OBDb describes them: the module `signal_sets`.
+signal-sets = ["dep:serde_json"]
 
 [package.metadata.docs.rs]
 all-features = true

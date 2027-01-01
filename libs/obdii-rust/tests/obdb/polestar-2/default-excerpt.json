@@ -1,0 +1,3 @@
+{ "commands": [
+{"hdr": "D016", "rax": "1EC04E80", "pri": "1D", "tst": "02", "fcm1": true, "cmd": {"22": "032B"}, "freq": 1, "dbgfilter": {"to": 2020, "from": 2025}, "signals": [{"id": "POLESTAR2_HIGH_V_CLT_HEATER_T", "path": "Engine", "fmt": {"len": 16, "max": 615, "min": -40, "div": 100, "add": -40, "unit": "celsius"}, "name": "High voltage coolant heater A, inlet temperature"}, {"id": "POLESTAR2_HIGH_V_CLT_HEATER_OUTLET_T", "path": "Engine", "fmt": {"bix": 16, "len": 16, "max": 615, "min": -40, "div": 100, "add": -40, "unit": "celsius"}, "name": "High voltage coolant heater A, outlet temperature"}]}
+]}

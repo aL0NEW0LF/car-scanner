@@ -1,15 +1,17 @@
 //! OBD-II for ELM327-compatible adapters (USB, Bluetooth, Wi-Fi), built for the
 //! quirks of cheap clone adapters.
 //!
-//! **Work in progress.** So far, [`ObdClient`] connects to the car, reads its live values
+//! **Work in progress**, not tried on a real car yet. [`ObdClient`] connects to the car, reads its live values
 //! and [fault codes](TroubleCodes), the values [saved with one](FreezeFrame) and the
 //! self-tests ([whether they have run](Readiness) and [their results](MonitorTests)),
 //! [clears the codes](ObdClient::clear_trouble_codes), and sends requests of your own, to
-//! every ECU or to [one module](DiagnosticModule). It also [finds out](ObdClient::scan_modules) which modules there are. Below it is the
-//! driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
+//! every ECU or to [one module](DiagnosticModule). It also finds out [which modules there
+//! are](ObdClient::scan_modules) and [what the adapter can do](ObdClient::identify_adapter).
+//! Below it is the driver, [`Elm327`], which sends one command at a time and returns the adapter's reply
 //! lines. [`SerialTransport`] is for USB and Bluetooth adapters, [`TcpTransport`] for
 //! Wi-Fi ones, `BleTransport` for Bluetooth LE (with the feature `bluetooth-le`), and the [`simulator`] to try it all without a car. [`RecordingTransport`] records
-//! a session with a real one, and [`ReplayTransport`] plays it back in a test. See the [repository](https://github.com/aL0NEW0LF/car-scanner) for the plan.
+//! a session with a real one, and [`ReplayTransport`] plays it back in a test. With the feature `signal-sets`, the module
+//! `signal_sets` reads values of the manufacturers, such as the odometer.
 //!
 //! ```no_run
 //! use std::time::Duration;
@@ -66,6 +68,8 @@ mod readiness;
 mod recording;
 mod replay;
 mod serial;
+#[cfg(feature = "signal-sets")]
+pub mod signal_sets;
 pub mod simulator;
 mod stream;
 mod tcp;
@@ -79,7 +83,8 @@ mod uds_codes;
 #[cfg(feature = "bluetooth-le")]
 pub use bluetooth_le::{BleDevice, BleProfile, BleTransport};
 pub use client::{
-    AdapterInfo, ConnectStep, ModuleScan, ObdClient, ScannedModule, UnansweredModule,
+    AdapterCapability, AdapterFamily, AdapterIdentity, AdapterInfo, ConnectStep, ModuleScan,
+    ObdClient, ScannedModule, UnansweredModule,
 };
 pub use dtc::{Dtc, ParseDtcError};
 pub use elm327::Elm327;

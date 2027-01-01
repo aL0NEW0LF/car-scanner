@@ -26,6 +26,7 @@ cargo test -p obdii                                      # library only (fast, n
 cargo test -p obdii <name>                               # tests whose name contains <name>
 cargo run -p obdii --example check_car -- demo           # all it can read; a COM port or IP:port for a real car
 cargo test -p obdii --features bluetooth-le              # with Bluetooth LE, which is off by default
+cargo test -p obdii --features signal-sets               # with OBDb signal sets, which are off by default
 cargo +1.85 check -p obdii                               # library MSRV (CI job "obdii library")
 RUSTDOCFLAGS="-D warnings" cargo doc -p obdii --no-deps  # docs.rs docs, warnings as errors
 cargo publish -p obdii --dry-run                         # package check (CI runs it)
@@ -44,8 +45,9 @@ The app toolchain is pinned in `rust-toolchain.toml`. Linux needs `apps/desktop/
   it in `obdii-release.yml`. Avoid breaking changes unless agreed.
 - Keep library dependencies few and light (`async-io`, `async-lock` and `futures-io`, which GPUI
   brings anyway, and `serial2`). Bluetooth LE is the feature `bluetooth-le`, off by default, as `btleplug` brings Tokio
-  and needs Rust 1.88 (`OBD_BLE_MSRV` in `desktop-ci.yml`), and D-Bus headers on Linux. **Code of the feature isn't
-  compiled without `--features bluetooth-le`**: run clippy and the tests of `obdii` both ways.
+  and needs Rust 1.88 (`OBD_BLE_MSRV` in `desktop-ci.yml`), and D-Bus headers on Linux. `serde_json` comes with the feature
+  `signal-sets`, off by default too. **Code of a feature isn't compiled without `--features`**: run clippy and the tests
+  of `obdii` with and without both.
 - The library's API is **async and works with any runtime**: never use Tokio's types in it, as GPUI doesn't run on
   Tokio. `obdii::blocking` wraps it for programs without async code: every public async function gets its wrapper
   there, a line or two each. Logic and its tests belong in the async part.
@@ -59,7 +61,7 @@ Ported bottom up from `libs/obd-kotlin/core`, file by file under the same names,
 `EveryEcu.kt` (`client.rs`, `ecus.rs`) connecting, live values, reading and clearing fault codes (`client/trouble_codes.rs`), freeze frame,
 readiness, requests and the write guard; `Readiness.kt`, `DtcDescriptions.kt` (`dtc.rs`), `ModuleAddressing.kt`
 (`module_address.rs`), `DiagnosticModule.kt` (`module.rs`, `uds_codes.rs`, `identification.rs`), `ModuleScan.kt`
-(`client/module_scan.rs`), `MonitorTests.kt` with `MonitorTestNames.kt` (`monitor_tests.rs`,
+(`client/module_scan.rs`), `AdapterIdentity.kt` (`client/adapter_identity.rs`), `MonitorTests.kt` with `MonitorTestNames.kt` (`monitor_tests.rs`,
 `client/monitor_tests.rs`), `Transcript.kt`, `RecordingTransport.kt` (`recording.rs`), `ReplayTransport.kt`
 (`replay.rs`), and `VinRedaction.kt`, `VinReplies.kt` and `TypedVin.kt` (`transcript/`). The Kotlin tests are the specification: port them with the code.
 
@@ -101,6 +103,13 @@ What differs on purpose:
   in the API. That thread and those of the serial port hand over bytes through `handover.rs`. Whatever needs the system
   is behind the traits in `bluetooth_le/radio.rs`, so the tests have a radio that does what they say; `SystemRadio` itself
   can only be tried by hand. Characteristics come sorted by UUID here, not in the order of the device as on Android.
+- `signal_sets` is `obd-signalsets`, as a feature and not as a crate, which would need releases of its own. It is
+  stricter: a number in quotes makes a command malformed (no OBDb file has one), and so does a negative `bix` or `len`. A
+  command that can't be sent is `InvalidCommand`, and leaving the session may fail in any way once the values are read.
+  A file is downloaded, so **it must never get anything but a harmless read sent**: `SignalCommand::address` decides, and
+  `tests/harmless_reads.rs` tries thousands of odd files. Rules that change there change in Kotlin too.
+- `libs/obdii-rust/tests/obdb` has replies of real cars from the OBDb, licensed CC BY-SA 4.0: a copy of Kotlin's excerpt,
+  with its attribution README. Never ship OBDb data: `include` in `Cargo.toml` keeps it out of the package.
 - `examples/check_car.rs` is for real cars and **must stay read-only**: no `allow_writes`, no clear, no session.
 - Nothing panics on what an adapter sends: a reply that can't be read is reported as damaged.
 

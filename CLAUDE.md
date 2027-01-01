@@ -85,8 +85,8 @@ Gradle project paths don't match directories: `:app` → `apps/android/app`, `:s
 - **`obd-simulator`** is KMP and exposes `obd-core` via `api`.
 - **`obd-signalsets`** is KMP, exposes `obd-core` via `api`, and reads OBDb signal sets (JSON tree
   API of kotlinx-serialization, no compiler plugin). It ships no OBDb data: that data is CC BY-SA
-  4.0, and the only copy in the repo is the test excerpt in `src/jvmTest/resources/obdb`, with its
-  attribution README.
+  4.0, and all that the repo has of it is the test excerpt in `src/jvmTest/resources/obdb`, with its
+  attribution README, and the same excerpt for the Rust library in `libs/obdii-rust/tests/obdb`.
 - All `obd-*` modules use `explicitApi()`, so public declarations need explicit visibility and KDoc.
 - Maven coordinates, POM metadata and signing for all `obd-*` modules are configured once in
   the root `build.gradle.kts` `subprojects {}` block; each module only sets its `description`.

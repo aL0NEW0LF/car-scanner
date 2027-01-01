@@ -4753,6 +4753,7 @@ dependencies = [
  "btleplug",
  "futures-io",
  "futures-lite",
+ "serde_json",
  "serial2",
  "tokio",
 ]

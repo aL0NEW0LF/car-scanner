@@ -1,0 +1,3 @@
+{ "commands": [
+{"hdr": "FC00", "rax": "FE007B", "pri": "17", "tst": "7B", "cmd": {"22": "1E2C"}, "freq": 1, "dbgfilter": {"to": 2020, "from": 2026}, "signals": [{"id": "ID4_HVBAT_CELL_SOC_MAX", "path": "Battery", "fmt": {"len": 16, "max": 100, "div": 100, "unit": "percent"}, "name": "Battery cell soc, maximum"}, {"id": "ID4_HVBAT_CELL_SOC_MAX_ID", "path": "Battery", "fmt": {"bix": 16, "len": 16, "max": 65535, "unit": "scalar"}, "name": "Battery cell soc max, ID"}]}
+]}
