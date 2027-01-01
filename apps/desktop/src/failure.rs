@@ -1,0 +1,221 @@
+//! Why a connection failed, in the user's words, and what to do about it. The texts are those of the
+//! Android app (`FailureReasons.kt`), where they apply to a computer.
+
+use std::io::{self, ErrorKind};
+
+use obdii::{ObdError, ObdProtocol, ProtocolAttempt};
+
+use crate::adapter::Adapter;
+
+/// What can end an attempt to connect.
+#[derive(Debug)]
+pub enum ConnectError {
+    /// The link to the adapter couldn't be opened.
+    Link(io::Error),
+    /// The adapter is there, but something else went wrong.
+    Obd(ObdError),
+}
+
+impl ConnectError {
+    pub fn message(&self, adapter: &Adapter) -> String {
+        match self {
+            Self::Link(error) => link_failed(adapter, error),
+            Self::Obd(ObdError::EcuNotResponding { attempts }) => car_not_reached(attempts),
+            Self::Obd(ObdError::ConnectionLost { .. }) => unreachable(adapter),
+            Self::Obd(ObdError::Timeout { .. }) => format!(
+                "{} doesn't answer. Check that it is the OBD adapter, unplug it, plug it back in and retry. \
+                 If it keeps happening, try another adapter.",
+                adapter.name()
+            ),
+            Self::Obd(error) => format!("Connection failed: {}.", reason(error)),
+        }
+    }
+}
+
+fn unreachable(adapter: &Adapter) -> String {
+    format!(
+        "Couldn't connect to {}. Check that it is plugged in, the ignition is ON, and no other device or app is \
+         connected to it.",
+        adapter.name()
+    )
+}
+
+fn link_failed(adapter: &Adapter, error: &io::Error) -> String {
+    let name = adapter.name();
+    match adapter {
+        Adapter::Wifi { .. } => format!(
+            "No adapter answered at {name}. Check that this computer is on the adapter's Wi-Fi network, the adapter \
+             is plugged in with the ignition ON, no other app is connected to it, and the address (usually \
+             192.168.0.10:35000)."
+        ),
+        Adapter::Serial { .. } => match error.kind() {
+            ErrorKind::NotFound => {
+                format!(
+                    "There is no port {name} any more. Plug the adapter in and refresh the list."
+                )
+            }
+            ErrorKind::PermissionDenied if cfg!(target_os = "linux") => format!(
+                "You aren't allowed to use {name}. Add your user to the group for serial ports, mostly \"dialout\", \
+                 then sign out and in again."
+            ),
+            ErrorKind::PermissionDenied => {
+                format!("Another program is using {name}. Close it and retry.")
+            }
+            ErrorKind::ResourceBusy => {
+                format!(
+                    "{name} is still busy with the last connection. Wait a few seconds and retry."
+                )
+            }
+            _ => unreachable(adapter),
+        },
+        Adapter::Demo(_) => unreachable(adapter),
+    }
+}
+
+/// The adapter works, but the car couldn't be reached.
+fn car_not_reached(attempts: &[ProtocolAttempt]) -> String {
+    if car_is_silent(attempts) {
+        return "The adapter works, but the car didn't answer. Turn the ignition ON (or start the engine) and retry."
+            .into();
+    }
+    if attempts
+        .iter()
+        .all(|attempt| matches!(attempt.error, ObdError::Timeout { .. }))
+    {
+        return "The adapter answers, but it didn't finish its replies when asked to reach the car. Unplug it, plug it \
+                back in and retry. If it keeps happening, try another adapter."
+            .into();
+    }
+    // A protocol is tried more than once, usually with the same result.
+    let mut tried: Vec<String> = Vec::new();
+    for attempt in attempts {
+        let text = format!("{}: {}", attempt.protocol, reason(&attempt.error));
+        if !tried.contains(&text) {
+            tried.push(text);
+        }
+    }
+    format!(
+        "The adapter works, but it couldn't reach the car. Turn the ignition ON (or start the engine) and retry. What \
+         was tried: {}.",
+        tried.join("; ")
+    )
+}
+
+/// The adapter did its job and heard nothing. `UNABLE TO CONNECT` is how the automatic search says
+/// so, and what a car with the ignition off usually gives.
+fn nothing_answered(error: &ObdError) -> bool {
+    match error {
+        ObdError::NoData { .. } => true,
+        ObdError::Adapter { reply, .. } => reply.contains("UNABLE TO CONNECT"),
+        _ => false,
+    }
+}
+
+/// Whether every attempt fits a car that is asleep. With the ignition off, no module is awake to
+/// acknowledge a frame, which the adapter may report as `CAN ERROR` on a fixed protocol. That only
+/// counts as silence if the automatic search heard nothing either.
+fn car_is_silent(attempts: &[ProtocolAttempt]) -> bool {
+    let search_heard_nothing = attempts
+        .iter()
+        .any(|attempt| attempt.protocol == ObdProtocol::Auto && nothing_answered(&attempt.error));
+    attempts.iter().all(|attempt| {
+        nothing_answered(&attempt.error)
+            || (search_heard_nothing
+                && matches!(&attempt.error, ObdError::Adapter { reply, .. } if reply.contains("CAN ERROR")))
+    })
+}
+
+/// Why one request failed, as part of a sentence. The adapter's own words are kept as they are.
+fn reason(error: &ObdError) -> String {
+    match error {
+        ObdError::NoData { .. } => "no answer".into(),
+        ObdError::Timeout { .. } => "the adapter didn't finish its reply".into(),
+        // The library's words, not the adapter's.
+        ObdError::Adapter { reply, .. } if reply == "(empty reply)" => {
+            "the adapter sent an empty reply".into()
+        }
+        ObdError::Adapter { reply, .. } => {
+            let reply = reply.strip_prefix("unexpected reply: ").unwrap_or(reply);
+            format!("the adapter replied \"{reply}\"")
+        }
+        error => error.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Error, ErrorKind};
+
+    use obdii::simulator::DemoScenario;
+    use obdii::{ObdError, ObdProtocol, ProtocolAttempt};
+
+    use super::{ConnectError, car_not_reached};
+    use crate::adapter::Adapter;
+
+    fn adapter_error(reply: &str) -> ObdError {
+        ObdError::Adapter {
+            command: "0100".into(),
+            reply: reply.into(),
+        }
+    }
+
+    fn attempts(errors: [(ObdProtocol, ObdError); 2]) -> Vec<ProtocolAttempt> {
+        errors
+            .into_iter()
+            .map(|(protocol, error)| ProtocolAttempt { protocol, error })
+            .collect()
+    }
+
+    const CAN: ObdProtocol = ObdProtocol::Iso15765Can11Bit500;
+
+    #[test]
+    fn a_sleeping_car_is_about_the_ignition() {
+        let text = car_not_reached(&attempts([
+            (CAN, adapter_error("CAN ERROR")),
+            (ObdProtocol::Auto, adapter_error("UNABLE TO CONNECT")),
+        ]));
+        assert!(text.contains("the car didn't answer"), "{text}");
+        assert!(!text.contains("CAN ERROR"), "{text}");
+    }
+
+    #[test]
+    fn a_bus_error_alone_is_told_as_it_is() {
+        let text = car_not_reached(&attempts([
+            (CAN, adapter_error("CAN ERROR")),
+            (ObdProtocol::Auto, adapter_error("BUS INIT: ...ERROR")),
+        ]));
+        assert!(
+            text.contains("(11 bit, 500 kbps): the adapter replied \"CAN ERROR\""),
+            "{text}"
+        );
+        assert!(text.contains("automatic search: "), "{text}");
+    }
+
+    #[test]
+    fn an_adapter_that_hangs_isn_t_about_the_car() {
+        let hangs = || ObdError::Timeout {
+            command: "0100".into(),
+        };
+        let text = car_not_reached(&attempts([(CAN, hangs()), (ObdProtocol::Auto, hangs())]));
+        assert!(text.contains("didn't finish its replies"), "{text}");
+    }
+
+    #[test]
+    fn says_what_is_wrong_with_a_port() {
+        let port = Adapter::Serial {
+            port: "COM5".into(),
+            baud_rate: 38_400,
+        };
+        let text = |kind: ErrorKind| ConnectError::Link(Error::from(kind)).message(&port);
+        assert!(text(ErrorKind::NotFound).contains("no port COM5"));
+        assert!(text(ErrorKind::ResourceBusy).contains("still busy"));
+        assert!(text(ErrorKind::TimedOut).contains("plugged in"));
+    }
+
+    #[test]
+    fn a_link_that_drops_while_connecting_couldn_t_be_reached() {
+        let lost = ConnectError::Obd(ObdError::ConnectionLost { cause: None });
+        let text = lost.message(&Adapter::Demo(DemoScenario::IbizaRunning));
+        assert!(text.starts_with("Couldn't connect to Demo"), "{text}");
+    }
+}

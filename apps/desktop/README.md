@@ -4,13 +4,14 @@ A desktop OBD-II scanner for Windows, Linux and macOS, and the open-source Rust 
 built on, for cheap ELM327-compatible adapters (USB, Bluetooth and Wi-Fi). It is the desktop
 sibling of the Android app and Kotlin library in the [same repository](https://github.com/aL0NEW0LF/car-scanner).
 
-> Work in progress: the project is set up (build, CI, releases), but no feature is implemented yet.
+> Work in progress: it connects to adapters and shows live values. Fault codes, trips and the rest come next,
+> and there is no release yet.
 
 ## Where things are
 
 | Path | What it is |
 | --- | --- |
-| [`libs/obdii-rust/`](../../libs/obdii-rust/) | The OBD library, published on crates.io as [`obdii`](https://crates.io/crates/obdii): a port of the Kotlin library, in progress. See [its README](../../libs/obdii-rust/README.md). |
+| [`libs/obdii-rust/`](../../libs/obdii-rust/) | The OBD library, published on crates.io as [`obdii`](https://crates.io/crates/obdii): a port of the Kotlin library. See [its README](../../libs/obdii-rust/README.md). |
 | [`apps/desktop/`](.) | The desktop app, written with [GPUI](https://www.gpui.rs/) (through `gpui-kit`), a client of the library. |
 
 The library is self-contained: it never depends on anything in `apps/`, and is released on its own, so
@@ -18,12 +19,19 @@ you can use it in your own projects.
 
 ## The app
 
+What it does so far:
+
+- **Connection**: USB and Bluetooth adapters (serial / COM ports), Wi-Fi adapters (192.168.0.10:35000 by
+  default), and simulated adapters and cars, so you can try everything without a car. It says what it is
+  doing while it connects, what to do when that fails, and what it found out about the car and the adapter.
+- **Live values**: the standard values that the car has, each with a small chart, and a large chart of one of
+  them with its minimum, average and maximum.
+
+It follows the light or dark mode of your system. Ctrl+B (Cmd+B on macOS) hides the sidebar.
+
 Planned, following the Android app:
 
-- **Connect**: USB and Bluetooth adapters (serial / COM ports), Bluetooth LE adapters, Wi-Fi
-  adapters (192.168.0.10:35000 by default), and a demo adapter backed by the simulator, so you can
-  try everything without a car.
-- **Live**: a dashboard of live values with gauges and charts.
+- **Bluetooth LE** adapters, and connecting again by itself when the connection is lost.
 - **Codes**: stored, pending and permanent fault codes, with descriptions; clearing asks for
   confirmation first.
 - **Trips**: record a trip and export it as CSV.
@@ -58,7 +66,7 @@ is built with.
 
 ```toml
 [dependencies]
-obdii = "0.1"
+obdii = "0.2"
 ```
 
 API documentation: <https://docs.rs/obdii>. See [the library's README](../../libs/obdii-rust/README.md).
@@ -110,6 +118,12 @@ The VIN is personal data in the EU, so redact it when you share logs, screenshot
 - Committers and reviewers: [aL0NEW0LF](https://github.com/aL0NEW0LF). Approvers:
   [aL0NEW0LF](https://github.com/aL0NEW0LF).
 - Privacy: see [Privacy](#privacy) above.
+
+## Credits
+
+The look of the app, its colours and the layout of its pages, follows [T3 Code](https://github.com/pingdotgg/t3code)
+(MIT). The font is [Inter](https://rsms.me/inter/) (SIL Open Font License 1.1) and the icons are
+[Lucide](https://lucide.dev)'s (ISC).
 
 ## Contributing
 

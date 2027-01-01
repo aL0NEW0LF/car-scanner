@@ -2,35 +2,32 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actions;
+mod adapter;
+mod assets;
+mod chart_math;
+mod failure;
+mod live;
+mod scanner;
+mod theme;
+mod ui;
 mod window;
 
-use gpui_kit::prelude::*;
-use gpui_kit::{AppContext, Context, Window, application, div, open_window};
+use gpui_kit::{AppContext, application, open_window};
 
-struct Root;
-
-impl Render for Root {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child("Car Scanner")
-    }
-}
+use ui::Workspace;
 
 fn main() {
     // Must run before any window is created, see window.rs.
     window::enable_per_monitor_dpi();
 
-    application()
-        .with_assets(gpui_kit::assets::Assets)
-        .run(|cx| {
-            gpui_kit::init(cx);
-            actions::init(cx);
+    application().with_assets(assets::AppAssets).run(|cx| {
+        gpui_kit::init(cx);
+        theme::init(cx);
+        actions::init(cx);
 
-            open_window(window::options(cx), cx, |_window, cx| cx.new(|_| Root))
-                .expect("failed to open the main window");
-        });
+        open_window(window::options(cx), cx, |window, cx| {
+            cx.new(|cx| Workspace::new(window, cx))
+        })
+        .expect("failed to open the main window");
+    });
 }

@@ -1,5 +1,6 @@
 //! Main window setup.
 
+use gpui_kit::component::TitleBar;
 use gpui_kit::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 
 const TITLE: &str = "Car Scanner";
@@ -8,12 +9,13 @@ pub fn options(cx: &App) -> WindowOptions {
     let bounds = Bounds::centered(None, size(px(1024.), px(720.)), cx);
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
+        // The app draws the title bar itself: see ui/mod.rs. The title is for the taskbar.
         titlebar: Some(TitlebarOptions {
             title: Some(TITLE.into()),
-            ..Default::default()
+            ..TitleBar::title_bar_options()
         }),
-        window_min_size: Some(size(px(480.), px(360.))),
-        ..Default::default()
+        window_min_size: Some(size(px(560.), px(420.))),
+        ..TitleBar::window_options()
     }
 }
 
