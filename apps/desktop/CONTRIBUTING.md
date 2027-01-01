@@ -165,8 +165,8 @@ it. Then update the README's code signing policy and the release notes' first-la
 documentation by itself. Its tags are `obdii-v*`; `obd-v*` is the Kotlin library. Pushing a tag starts it:
 
 1. On `main`, set `version` in `libs/obdii-rust/Cargo.toml` to the release version (`X.Y.Z`), update the
-   version in `libs/obdii-rust/README.md` (for `0.2.0`: its Installation section says that nothing is on
-   crates.io yet), and run `cargo check` so `Cargo.lock` follows. Commit:
+   version in `libs/obdii-rust/README.md` (under Installation and Bluetooth LE adapters), and run
+   `cargo check` so `Cargo.lock` follows. Commit:
    `chore(release): set obdii version to X.Y.Z`.
 2. Tag that commit and push the tag:
 

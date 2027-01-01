@@ -93,7 +93,7 @@ Some adapters (Vgate iCar Pro BLE, Veepeak BLE+, OBDLink CX, many sold as "for i
 needn't be paired. They take a feature, which isn't on by default because of the crates it needs:
 
 ```toml
-obdii = { version = "…", features = ["bluetooth-le"] }
+obdii = { version = "0.2", features = ["bluetooth-le"] }
 ```
 
 ```rust
@@ -456,13 +456,12 @@ println!("{} rpm", client.read_pid(0x0C)?.text);
 
 ## Installation
 
-**What is described here isn't on crates.io yet**: the version there, `0.1.0`, is empty. Until the next release, take it
-from the repository:
-
 ```toml
 [dependencies]
-obdii = { git = "https://github.com/aL0NEW0LF/car-scanner" } # features = ["bluetooth-le", "signal-sets"]
+obdii = "0.2" # or { version = "0.2", features = ["bluetooth-le", "signal-sets"] }
 ```
+
+It needs Rust 1.85, or 1.88 with `bluetooth-le`. Version `0.1.0` is empty: it only reserved the name.
 
 API documentation: <https://docs.rs/obdii>.
 
