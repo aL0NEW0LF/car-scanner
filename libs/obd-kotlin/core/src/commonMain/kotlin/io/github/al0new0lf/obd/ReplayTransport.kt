@@ -32,10 +32,10 @@ public class TranscriptMismatchException(message: String) : IllegalStateExceptio
  * sends to interrupt a busy adapter is ignored where the recording has none. The commands that
  * [ObdClient.connect] adds or repeats if it isn't sure that the adapter was reset get an answer from the
  * replay itself. So does a request sent again at once, because its answer was missing something, where the
- * recorded client went on: it gets the recorded answer once more. Each recorded reply becomes readable once the client has sent
- * everything that came before it in the recording. A recorded `LOST` makes reads and writes throw
- * [ConnectionLostException] from that point. After the last recorded reply, reads wait until
- * cancelled, like a silent adapter.
+ * recorded client went on or the recording ends: it gets the recorded answer once more. Each recorded
+ * reply becomes readable once the client has sent everything that came before it in the recording. A
+ * recorded `LOST` makes reads and writes throw [ConnectionLostException] from that point. After the last
+ * reply, reads wait until cancelled, like a silent adapter.
  *
  * @param useRecordedTiming by default replies are readable at once. If true, each reply is delayed
  *   as in the recording, measured from the request before it: needed to replay timeouts faithfully.
@@ -146,13 +146,11 @@ public class ReplayTransport(
             while (rxCursor < tx && events[rxCursor].kind == TranscriptEvent.Kind.SENT) rxCursor++
             val event = events.getOrNull(rxCursor)
             when {
-                // Past the end of the recording: a silent adapter.
-                event == null -> changes.first { it != version }
-                event.kind == TranscriptEvent.Kind.CONNECTION_LOST && rxCursor == tx -> {
+                event?.kind == TranscriptEvent.Kind.CONNECTION_LOST && rxCursor == tx -> {
                     if (useRecordedTiming) awaitRecordedTime(rxCursor)
                     throw ConnectionLostException("Recorded connection loss")
                 }
-                event.kind == TranscriptEvent.Kind.RECEIVED && rxCursor < tx -> {
+                event?.kind == TranscriptEvent.Kind.RECEIVED && rxCursor < tx -> {
                     if (rxOffset == 0 && useRecordedTiming) awaitRecordedTime(rxCursor)
                     val count = minOf(buffer.size, event.data.length - rxOffset)
                     for (i in 0 until count) buffer[i] = event.data[rxOffset + i].code.toByte()
@@ -169,7 +167,7 @@ public class ReplayTransport(
                     for (i in 0 until count) buffer[i] = reply[i].code.toByte()
                     return count
                 }
-                // The adapter's next output comes after a request the client hasn't sent (yet).
+                // The adapter's next output comes after a request the client hasn't sent (yet), or it was the last one.
                 else -> changes.first { it != version }
             }
         }
