@@ -11,7 +11,7 @@ library it is built on. It is the desktop sibling of the Android app and Kotlin 
 - `libs/obdii-rust/`: the library, crate **`obdii`**, published to crates.io on its own (tags `obdii-vX.Y.Z`).
   A port of the Kotlin library (`libs/obd-kotlin/core`): same layering, behaviour, write guard and
   session log format, so logs from either side can replay as tests on the other.
-- `apps/desktop/`: the desktop app, crate `car-scanner` (`publish = false`), GPUI through `gpui-kit` 0.9.
+- `apps/desktop/`: the desktop app, crate `car-scanner` (`publish = false`), GPUI through `gpui-kit` 0.13.
   To be released with the Android app, in one GitHub release (tag `app-vX.Y.Z`); not yet. Features follow the Android app
   (Connect, Live, Codes, Trips, Console) plus in-app updates.
 
@@ -189,8 +189,9 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
   Descriptions of fault codes, the replies on the Console and the trip files stay English, as on Android, whose French
   texts (`values-fr`) are used wherever the app says the same: when one side changes, look at the other.
   French is longer: `another_language_shows_at_once` checks that the controls fit into the smallest window.
-- Arabic isn't there yet: on Windows, GPUI 0.9 draws the letters of Arabic words in reverse. That is fixed in `gpui-kit`
-  0.13, which needs a newer Rust than `rust-toolchain.toml` has. GPUI doesn't mirror the layout either.
+- Arabic isn't there yet. The kit has a layout direction for it (`gpui_kit::base::LayoutDirection`), which its components
+  follow, and which `main.rs` keeps at left to right: it would otherwise come from the computer's language. Lines that
+  wrap are still in the wrong order, as GPUI breaks them after it has put the words in the order of the screen.
 
 The time comes from `cx.background_executor().now()`, not `Instant::now()`, so that tests can move it on. Demo adapters
 have their own clock in tests (`adapter.rs`), so connecting takes none.

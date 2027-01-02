@@ -5,7 +5,7 @@ description = "Desktop OBD-II scanner for ELM327-compatible adapters"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-rust-version = "1.99"
+rust-version = "1.101"
 # An application: never published to crates.io. Its archives are built by
 # desktop-build.yml, see CONTRIBUTING.md.
 publish = false
@@ -14,7 +14,7 @@ publish = false
 # GPUI brings chrono, dirs and serde_json anyway.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "6"
-gpui-kit = "0.9.1"
+gpui-kit = "0.13"
 obdii = { path = "../../libs/obdii-rust" }
 serde_json = "1"
 # GPUI brings it on Linux. It says which language the computer is set to.
@@ -25,5 +25,5 @@ sys-locale = "0.3"
 embed-resource = "3"
 
 [dev-dependencies]
-gpui-kit = { version = "0.9.1", features = ["test-support"] }
+gpui-kit = { version = "0.13", features = ["test-support"] }
 tempfile = "3"
