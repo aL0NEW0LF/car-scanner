@@ -4,8 +4,8 @@ A desktop OBD-II scanner for Windows, Linux and macOS, and the open-source Rust 
 built on, for cheap ELM327-compatible adapters (USB, Bluetooth and Wi-Fi). It is the desktop
 sibling of the Android app and Kotlin library in the [same repository](https://github.com/aL0NEW0LF/car-scanner).
 
-> Work in progress: it connects to adapters, shows live values, records trips, and reads and clears fault codes. The
-> rest comes next, and there is no release yet.
+> Work in progress: it connects to adapters, shows live values, records trips, reads and clears fault codes, and sends
+> the commands that you type. The rest comes next, and there is no release yet.
 
 ## Where things are
 
@@ -31,7 +31,8 @@ What it does so far:
 - **Fault codes**: stored, pending and permanent codes with what they mean, the engine conditions saved with a
   fault (freeze frame), and whether the car is ready for an emissions inspection. If one of the car's computers
   doesn't answer, it says so instead of "No codes". Clearing asks for confirmation first, then reads the codes
-  again and says what the car confirmed. This is the only thing in the app that changes something in the car.
+  again and says what the car confirmed. Nothing else in the app changes something in the car, except what you type on
+  the Console yourself.
 - **Detailed test results** (mode 06), on the same page: what the car last measured in its self-tests, next to its own
   limits. Results outside the limits, or close to one, come first: a weak part can show there before there is a fault
   code.
@@ -42,13 +43,16 @@ What it does so far:
 - **Viewing a trip**: a chart of each value over the whole drive, with its minimum, average and maximum. Point at one to
   see what every value was at that moment. A line stops where the car gave no reading. It says about how far you drove,
   too, if the vehicle speed was recorded.
+- **Console**: type ELM327 and OBD commands, such as `ATRV` or `010C`, and see exactly what the adapter and the car
+  reply. Before a command that changes something in the car, or that the app doesn't know, it asks, and says where the
+  command goes. Commands that would break the connection, such as `ATZ`, are refused. The up arrow brings back what you
+  sent before, and a button copies everything.
 
 It follows the light or dark mode of your system. Ctrl+B (Cmd+B on macOS) hides the sidebar.
 
 Planned, following the Android app:
 
 - **Bluetooth LE** adapters.
-- **Console**: send raw ELM327 / OBD requests (e.g. `010C`).
 - **Updates**: the app tells you when a new version is released and installs it in one click.
 
 ### Installing
@@ -107,7 +111,7 @@ on every push to `main` and every pull request that changes them.
 
 Use the app while parked, or let a passenger use it. Requests that change the car's state (such as
 clearing fault codes) are refused by the library unless explicitly enabled; the app asks before
-clearing codes.
+clearing codes, and before it sends a command from the Console that changes something or may.
 
 ## Privacy
 
@@ -120,7 +124,8 @@ Recorded trips stay on your computer until you save or delete them: in `%LOCALAP
 `~/Library/Application Support/Car Scanner/trips` on macOS and `~/.local/share/car-scanner/trips` on Linux. They don't
 contain the VIN.
 
-The VIN is personal data in the EU, so redact it when you share logs, screenshots or trip files.
+The VIN is personal data in the EU, so redact it when you share logs, screenshots, trip files or what you copied from
+the Console: the reply to `0902` is the VIN.
 
 ## Code signing policy
 
