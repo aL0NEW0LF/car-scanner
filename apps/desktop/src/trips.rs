@@ -2,7 +2,9 @@
 //! scanner does the recording, see `scanner/recording.rs`.
 
 mod csv;
+mod reader;
 mod recorder;
+mod series;
 mod store;
 
 use std::io;
@@ -15,7 +17,9 @@ use gpui_kit::{ActivityGuard, Result, Task};
 use crate::codes::Notice;
 use crate::live::LiveValue;
 use crate::silence::Silence;
+pub use reader::{TripDetails, TripValue, read};
 pub use recorder::TripRecorder;
+pub use series::TripSample;
 pub use store::{TripStore, TripSummary, save_copy};
 
 /// How long the car may be silent before a trip ends by itself. Most cars keep the OBD port powered
@@ -115,6 +119,14 @@ pub fn write_failed(error: &io::Error, rows: usize) -> Notice {
     Notice::bad("The recording stopped", text)
 }
 
+pub fn not_readable(error: &io::Error) -> Notice {
+    let text = match error.kind() {
+        io::ErrorKind::InvalidData => "This file isn't a trip.".into(),
+        _ => sentence(error),
+    };
+    Notice::bad("The trip can't be shown", text)
+}
+
 pub fn exported(to: &Path) -> Notice {
     Notice::good("Trip saved", to.display().to_string())
 }
@@ -185,7 +197,7 @@ mod tests {
     use std::io;
     use std::time::Duration;
 
-    use super::{Ended, clock, count, ended, file_size, sentence};
+    use super::{Ended, clock, count, ended, file_size, not_readable, sentence};
 
     #[test]
     fn sizes_and_times() {
@@ -211,9 +223,11 @@ mod tests {
     }
 
     #[test]
-    fn says_why_a_file_cannot_be_written() {
+    fn says_what_is_wrong_with_a_file() {
         let full = io::Error::from(io::ErrorKind::StorageFull);
         assert_eq!(sentence(&full), "There is no space left on the disk.");
+        let other = io::Error::from(io::ErrorKind::InvalidData);
+        assert_eq!(not_readable(&other).text, "This file isn't a trip.");
         #[cfg(windows)]
         assert!(sentence(&io::Error::from_raw_os_error(32)).contains("Close it there"));
     }

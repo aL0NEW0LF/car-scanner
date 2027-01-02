@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use crate::live::{HISTORY, Sample};
+use crate::trips::TripSample;
 
 /// The labels of an axis, evenly spaced.
 #[derive(Debug, Clone, PartialEq)]
@@ -109,6 +110,66 @@ pub fn lines(samples: &[Sample], now: Instant, window: Duration) -> Vec<&[Sample
     lines
 }
 
+/// The time between the labels of an axis that starts at 0 and is `duration` long: a step that reads
+/// well on a clock, for at most `most_labels` besides the one at 0.
+pub fn time_step(duration: Duration, most_labels: u32) -> Duration {
+    const MINUTE: u64 = 60;
+    const HOUR: u64 = 60 * MINUTE;
+    const DAY: u64 = 24 * HOUR;
+    let steps = [
+        [1, 2, 5, 10, 15, 30],
+        [1, 2, 5, 10, 15, 30].map(|minutes| minutes * MINUTE),
+        [1, 2, 3, 6, 12, 24].map(|hours| hours * HOUR),
+    ];
+    let shortest = duration / most_labels.max(1);
+    steps
+        .into_iter()
+        .flatten()
+        .map(Duration::from_secs)
+        .find(|step| *step >= shortest)
+        .unwrap_or_else(|| Duration::from_secs(shortest.as_secs().div_ceil(DAY) * DAY))
+}
+
+/// The reading to show at `time`: the closest one of the line that is there. Beside the `lines`, in a
+/// gap, only one within `reach`.
+pub fn sample_at(lines: &[Vec<TripSample>], time: Duration, reach: Duration) -> Option<TripSample> {
+    let distance = |sample: &&TripSample| sample.at.abs_diff(time);
+    // The first line that isn't over yet, and the one before.
+    let next = lines.partition_point(|line| line.last().is_none_or(|last| last.at < time));
+    let line = lines.get(next);
+    if let Some(line) = line.filter(|line| line[0].at <= time) {
+        let after = line.partition_point(|sample| sample.at < time);
+        return line[after.saturating_sub(1)..=after]
+            .iter()
+            .min_by_key(distance)
+            .copied();
+    }
+    let before = next.checked_sub(1).and_then(|i| lines[i].last());
+    let after = line.and_then(|line| line.first());
+    let closest = before.into_iter().chain(after).min_by_key(distance)?;
+    (closest.at.abs_diff(time) <= reach).then_some(*closest)
+}
+
+/// How many decimals to write `values` of one kind with: as many as they have, up to 3. More come from a
+/// calculation and mean nothing: then it goes by their size.
+pub fn decimals_of(values: impl Iterator<Item = f64> + Clone) -> usize {
+    (0..=3)
+        .find(|decimals| {
+            values.clone().all(|value| {
+                let scaled = value * 10f64.powi(*decimals);
+                (scaled - scaled.round()).abs() < 1e-6
+            })
+        })
+        .map_or_else(
+            || match values.map(f64::abs).fold(0., f64::max) {
+                100.0.. => 0,
+                1.0.. => 1,
+                _ => 2,
+            },
+            |decimals| decimals as usize,
+        )
+}
+
 /// The lowest, the average and the highest value of `lines`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Summary {
@@ -133,8 +194,9 @@ impl Summary {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{Summary, Ticks, lines, window};
+    use super::{Summary, Ticks, decimals_of, lines, sample_at, time_step, window};
     use crate::live::{HISTORY, Sample};
+    use crate::trips::TripSample;
 
     fn labels(min: f64, max: f64) -> Vec<String> {
         let ticks = Ticks::covering(min, max, 4);
@@ -201,5 +263,52 @@ mod tests {
     fn nothing_was_read_yet() {
         assert!(lines(&[], Instant::now(), Duration::from_secs(1)).is_empty());
         assert_eq!(Summary::of(&[]), None);
+    }
+
+    #[test]
+    fn the_steps_of_a_time_axis_read_well_on_a_clock() {
+        let step = |seconds, labels| time_step(Duration::from_secs(seconds), labels).as_secs();
+        assert_eq!(step(1, 4), 1);
+        assert_eq!(step(60, 4), 15);
+        assert_eq!(step(18 * 60, 4), 5 * 60);
+        assert_eq!(step(10 * 3600, 4), 3 * 3600);
+        assert_eq!(step(10 * 3600, 0), 12 * 3600, "no room");
+        assert_eq!(step(10 * 24 * 3600, 4), 3 * 24 * 3600, "days");
+    }
+
+    #[test]
+    fn finds_the_reading_there_but_not_across_a_gap() {
+        let sample = |second: u64| TripSample {
+            at: Duration::from_secs(second),
+            value: second as f64,
+        };
+        let lines = [vec![sample(0), sample(10)], vec![sample(60)]];
+        let found = |millis| {
+            let time = Duration::from_millis(millis);
+            sample_at(&lines, time, Duration::from_secs(1)).map(|sample| sample.value)
+        };
+        assert_eq!(found(0), Some(0.));
+        assert_eq!(found(4000), Some(0.));
+        assert_eq!(found(6000), Some(10.));
+        assert_eq!(found(10_900), Some(10.));
+        assert_eq!(found(30_000), None);
+        assert_eq!(found(59_500), Some(60.), "a single reading");
+        assert_eq!(found(60_000), Some(60.));
+        assert_eq!(found(61_500), None);
+        assert_eq!(sample_at(&[], Duration::ZERO, Duration::from_secs(1)), None);
+    }
+
+    #[test]
+    fn numbers_have_the_decimals_of_the_file() {
+        let decimals = |values: &[f64]| decimals_of(values.iter().copied());
+        assert_eq!(decimals(&[90., 1342., -5.]), 0);
+        assert_eq!(decimals(&[12.5, 3000.]), 1);
+        assert_eq!(decimals(&[0.35, 1., 0.4]), 2);
+        assert_eq!(decimals(&[0.987]), 3);
+        assert_eq!(decimals(&[]), 0);
+        // Of a calculation.
+        assert_eq!(decimals(&[218.0 / 1.6, 0.1234567]), 0);
+        assert_eq!(decimals(&[-35.418_27, 2.]), 1);
+        assert_eq!(decimals(&[0.621_371]), 2);
     }
 }
