@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use crate::live::{HISTORY, Sample};
 use crate::trips::TripSample;
+use crate::units::Conversion;
 
 /// The labels of an axis, evenly spaced.
 #[derive(Debug, Clone, PartialEq)]
@@ -179,6 +180,14 @@ pub struct Summary {
 }
 
 impl Summary {
+    pub fn converted(self, conversion: Conversion) -> Self {
+        Self {
+            min: conversion.value(self.min),
+            average: conversion.value(self.average),
+            max: conversion.value(self.max),
+        }
+    }
+
     pub fn of(lines: &[&[Sample]]) -> Option<Self> {
         let values = || lines.iter().flat_map(|line| line.iter()).map(|s| s.value);
         let count = values().count();

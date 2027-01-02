@@ -3,6 +3,8 @@
 
 use obdii::{MonitorTest, MonitorTestStatus, MonitorTests};
 
+use crate::units::Units;
+
 /// How near to a limit counts as close: this part of the room between the limits, or of the only
 /// limit.
 const CLOSE: f64 = 0.10;
@@ -165,31 +167,35 @@ pub fn measured(test: &MonitorTest) -> String {
 }
 
 /// "0.745 V", or that it hasn't run.
-pub fn value(test: &MonitorTest) -> String {
+pub fn value(test: &MonitorTest, units: Units) -> String {
     if test.status() == MonitorTestStatus::NotRun {
         return "Not run yet".into();
     }
-    with_unit(&test.value_text(), test)
+    with_unit(&test.value_text(), test, units)
 }
 
 /// What the car allows: "At least 0.600 V", "At most 50", "Allowed: 2 – 30 Ω". `None` if the test
 /// hasn't run.
-pub fn limits(test: &MonitorTest) -> Option<String> {
+pub fn limits(test: &MonitorTest, units: Units) -> Option<String> {
     match test.status() {
         MonitorTestStatus::NotRun => return None,
         MonitorTestStatus::NoLimits => return Some("No usable limits".into()),
         _ => {}
     }
     Some(match (test.min_text(), test.max_text()) {
-        (Some(min), Some(max)) => format!("Allowed: {min} – {}", with_unit(&max, test)),
-        (Some(min), None) => format!("At least {}", with_unit(&min, test)),
-        (None, Some(max)) => format!("At most {}", with_unit(&max, test)),
+        (Some(min), Some(max)) => {
+            let (min, _) = units.show(&min, test.unit());
+            format!("Allowed: {min} – {}", with_unit(&max, test, units))
+        }
+        (Some(min), None) => format!("At least {}", with_unit(&min, test, units)),
+        (None, Some(max)) => format!("At most {}", with_unit(&max, test, units)),
         (None, None) => return None,
     })
 }
 
-fn with_unit(text: &str, test: &MonitorTest) -> String {
-    format!("{text} {}", test.unit()).trim_end().to_owned()
+fn with_unit(text: &str, test: &MonitorTest, units: Units) -> String {
+    let (text, unit) = units.show(text, test.unit());
+    format!("{text} {unit}").trim_end().to_owned()
 }
 
 /// The systems that couldn't be read.
@@ -209,6 +215,8 @@ pub fn unread(ids: &[u8]) -> String {
 mod tests {
     use obdii::simulator::{DemoScenario, SimulatedElm327, SimulatedTime};
     use obdii::{MonitorTest, blocking};
+
+    use crate::units::{TemperatureUnit, Units};
 
     use super::{Groups, is_close_to_limit, limits, measured, unread, value};
 
@@ -349,7 +357,11 @@ mod tests {
         let maker = Maker::new();
         let text = |value_, min, max, scaling| {
             let test = maker.test(value_, min, max, scaling);
-            (value(&test), limits(&test).unwrap_or_default())
+            let units = Units::DEFAULT;
+            (
+                value(&test, units),
+                limits(&test, units).unwrap_or_default(),
+            )
         };
         let texts = |value: &str, limits: &str| (value.to_owned(), limits.to_owned());
         assert_eq!(
@@ -364,5 +376,13 @@ mod tests {
             text(1300, 600, 1600, CELSIUS),
             texts("90.0 °C", "Allowed: 20.0 – 120.0 °C")
         );
+
+        let units = Units {
+            temperature: TemperatureUnit::Fahrenheit,
+            ..Units::DEFAULT
+        };
+        let hot = maker.test(1300, 600, 1600, CELSIUS);
+        assert_eq!(value(&hot, units), "194.0 °F");
+        assert_eq!(limits(&hot, units).unwrap(), "Allowed: 68.0 – 248.0 °F");
     }
 }

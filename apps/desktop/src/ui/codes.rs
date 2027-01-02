@@ -23,6 +23,7 @@ use crate::codes::texts::{self, CodeList, Verdict};
 use crate::codes::{FaultCodes, Report, Work};
 use crate::monitor_tests::{self, DetailedTests, Groups};
 use crate::scanner::Scanner;
+use crate::settings::Settings;
 
 const INTRO: &str = "The standard fault codes and self-tests of the car's emissions-related computers: the engine and, \
                      on some cars, the gearbox.";
@@ -439,7 +440,7 @@ fn verdict_row(
 
 /// The system and what was measured, and at the right the value with its limits.
 fn test_row(groups: &Groups, test: &MonitorTest, cx: &App) -> Div {
-    let muted = cx.theme().muted_foreground;
+    let (muted, units) = (cx.theme().muted_foreground, Settings::of(cx).units);
     let small = |text: String| div().text_xs().text_color(muted).child(text);
     let raw = (!test.is_scaling_known()).then(|| small("Raw number, unit unknown".into()));
     h_flex()
@@ -462,8 +463,8 @@ fn test_row(groups: &Groups, test: &MonitorTest, cx: &App) -> Div {
                 .items_end()
                 .text_right()
                 .gap_0p5()
-                .child(monitor_tests::value(test))
-                .children(monitor_tests::limits(test).map(small))
+                .child(monitor_tests::value(test, units))
+                .children(monitor_tests::limits(test, units).map(small))
                 .children(raw),
         )
 }
@@ -558,8 +559,10 @@ fn grid(rows: impl IntoIterator<Item = (SharedString, AnyElement)>, cx: &App) ->
 
 fn freeze_frame(frame: Option<&FreezeFrame>, cx: &App) -> AnyElement {
     let text = texts::freeze_frame(frame);
+    let units = Settings::of(cx).units;
     let values = text.values.iter().map(|value| {
-        let shown = format!("{} {}", value.text, value.unit);
+        let (number, unit) = units.show(&value.text, value.unit);
+        let shown = format!("{number} {unit}");
         (
             value.name.into(),
             shown.trim_end().to_owned().into_any_element(),
@@ -612,7 +615,9 @@ fn readiness(readiness: Option<&Readiness>, report: &Report, cx: &App) -> AnyEle
             (name, status.into_any_element())
         })
         .collect();
-    let notes = readiness.map(texts::readiness_notes).unwrap_or_default();
+    let distance = Settings::of(cx).units.distance;
+    let notes = readiness.map(|readiness| texts::readiness_notes(readiness, distance));
+    let notes = notes.unwrap_or_default();
     let notes = (!notes.is_empty()).then(|| {
         v_flex()
             .px_4()

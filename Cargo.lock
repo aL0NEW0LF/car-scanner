@@ -916,6 +916,7 @@ dependencies = [
  "embed-resource",
  "gpui-kit",
  "obdii",
+ "serde_json",
  "tempfile",
 ]
 

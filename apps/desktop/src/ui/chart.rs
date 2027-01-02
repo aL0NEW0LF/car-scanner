@@ -8,13 +8,14 @@ use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Background, Bounds, DispatchPhase, Div, FontFeatures, HitboxBehavior, Hsla,
-    MouseExitEvent, MouseMoveEvent, PathBuilder, Pixels, Point, TestSupportExt as _, Window,
-    canvas, div, fill, linear_color_stop, linear_gradient, point, px, relative, size,
+    MouseExitEvent, MouseMoveEvent, PathBuilder, Pixels, Point, SharedString, TestSupportExt as _,
+    Window, canvas, div, fill, linear_color_stop, linear_gradient, point, px, relative, size,
 };
 
 use crate::chart_math::{Summary, Ticks, lines, sample_at, time_step, window};
 use crate::live::Sample;
 use crate::trips::{TripValue, clock};
+use crate::units::Units;
 
 /// The time that a small chart shows.
 const SPARKLINE: Duration = Duration::from_secs(30);
@@ -55,7 +56,7 @@ pub fn sparkline(samples: Vec<Sample>, now: Instant, color: Hsla) -> impl IntoEl
     .size_full()
 }
 
-/// The course of a value with its axes.
+/// The course of a value with its axes. The numbers are in the unit that they are shown in.
 pub fn history_chart(
     samples: Vec<Sample>,
     now: Instant,
@@ -155,6 +156,10 @@ pub fn chart_header(
                     .child(format!("{number:.decimals$}")),
             )
     };
+    let spoken = summary.map(|summary| {
+        let Summary { min, average, max } = summary;
+        format!("{unit}: min {min:.decimals$}, average {average:.decimals$}, max {max:.decimals$}")
+    });
     let facts = summary.map(|summary| {
         [
             fact("Min", summary.min),
@@ -175,6 +180,9 @@ pub fn chart_header(
         .child(div().text_sm().font_medium().child(title))
         .child(
             h_flex()
+                .id(SharedString::from(format!("numbers of {name}")))
+                .test_support()
+                .when_some(spoken, |numbers, spoken| numbers.aria_label(spoken))
                 .gap_4()
                 .text_xs()
                 .children(facts.into_iter().flatten()),
@@ -197,6 +205,8 @@ pub struct TripChart<'a> {
     pub index: usize,
     pub value: &'a TripValue,
     pub summary: Summary,
+    /// Those that the numbers are shown in; `value` and `summary` are as in the file.
+    pub units: Units,
     /// That of the trip.
     pub duration: Duration,
     pub pointed: Option<Pointed>,
@@ -213,11 +223,14 @@ pub fn trip_chart<F: Fn(Option<Pointed>, &mut App) + Clone + 'static>(
         index,
         value,
         summary,
+        units,
         duration,
         pointed,
         width,
     } = chart;
     let theme = cx.theme();
+    let conversion = units.conversion(&value.unit);
+    let summary = summary.converted(conversion);
     let ticks = Ticks::covering(summary.min, summary.max, 4);
     // A single reading has no duration.
     let duration = duration.max(Duration::from_secs(1));
@@ -250,8 +263,10 @@ pub fn trip_chart<F: Fn(Option<Pointed>, &mut App) + Clone + 'static>(
     });
     let reading = found.map(|(sample, at)| {
         let text = sample.map_or("No reading".into(), |sample| {
-            let number = format!("{:.*}", value.decimals, sample.value);
-            format!("{number} {}", value.unit).trim_end().to_owned()
+            let decimals = conversion.decimals(value.decimals);
+            let number = format!("{:.decimals$}", conversion.value(sample.value));
+            let unit = units.symbol(&value.unit);
+            format!("{number} {unit}").trim_end().to_owned()
         });
         let position = position(at);
         let label = h_flex()
@@ -311,7 +326,7 @@ pub fn trip_chart<F: Fn(Option<Pointed>, &mut App) + Clone + 'static>(
             let place = |at: Duration, value: f64| {
                 point(
                     bounds.left() + bounds.size.width * position(at),
-                    bounds.bottom() - bounds.size.height * ticks.position(value),
+                    bounds.bottom() - bounds.size.height * ticks.position(conversion.value(value)),
                 )
             };
             let dot = |center: Point<Pixels>, radius: Pixels| {

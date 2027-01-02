@@ -4,8 +4,10 @@
 
 use std::borrow::Cow;
 
-use gpui_kit::App;
-use gpui_kit::component::{Theme, ThemeRegistry};
+use gpui_kit::component::{Theme, ThemeMode, ThemeRegistry};
+use gpui_kit::{App, Window, WindowAppearance};
+
+use crate::settings::{Settings, ThemeChoice};
 
 const THEMES: &str = include_str!("../assets/themes/car-scanner.json");
 const LIGHT: &str = "Car Scanner Light";
@@ -17,7 +19,7 @@ const FONTS: [&[u8]; 3] = [
     include_bytes!("../assets/fonts/inter/Inter-SemiBold.ttf"),
 ];
 
-/// Call it once, after `gpui_kit::init`. The system decides between light and dark.
+/// Call it once, after `gpui_kit::init` and once the settings are there.
 pub fn init(cx: &mut App) {
     let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
     cx.text_system()
@@ -34,15 +36,38 @@ pub fn init(cx: &mut App) {
         theme.light_theme = light;
         theme.dark_theme = dark;
     });
-    Theme::sync_system_appearance(None, cx);
+    apply(None, cx);
+}
+
+/// Shows the colours that the user chose: after they chose, and at the start.
+pub fn apply(window: Option<&mut Window>, cx: &mut App) {
+    let (mode, frame) = match Settings::of(cx).theme {
+        ThemeChoice::System => {
+            cx.set_window_appearance(None);
+            return Theme::sync_system_appearance(window, cx);
+        }
+        ThemeChoice::Light => (ThemeMode::Light, WindowAppearance::Light),
+        ThemeChoice::Dark => (ThemeMode::Dark, WindowAppearance::Dark),
+    };
+    // What macOS draws around the window.
+    cx.set_window_appearance(Some(frame));
+    Theme::change(mode, window, cx);
+}
+
+/// The system changed between light and dark.
+pub fn system_changed(window: &mut Window, cx: &mut App) {
+    if Settings::of(cx).theme == ThemeChoice::System {
+        Theme::sync_system_appearance(Some(window), cx);
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use gpui_kit::TestAppContext;
     use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
+    use gpui_kit::{AppContext as _, Empty, TestAppContext};
 
     use super::{DARK, LIGHT};
+    use crate::settings::{Settings, ThemeChoice};
 
     #[gpui_kit::test]
     fn both_themes_are_used(cx: &mut TestAppContext) {
@@ -59,5 +84,42 @@ mod tests {
             assert_eq!(cx.theme().theme_name().as_ref(), LIGHT);
             assert!(cx.theme().background.l > 0.98);
         });
+    }
+
+    #[gpui_kit::test]
+    fn the_user_decides_or_the_system(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            super::init(cx);
+            let of_system = cx.theme().is_dark();
+            for (choice, is_dark) in [
+                (ThemeChoice::Dark, true),
+                (ThemeChoice::Light, false),
+                (ThemeChoice::System, of_system),
+            ] {
+                Settings::change(cx, |settings| settings.theme = choice);
+                super::apply(None, cx);
+                assert_eq!(cx.theme().is_dark(), is_dark, "{choice:?}");
+            }
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_change_of_the_system_counts_only_if_it_decides(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            super::init(cx);
+        });
+        let window = cx.add_window(|_, _| Empty);
+        cx.update_window(window.into(), |_, window, cx| {
+            // The system of the tests is light.
+            for (choice, is_dark) in [(ThemeChoice::Dark, true), (ThemeChoice::System, false)] {
+                Settings::change(cx, |settings| settings.theme = choice);
+                Theme::change(ThemeMode::Dark, None, cx);
+                super::system_changed(window, cx);
+                assert_eq!(cx.theme().is_dark(), is_dark, "{choice:?}");
+            }
+        })
+        .unwrap();
     }
 }

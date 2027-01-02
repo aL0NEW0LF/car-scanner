@@ -10,11 +10,13 @@ use gpui_kit::{
 };
 
 use super::chart::{chart_header, history_chart, sparkline, tabular};
+use super::choose_values::values_bar;
 use super::parts::{Tone, card, column, icon, nothing_here, notice};
 use super::recording::recording_bar;
 use crate::chart_math::{Summary, lines, window};
 use crate::live::{LiveValue, Sample};
 use crate::scanner::{Car, Connection, Scanner};
+use crate::settings::Settings;
 
 pub const MAX_WIDTH: Pixels = px(1152.);
 /// Tiles get narrower than this only if there is no room for two.
@@ -80,8 +82,10 @@ impl LivePage {
         let theme = cx.theme();
         let (muted, hover, ring) = (theme.muted_foreground, theme.accent, theme.ring);
         let reading = car.live.reading(value);
-        let text = reading.map_or("—", |reading| &reading.text).to_owned();
-        let unit = reading.map_or("", |_| value.unit());
+        let units = Settings::of(cx).units;
+        let (text, unit) = reading.map_or(("—".into(), ""), |reading| {
+            units.show(&reading.text, value.unit())
+        });
         let color = if selected { theme.primary } else { muted };
         card(cx)
             .id(value.name())
@@ -147,15 +151,20 @@ impl LivePage {
 /// The large chart, with the numbers of what it shows.
 fn chart(car: &Car, value: LiveValue, cx: &App) -> impl IntoElement {
     let now = cx.background_executor().now();
-    let samples: Vec<Sample> = car.live.history(value);
+    let units = Settings::of(cx).units;
+    let conversion = units.conversion(value.unit());
+    let mut samples: Vec<Sample> = car.live.history(value);
+    for sample in &mut samples {
+        sample.value = conversion.value(sample.value);
+    }
     let summary = Summary::of(&lines(&samples, now, window(&samples, now)));
-    let decimals = decimals(car, value);
+    let decimals = conversion.decimals(decimals(car, value));
     card(cx)
         .p_4()
         .gap_4()
         .child(chart_header(
             value.name(),
-            value.unit(),
+            units.symbol(value.unit()),
             summary,
             decimals,
             cx,
@@ -163,7 +172,7 @@ fn chart(car: &Car, value: LiveValue, cx: &App) -> impl IntoElement {
         .child(history_chart(samples, now, CHART_HEIGHT, cx))
 }
 
-/// As many decimals as the value is shown with.
+/// As many decimals as the car's value has.
 fn decimals(car: &Car, value: LiveValue) -> usize {
     let text = car.live.reading(value).map_or("", |reading| &reading.text);
     text.split_once('.')
@@ -183,7 +192,7 @@ impl Render for LivePage {
         let Some(car) = self.scanner.read(cx).shown_car() else {
             return self.not_connected(cx);
         };
-        let Some(first) = car.values.first() else {
+        if car.values.is_empty() {
             return nothing_here(
                 icon(IconName::Gauge),
                 "No live values",
@@ -191,10 +200,11 @@ impl Render for LivePage {
                 div(),
                 cx,
             );
-        };
-        // The one that was picked can be missing in another car.
-        let selected = self.selected.filter(|value| car.values.contains(value));
-        let selected = selected.unwrap_or(*first);
+        }
+        let shown = Settings::of(cx).shown(&car.values);
+        // The one that was picked can be hidden now, or missing in another car.
+        let selected = self.selected.filter(|value| shown.contains(value));
+        let selected = selected.or(shown.first().copied());
         let silent = car.is_silent.then(|| {
             notice(
                 Tone::Warning,
@@ -204,10 +214,9 @@ impl Render for LivePage {
                 cx,
             )
         });
-        let tiles = car
-            .values
+        let tiles = shown
             .iter()
-            .map(|value| self.tile(car, *value, *value == selected, cx));
+            .map(|value| self.tile(car, *value, Some(*value) == selected, cx));
         div()
             .size_full()
             .overflow_y_scrollbar()
@@ -216,7 +225,8 @@ impl Render for LivePage {
                     .gap_4()
                     .children(silent)
                     .children(recording_bar(&self.scanner, cx))
-                    .child(chart(car, selected, cx))
+                    .children(selected.map(|value| chart(car, value, cx)))
+                    .child(values_bar(&self.scanner, car, cx))
                     .child(
                         div()
                             .grid()

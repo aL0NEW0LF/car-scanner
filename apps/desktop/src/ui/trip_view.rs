@@ -12,7 +12,9 @@ use super::chart::{Pointed, TripChart, chart_header, trip_chart};
 use super::live;
 use super::parts::{Section, card, column, fact, icon, nothing_here};
 use crate::codes::Notice;
+use crate::settings::Settings;
 use crate::trips::{self, TripDetails, TripSummary, TripValue};
+use crate::units::Units;
 
 const HINT: &str = "Point at a chart to see what every value was at that moment. Where a line stops, there was no \
                     reading.";
@@ -81,7 +83,7 @@ impl TripView {
 
     fn header(&self, cx: &Context<Self>) -> impl IntoElement {
         let about = match &self.content {
-            Content::Trip(trip) if trip.rows > 0 => Some(about(trip)),
+            Content::Trip(trip) if trip.rows > 0 => Some(about(trip, Settings::of(cx).units)),
             _ => None,
         };
         h_flex()
@@ -116,6 +118,7 @@ impl TripView {
     fn values(&self, trip: &TripDetails, cx: &Context<Self>) -> Vec<AnyElement> {
         // What is beside a chart: the edges of the page and those of its card.
         let chart_width = self.width.min(live::MAX_WIDTH) - px(48. + 34.);
+        let units = Settings::of(cx).units;
         let values = trip.values.iter().enumerate();
         let charts = values.filter_map(|(index, value)| {
             let summary = value.summary?;
@@ -127,6 +130,7 @@ impl TripView {
                 index,
                 value,
                 summary,
+                units,
                 duration: trip.duration,
                 pointed: self.pointed,
                 width: chart_width,
@@ -138,7 +142,14 @@ impl TripView {
                     .text_color(cx.theme().muted_foreground)
                     .child(format!("Also recorded, as text: {}", texts(value)))
             });
-            let header = chart_header(&value.name, &value.unit, Some(summary), value.decimals, cx);
+            let conversion = units.conversion(&value.unit);
+            let header = chart_header(
+                &value.name,
+                units.symbol(&value.unit),
+                Some(summary.converted(conversion)),
+                conversion.decimals(value.decimals),
+                cx,
+            );
             let card = card(cx).p_4().gap_4().child(header).child(chart);
             Some(card.children(texts).into_any_element())
         });
@@ -157,14 +168,21 @@ impl TripView {
 }
 
 /// "12:34 · 2510 rows · about 8.4 km, estimated from the vehicle speed".
-fn about(trip: &TripDetails) -> String {
+fn about(trip: &TripDetails, units: Units) -> String {
+    let (conversion, unit) = (units.conversion("km"), units.symbol("km"));
+    let distance = trip.km.map(|km| conversion.value(km));
     // Not "0.0 km" for a car that stood.
-    let km = trip.km.filter(|km| *km >= 0.05).map(|km| {
-        let decimals = if km < 99.95 { 1 } else { 0 };
-        format!("about {km:.decimals$} km, estimated from the vehicle speed")
+    let distance = distance.filter(|distance| *distance >= 0.05);
+    let distance = distance.map(|distance| {
+        let decimals = if distance < 99.95 { 1 } else { 0 };
+        format!("about {distance:.decimals$} {unit}, estimated from the vehicle speed")
     });
     let facts = [trips::clock(trip.duration), trips::count(trip.rows)];
-    facts.into_iter().chain(km).collect::<Vec<_>>().join(" · ")
+    facts
+        .into_iter()
+        .chain(distance)
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 fn texts(value: &TripValue) -> String {
@@ -231,17 +249,20 @@ mod tests {
 
     use super::about;
     use crate::trips::TripDetails;
+    use crate::units::{DistanceUnit, Units};
 
     #[test]
     fn sums_up_a_trip() {
-        let about = |km| {
-            about(&TripDetails {
+        let about_in = |units, km| {
+            let trip = TripDetails {
                 duration: Duration::from_secs(754),
                 rows: 2510,
                 km,
                 values: Vec::new(),
-            })
+            };
+            about(&trip, units)
         };
+        let about = |km| about_in(Units::DEFAULT, km);
         let estimated = "estimated from the vehicle speed";
         assert_eq!(about(None), "12:34 · 2510 rows");
         assert_eq!(about(Some(0.04)), "12:34 · 2510 rows");
@@ -252,6 +273,14 @@ mod tests {
         assert_eq!(
             about(Some(99.96)),
             format!("12:34 · 2510 rows · about 100 km, {estimated}")
+        );
+        let miles = Units {
+            distance: DistanceUnit::Miles,
+            ..Units::DEFAULT
+        };
+        assert_eq!(
+            about_in(miles, Some(99.96)),
+            format!("12:34 · 2510 rows · about 62.1 mi, {estimated}")
         );
     }
 }

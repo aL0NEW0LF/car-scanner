@@ -57,6 +57,18 @@ impl LiveValue {
         values
     }
 
+    /// What it is called in the file with the settings.
+    pub fn key(self) -> String {
+        match self {
+            Self::Pid(pid) => format!("{pid:02X}"),
+            Self::Battery => "battery".into(),
+        }
+    }
+
+    pub fn of_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|value| value.key() == key)
+    }
+
     pub fn pid(self) -> Option<u8> {
         match self {
             Self::Pid(pid) => Some(pid),
@@ -173,6 +185,11 @@ impl LiveData {
         self.readings.clear();
     }
 
+    /// The others aren't asked for any more, as with [`pause`](Self::pause) for all.
+    pub fn keep_only(&mut self, values: &[LiveValue]) {
+        self.readings.retain(|value, _| values.contains(value));
+    }
+
     pub fn reading(&self, value: LiveValue) -> Option<&Reading> {
         self.readings.get(&value)?.as_ref()
     }
@@ -262,6 +279,22 @@ mod tests {
         assert!(!live.is_missing(SPEED));
         live.record(SPEED, reading(11.0), start + Duration::from_secs(30));
         assert!(live.history(SPEED)[1].after_gap);
+    }
+
+    #[test]
+    fn a_value_that_is_not_read_for_a_while_leaves_a_gap() {
+        let start = Instant::now();
+        let mut live = LiveData::default();
+        for value in [SPEED, LiveValue::Battery] {
+            live.record(value, reading(10.0), start);
+        }
+        live.keep_only(&[LiveValue::Battery]);
+        assert_eq!(live.reading(SPEED), None);
+        for value in [SPEED, LiveValue::Battery] {
+            live.record(value, reading(11.0), start + Duration::from_secs(1));
+        }
+        assert!(live.history(SPEED)[1].after_gap);
+        assert!(!live.history(LiveValue::Battery)[1].after_gap);
     }
 
     #[test]
