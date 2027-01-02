@@ -127,20 +127,27 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
 - `src/scanner.rs`: `Scanner`, the only state and the only one that talks to the adapter, like Android's `CarScanner`;
   pages observe it. Dropping a task is how a connection attempt or the polling ends. It polls only while the
   Live values page is open. Its client has `allow_writes`, for clearing the fault codes only: **anything else that
-  changes the car needs a question of its own first.**
+  changes the car needs a question of its own first.** When the connection drops, it opens the same adapter again with a
+  new client and the whole handshake (`AdapterLink.kt`). Meanwhile the connection is `Reconnecting`: `car()` is the car
+  that can be asked for something, `shown_car()` also the one that the app tries to get back to. What is true of one car
+  only must be dropped in `reconnected` if it is another one. What the adapter is isn't asked again.
+- `src/reconnect.rs` (when it tries again, and what it says meanwhile) and `src/known_car.rs` (`KnownCar.kt`: whether it is
+  the same car, which is only denied on proof) are pure and unit-tested. The VIN stays in memory.
 - `src/codes.rs` (`DtcActions.kt`) reads and clears the fault codes, `src/codes/texts.rs` has what the page says about
   them (`MissingAnswers.kt`, `FreezeFrameValues.kt`, `DtcScreen.kt`); tests go through the scanner. The question whether
   to clear is `FaultCodes::asking`, in the scanner and not in the dialog, which only follows it: it ends with the
   connection, and `clear_codes` without it sends nothing. The Enter key doesn't answer it. What is known about a clear
   is kept in `Work::Clearing`, so that whatever ends the connection can say it. The codes stay after the connection, and
   for the next one only if the VIN is the same.
-- `src/fake_link.rs` (tests only): a simulated car whose replies get lost, or whose connection drops at a given command.
+- `src/fake_link.rs` (tests only): an adapter in a simulated car whose replies get lost, or whose connection drops at a
+  given command. `Faults::connect` puts it in the place of `Adapter::open`, for reconnections too.
 - `src/adapter.rs` (which adapters, and opening them), `src/failure.rs` (why it failed, in the user's words; the texts are
   those of Android's `FailureReasons.kt`), `src/live.rs` (which values, readings, two minutes of history; the order is
   that of Android's `DASHBOARD_PIDS`), `src/chart_math.rs`: pure and unit-tested.
 - `src/ui/mod.rs`: `Workspace`, the sidebar and the header, which is the title bar too. What is at its right must leave
   room for the window buttons in the smallest window (560 x 420). A control in it needs a parent with `occlude()`, or
   Windows drags the window instead of clicking it; clicks in headless tests and posted ones don't show that.
+  `notices()` is what stands above every page: that the app reconnects, and that the car may be another one.
 - The app speaks English only for now.
 
 The time comes from `cx.background_executor().now()`, not `Instant::now()`, so that tests can move it on. Demo adapters
