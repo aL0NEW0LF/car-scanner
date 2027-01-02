@@ -8,6 +8,7 @@ use std::time::Duration;
 use gpui_kit::BackgroundExecutor;
 use obdii::{FreezeFrame, MissingReason, ObdClient, ObdError, Readiness, TroubleCodes};
 
+use crate::console::CommandClear;
 use crate::failure::{car_may_be_asleep, reason};
 use crate::monitor_tests::DetailedTests;
 use texts::missing_reasons;
@@ -32,6 +33,8 @@ pub struct FaultCodes {
     /// The user is asked whether to clear the codes. Only the connection that it was asked on may
     /// clear them.
     pub asking: bool,
+    /// A command typed on the Console cleared them during `work`, which may have read them before.
+    cleared_meanwhile: Option<CommandClear>,
     /// The VIN of the car that all this is about, if it is known. Never shown or saved.
     pub vin: Option<String>,
 }
@@ -95,6 +98,7 @@ impl Ending {
 impl FaultCodes {
     /// The connection is gone, and with it the question and whatever was going on.
     pub fn connection_ended(&mut self, how: Ending) {
+        self.cleared_meanwhile = None;
         let asked = std::mem::take(&mut self.asking);
         self.tests.ended(match how {
             Ending::Lost => "The connection was lost before all results were read.",
@@ -122,6 +126,50 @@ impl FaultCodes {
             }
             _ => {}
         }
+    }
+
+    /// What the user asked for has ended, and it is known what came of it.
+    pub fn work_done(&mut self) {
+        self.work = None;
+        if let Some(clear) = self.cleared_meanwhile.take() {
+            self.forget(clear);
+        }
+    }
+
+    /// A command typed on the Console cleared the codes, or may have.
+    pub fn cleared_by_command(&mut self, clear: CommandClear) {
+        self.tests.forget(clear.is_confirmed);
+        self.forget(clear);
+        if self.work.is_some() {
+            self.cleared_meanwhile = Some(clear);
+        }
+    }
+
+    /// Codes read before `clear` are no longer shown.
+    fn forget(&mut self, clear: CommandClear) {
+        if self.report.take().is_none() {
+            return;
+        }
+        // A module's 14 was maybe for the engine too, maybe not.
+        self.notice = Some(if !clear.cleared_obd_codes() {
+            Notice::bad(
+                "The fault codes may have been cleared",
+                "A command sent from the Console may have done it, so those read before are no longer shown. Leave \
+                 the ignition ON and click Read to see.",
+            )
+        } else if clear.is_everywhere {
+            Notice::bad(
+                CLEARED,
+                "That was done from the Console, so those read before are no longer shown. Leave the ignition ON and \
+                 click Read to see what the car reports now.",
+            )
+        } else {
+            Notice::bad(
+                CLEARED,
+                "That was done from the Console, but not all of the car's computers confirmed it. Those read before \
+                 are no longer shown. Leave the ignition ON and click Read to see what is left.",
+            )
+        });
     }
 
     /// `keep`: whether the codes read before can stay. They mustn't under a message after which they

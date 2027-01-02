@@ -115,7 +115,7 @@ What differs on purpose:
 
 ## Layout (app)
 
-The pages so far are Connection, Live values, Fault codes and Trips. The look is T3 Code's (github.com/pingdotgg/t3code), made with the
+The pages so far are Connection, Live values, Fault codes, Trips and Console. The look is T3 Code's (github.com/pingdotgg/t3code), made with the
 components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs` before new markup.
 
 - `src/main.rs`: DPI setup, then application and window only.
@@ -126,8 +126,8 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
 - `src/assets.rs`: the icons. One that isn't in the kit's default set must be listed there, or it stays invisible.
 - `src/scanner.rs`: `Scanner`, the only state and the only one that talks to the adapter, like Android's `CarScanner`;
   pages observe it. Dropping a task is how a connection attempt or the polling ends. It polls only while the
-  Live values page is open or a trip is recorded. Its client has `allow_writes`, for clearing the fault codes only: **anything else that
-  changes the car needs a question of its own first.** When the connection drops, it opens the same adapter again with a
+  Live values page is open or a trip is recorded. Its client has `allow_writes`, for clearing the fault codes and for what is typed on the
+  Console: **anything that changes the car needs a question of its own first.** When the connection drops, it opens the same adapter again with a
   new client and the whole handshake (`AdapterLink.kt`). Meanwhile the connection is `Reconnecting`: `car()` is the car
   that can be asked for something, `shown_car()` also the one that the app tries to get back to. What is true of one car
   only must be dropped in `reconnected` if it is another one. What the adapter is isn't asked again.
@@ -142,6 +142,16 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
 - `src/monitor_tests.rs` (`MonitorTestList.kt`, `MonitorTestsReader.kt`): the detailed test results (mode 06) in order and
   in words. They are `FaultCodes::tests`, so what ends the codes ends them too, and **whatever may have cleared the codes
   must `forget` them**. Their read is a task of its own, `Scanner::testing`, which takes dozens of requests.
+- `src/console.rs` (`ConsoleActions.kt`) has what was typed and answered, `src/scanner/console.rs` sends it, and
+  `src/ui/console.rs` is the page. What `is_write` says changes the car, or `is_unknown` can't tell, is only sent once
+  confirmed: the question is `Console::asking`, in the scanner like the one for clearing, and with the same rules. Nothing
+  is sent again by itself. What was said stays after the connection, until the next one that the user makes, or another car.
+- `src/console/settings.rs` (`ConsoleSettings.kt`): the settings typed before (`ATSH7E1`), which say in the question where
+  a request goes. They end with the connection, so the first request after a reconnection is held back. `KINDS` must match
+  `SETTINGS` of the library's `client/target.rs`; a test compares them by what is sent.
+- `src/console/clearing.rs` (`ClearingCommand.kt`): which typed commands clear fault codes, however they are written, and
+  what the reply says about it. After one that worked or may have, `FaultCodes::cleared_by_command` drops what was read
+  before and says why, also for a read that is still going on.
 - `src/trips.rs` and `src/trips/` (`TripCsv.kt`, `CsvReader.kt`, `TripRecorder.kt`, `TripStore.kt`): the files, what is known
   about them and what the page says; `src/scanner/recording.rs` does the recording. **The columns are the Android app's**:
   files are recognised by them, so a change to a name or unit breaks older ones on both sides. Each row is written at once
