@@ -7,6 +7,7 @@ use gpui_kit::{AnyElement, App, Entity, TestSupportExt as _, div};
 
 use super::parts::{card, row, status_dot};
 use crate::scanner::{Connection, Scanner};
+use crate::settings::Settings;
 use crate::trips::{self, Recording};
 
 /// `None` if nothing is recorded and there is nothing to record either.
@@ -28,12 +29,12 @@ pub fn recording_bar(scanner: &Entity<Scanner>, cx: &App) -> Option<AnyElement> 
                 .child(text.flex_1().min_w_0())
         }
         None => {
-            let car = state.shown_car().filter(|car| !car.values.is_empty())?;
-            let count = car.values.len();
-            let values = if count == 1 {
-                "the value".to_owned()
-            } else {
-                format!("all {count} values")
+            let car = state.shown_car()?;
+            let values = match Settings::of(cx).shown(&car.values).len() {
+                0 => return None,
+                1 => "the value shown".to_owned(),
+                count if count == car.values.len() => format!("all {count} values"),
+                count => format!("the {count} values shown"),
             };
             row(
                 "Record a trip",
@@ -49,7 +50,8 @@ pub fn recording_bar(scanner: &Entity<Scanner>, cx: &App) -> Option<AnyElement> 
 
 pub fn record_button(label: &'static str, scanner: &Entity<Scanner>, cx: &App) -> Button {
     let state = scanner.read(cx);
-    let ready = state.car().is_some() && state.trips().starting.is_none();
+    let car = state.car().filter(|_| state.trips().starting.is_none());
+    let ready = car.is_some_and(|car| !Settings::of(cx).shown(&car.values).is_empty());
     button("record-trip", label, scanner, Scanner::start_recording).disabled(!ready)
 }
 

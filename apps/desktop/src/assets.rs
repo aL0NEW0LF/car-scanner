@@ -9,7 +9,16 @@ use gpui_kit::{AssetSource, Result, SharedString};
 // without being listed here stays invisible.
 icon_assets!(
     AppIcons,
-    [ArrowLeft, Engine, Gauge, Plug, Route, SquareTerminal, Trash]
+    [
+        ArrowLeft,
+        Engine,
+        Gauge,
+        Plug,
+        Route,
+        Settings,
+        SquareTerminal,
+        Trash
+    ]
 );
 
 pub struct AppAssets;

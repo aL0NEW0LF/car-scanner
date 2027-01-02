@@ -115,18 +115,27 @@ What differs on purpose:
 
 ## Layout (app)
 
-The pages so far are Connection, Live values, Fault codes, Trips and Console. The look is T3 Code's (github.com/pingdotgg/t3code), made with the
+The pages so far are Connection, Live values, Fault codes, Trips, Console and Settings. The look is T3 Code's (github.com/pingdotgg/t3code), made with the
 components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs` before new markup.
 
 - `src/main.rs`: DPI setup, then application and window only.
 - `src/window.rs`: window options; `enable_per_monitor_dpi()` must run before any window opens.
-- `src/actions.rs`: global key bindings (Ctrl+Q quits, Ctrl+B hides the sidebar). `KeyBinding` doesn't accept `secondary-`.
-- `src/theme.rs`: the font Inter and the themes of `assets/themes/car-scanner.json`; the system decides between light
-  and dark. Take colours from `cx.theme()`, never literal ones.
+- `src/actions.rs`: global key bindings (Ctrl+Q quits, Ctrl+B hides the sidebar, Ctrl+, opens the settings). `KeyBinding` doesn't accept `secondary-`.
+- `src/theme.rs`: the font Inter and the themes of `assets/themes/car-scanner.json`; the user decides between light
+  and dark, or leaves it to the system. Take colours from `cx.theme()`, never literal ones.
 - `src/assets.rs`: the icons. One that isn't in the kit's default set must be listed there, or it stays invisible.
+- `src/settings.rs` (`SettingsPrefs.kt`, `DashboardPrefs.kt`): what the user chose, a GPUI global: read it with
+  `Settings::of(cx)`, change it with `Settings::change`, which writes the file and draws the windows again. The keys in the
+  file (`Choice::key`, `LiveValue::key`) must not change, or users lose what they chose. The values that are hidden are
+  kept, not those shown, so that new ones show. Without `Settings::load` nothing is written: tests must never touch the
+  user's settings. `src/folders.rs` says where the app's files are. The pages are `src/ui/settings.rs` and the dialog
+  `src/ui/choose_values.rs`.
+- `src/units.rs` (`Units.kt`, pure): **everything stays metric inside and in the trip files**, and is converted only when it is
+  shown, with `Settings::of(cx).units`. Use it for any new value with a unit.
 - `src/scanner.rs`: `Scanner`, the only state and the only one that talks to the adapter, like Android's `CarScanner`;
   pages observe it. Dropping a task is how a connection attempt or the polling ends. It polls only while the
-  Live values page is open or a trip is recorded. Its client has `allow_writes`, for clearing the fault codes and for what is typed on the
+  Live values page is open or a trip is recorded, and each round asks `values_to_read` again: those shown on that page,
+  and those that the trip records, which are the ones shown when it started. Its client has `allow_writes`, for clearing the fault codes and for what is typed on the
   Console: **anything that changes the car needs a question of its own first.** When the connection drops, it opens the same adapter again with a
   new client and the whole handshake (`AdapterLink.kt`). Meanwhile the connection is `Reconnecting`: `car()` is the car
   that can be asked for something, `shown_car()` also the one that the app tries to get back to. What is true of one car

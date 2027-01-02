@@ -63,7 +63,7 @@ impl Trips {
 pub struct Recording {
     pub recorder: Arc<Mutex<TripRecorder>>,
     pub path: PathBuf,
-    /// The values that the car had when it started.
+    /// The values that were shown when it started.
     pub columns: Vec<LiveValue>,
     pub started_at: Instant,
     pub rows: usize,

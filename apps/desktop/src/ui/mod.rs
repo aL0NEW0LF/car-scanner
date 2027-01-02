@@ -1,12 +1,14 @@
 //! The window: a sidebar with the pages, and the page beside it.
 
 mod chart;
+mod choose_values;
 mod codes;
 mod connection;
 mod console;
 mod live;
 mod parts;
 mod recording;
+mod settings;
 mod trip_view;
 mod trips;
 
@@ -16,8 +18,8 @@ use gpui_kit::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarMenu, SidebarMenuItem, SidebarToggleButton,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, InteractiveElementExt as _, Sizable as _, StyledExt as _, Theme, TitleBar,
-    h_flex, v_flex,
+    ActiveTheme, Icon, InteractiveElementExt as _, Sizable as _, StyledExt as _, TitleBar, h_flex,
+    v_flex,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -25,8 +27,9 @@ use gpui_kit::{
     Subscription, TestSupportExt as _, Window, WindowControlArea, div, px, relative,
 };
 
-use crate::actions::ToggleSidebar;
+use crate::actions::{OpenSettings, ToggleSidebar};
 use crate::scanner::{CarNotice, Connection, Scanner};
+use crate::theme;
 use codes::CodesPage;
 use connection::ConnectionPage;
 use console::ConsolePage;
@@ -53,15 +56,17 @@ pub enum Page {
     Codes,
     Trips,
     Console,
+    Settings,
 }
 
 impl Page {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Connection,
         Self::Live,
         Self::Codes,
         Self::Trips,
         Self::Console,
+        Self::Settings,
     ];
 
     fn title(self) -> &'static str {
@@ -71,6 +76,7 @@ impl Page {
             Self::Codes => "Fault codes",
             Self::Trips => "Trips",
             Self::Console => "Console",
+            Self::Settings => "Settings",
         }
     }
 
@@ -81,6 +87,7 @@ impl Page {
             Self::Codes => IconName::Engine,
             Self::Trips => IconName::Route,
             Self::Console => IconName::SquareTerminal,
+            Self::Settings => IconName::Settings,
         }
     }
 }
@@ -102,8 +109,12 @@ impl Workspace {
         let scanner = cx.new(|_| Scanner::new());
         let this = cx.weak_entity();
         // For the whole app and not for an element, which would need the focus.
+        let toggle = this.clone();
         App::on_action(cx, move |_: &ToggleSidebar, cx| {
-            let _ = this.update(cx, |this, cx| this.toggle_sidebar(cx));
+            let _ = toggle.update(cx, |this, cx| this.toggle_sidebar(cx));
+        });
+        App::on_action(cx, move |_: &OpenSettings, cx| {
+            let _ = this.update(cx, |this, cx| this.open(Page::Settings, cx));
         });
 
         let open_live = cx.listener(|this, _: &(), _, cx| this.open(Page::Live, cx));
@@ -154,7 +165,7 @@ impl Workspace {
             _subscriptions: [
                 cx.observe(&scanner, |_, _, cx| cx.notify()),
                 cx.observe_window_appearance(window, |_, window, cx| {
-                    Theme::sync_system_appearance(Some(window), cx);
+                    theme::system_changed(window, cx);
                 }),
             ],
             scanner,
@@ -180,7 +191,9 @@ impl Workspace {
         match self.page {
             Page::Live => live::MAX_WIDTH,
             Page::Trips if self.trips.read(cx).shows_trip() => live::MAX_WIDTH,
-            Page::Connection | Page::Codes | Page::Trips | Page::Console => PAGE_WIDTH,
+            Page::Connection | Page::Codes | Page::Trips | Page::Console | Page::Settings => {
+                PAGE_WIDTH
+            }
         }
     }
 
@@ -377,7 +390,7 @@ impl Workspace {
     fn summary(&self, cx: &App) -> Option<String> {
         let car = self.scanner.read(cx).car()?;
         let round = car.round.filter(|_| self.page == Page::Live)?;
-        let count = car.values.len();
+        let count = self.scanner.read(cx).values_to_read(cx).len();
         let values = if count == 1 { "value" } else { "values" };
         Some(format!(
             "{count} {values} every {:.1} s",
@@ -403,6 +416,7 @@ impl Render for Workspace {
             Page::Codes => self.codes.clone().into_any_element(),
             Page::Trips => self.trips.clone().into_any_element(),
             Page::Console => self.console.clone().into_any_element(),
+            Page::Settings => settings::settings_page(cx),
         };
         h_flex()
             .size_full()
@@ -445,6 +459,7 @@ mod tests {
     use std::fs;
     use std::time::Duration;
 
+    use gpui_kit::component::ActiveTheme as _;
     use gpui_kit::test::{TestAppContextExt as _, TestWindowExt as _};
     use gpui_kit::{
         AnyWindowHandle, AppContext as _, Bounds, Entity, InputEvent as _, MouseMoveEvent, Pixels,
@@ -454,7 +469,10 @@ mod tests {
 
     use super::{Page, Workspace};
     use crate::fake_link::{Faults, vin_frames};
+    use crate::live::LiveValue;
     use crate::scanner::Connection;
+    use crate::settings::{Settings, ThemeChoice};
+    use crate::units::{DistanceUnit, PressureUnit, TemperatureUnit, Units};
 
     const SECOND: Duration = Duration::from_secs(1);
 
@@ -780,6 +798,183 @@ mod tests {
             assert_eq!(count(cx), usize::from(how != "delete"), "{how}");
         }
         assert!(shows("record-trip", cx) && shows("nothing-here", cx));
+    }
+
+    fn label(window: AnyWindowHandle, id: &'static str, cx: &mut TestAppContext) -> String {
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find(id).label().unwrap_or_default().to_string()
+        })
+        .unwrap()
+    }
+
+    #[gpui_kit::test]
+    async fn the_settings_apply_at_once(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        let scanner = workspace.read_with(cx, |workspace, _| workspace.scanner.clone());
+        cx.simulate_keystrokes(
+            window,
+            if cfg!(target_os = "macos") {
+                "cmd-,"
+            } else {
+                "ctrl-,"
+            },
+        );
+        workspace.read_with(cx, |workspace, _| {
+            assert_eq!(workspace.page, Page::Settings)
+        });
+        wait_for(window, "psi", cx).await;
+        for (choice, is_dark) in [("dark", true), ("light", false), ("light", false)] {
+            click(window, choice, cx);
+            cx.run_until_parked();
+            cx.update(|cx| assert_eq!(cx.theme().is_dark(), is_dark, "{choice}"));
+        }
+        for unit in ["mi", "°F", "psi"] {
+            click(window, unit, cx);
+            cx.run_until_parked();
+        }
+        cx.update(|cx| {
+            let settings = Settings::of(cx);
+            assert_eq!(settings.theme, ThemeChoice::Light);
+            assert_eq!(settings.units.distance, DistanceUnit::Miles);
+            assert_eq!(settings.units.temperature, TemperatureUnit::Fahrenheit);
+            assert_eq!(settings.units.pressure, PressureUnit::Psi);
+        });
+
+        Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Live, cx));
+        cx.run_until_parked();
+        for (tile, unit) in [
+            ("Vehicle speed", " mph"),
+            ("Coolant temp", " °F"),
+            ("Intake pressure", " psi"),
+            ("Engine speed", " rpm"),
+        ] {
+            let label = label(window, tile, cx);
+            assert!(label.ends_with(unit), "{label}");
+        }
+        // Inside, everything stays metric.
+        let coolant = scanner.read_with(cx, |scanner, _| {
+            let live = &scanner.car().unwrap().live;
+            live.reading(LiveValue::Pid(0x05)).unwrap().number.unwrap()
+        });
+        let shown = format!("Coolant temp: {:.0} °F", coolant * 1.8 + 32.);
+        assert_eq!(label(window, "Coolant temp", cx), shown);
+        // The large chart too.
+        cx.update_window(window, |_, window, cx| window.click("Coolant temp", cx))
+            .unwrap();
+        cx.run_until_parked();
+        let celsius = scanner.read_with(cx, |scanner, _| {
+            let history = scanner.car().unwrap().live.history(LiveValue::Pid(0x05));
+            history
+                .iter()
+                .map(|sample| sample.value)
+                .fold(f64::NAN, f64::max)
+        });
+        let numbers = label(window, "numbers of Coolant temp", cx);
+        let max = format!("max {:.0}", celsius * 1.8 + 32.);
+        assert!(
+            numbers.starts_with("°F: min ") && numbers.ends_with(&max),
+            "{numbers}"
+        );
+
+        // All of it fits into the smallest window.
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Settings, cx));
+        cx.simulate_window_resize(window, size(px(560.), px(420.)));
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            for choice in ["dark", "mi", "°F", "psi"] {
+                let bounds = window.find(choice).bounds();
+                assert!(bounds.right() < px(560.), "{choice}: {bounds:?}");
+            }
+        })
+        .unwrap();
+    }
+
+    #[gpui_kit::test]
+    async fn live_values_are_hidden_and_shown(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        let scanner = workspace.read_with(cx, |workspace, _| workspace.scanner.clone());
+        Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Live, cx));
+        wait_for(window, "choose-values", cx).await;
+        let shows = |id: &'static str, cx: &mut TestAppContext| {
+            cx.update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                window.try_find(id).is_some()
+            })
+            .unwrap()
+        };
+        let choose = async |ids: &[&'static str], cx: &mut TestAppContext| {
+            click(window, "choose-values", cx);
+            wait_for(window, "dialog", cx).await;
+            for id in ids.iter().chain(&["done"]) {
+                click_in_dialog(window, id, cx);
+                cx.run_until_parked();
+            }
+            no_dialog(window, cx).await;
+        };
+        // The large chart is about the one that was clicked, then about the first that is left.
+        click(window, "Coolant temp", cx);
+        choose(&["Engine speed", "Coolant temp"], cx).await;
+        assert!(!shows("Engine speed", cx) && !shows("Coolant temp", cx));
+        assert!(shows("Vehicle speed", cx));
+        cx.executor().advance_clock(SECOND);
+        cx.run_until_parked();
+        workspace.read_with(cx, |workspace, cx| {
+            let summary = workspace.summary(cx).unwrap();
+            assert!(summary.starts_with("16 values every "), "{summary}");
+        });
+
+        choose(&["Coolant temp"], cx).await;
+        assert!(!shows("Engine speed", cx) && shows("Coolant temp", cx));
+
+        // Without any, there is still a way back.
+        cx.update(|cx| {
+            Settings::change(cx, |settings| {
+                for value in LiveValue::ALL {
+                    settings.show(value, false);
+                }
+            });
+        });
+        assert!(!shows("Vehicle speed", cx) && !shows("record-trip", cx));
+        choose(&["show-all"], cx).await;
+        assert!(shows("Engine speed", cx) && shows("record-trip", cx));
+    }
+
+    #[gpui_kit::test]
+    fn a_trip_is_shown_in_the_chosen_units(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        let scanner = workspace.read_with(cx, |workspace, _| workspace.scanner.clone());
+        let folder = scanner.read_with(cx, |scanner, _| scanner.trips().store.folder().to_owned());
+        fs::create_dir_all(&folder).unwrap();
+        let text = "timestamp,elapsed_s,Vehicle speed (km/h),Coolant temp (degC),Boost (bar)\r\n\
+                    now,0.0,50,80,1.0\r\nnow,1.0,100,90,1.2\r\nnow,2.0,120,90,1.2\r\n";
+        fs::write(folder.join("trip_2026-12-17_14-03-22.csv"), text).unwrap();
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Trips, cx));
+        cx.run_until_parked();
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.click(("view-trip", 0_usize), cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        point_at(window, 0, 0.5, cx);
+        let metric = ["100 km/h at 0:01", "90 °C at 0:01", "120 kPa at 0:01"];
+        assert_eq!(readings(window, cx), metric);
+        cx.update(|cx| {
+            Settings::change(cx, |settings| {
+                settings.units = Units {
+                    distance: DistanceUnit::Miles,
+                    temperature: TemperatureUnit::Fahrenheit,
+                    pressure: PressureUnit::Psi,
+                };
+            });
+        });
+        let us = ["62 mph at 0:01", "194 °F at 0:01", "17 psi at 0:01"];
+        assert_eq!(readings(window, cx), us);
+        let numbers = label(window, "numbers of Vehicle speed", cx);
+        assert_eq!(numbers, "mph: min 31, average 56, max 75");
     }
 
     #[gpui_kit::test]

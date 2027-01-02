@@ -11,11 +11,12 @@ rust-version = "1.99"
 publish = false
 
 [dependencies]
-# GPUI brings both anyway.
+# GPUI brings chrono, dirs and serde_json anyway.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "6"
 gpui-kit = "0.9.1"
 obdii = { path = "../../libs/obdii-rust" }
+serde_json = "1"
 
 [build-dependencies]
 # Embeds the Windows version information, see build.rs.

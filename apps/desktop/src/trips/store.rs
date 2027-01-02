@@ -59,18 +59,10 @@ pub struct TripStore {
 }
 
 impl TripStore {
-    /// Where the system wants an app to keep its data.
     #[cfg(not(test))]
     pub fn of_user() -> Self {
-        let name = if cfg!(any(windows, target_os = "macos")) {
-            "Car Scanner"
-        } else {
-            "car-scanner"
-        };
-        // Without such a folder, which is hardly possible, recording says that it can't write.
-        let data = dirs::data_local_dir().unwrap_or_default();
         Self {
-            folder: data.join(name).join("trips"),
+            folder: crate::folders::trips(),
         }
     }
 

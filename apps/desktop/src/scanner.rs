@@ -9,7 +9,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui_kit::{AppContext as _, AsyncApp, Context, SharedString, Task, WeakEntity};
+use gpui_kit::{App, AppContext as _, AsyncApp, Context, SharedString, Task, WeakEntity};
 use obdii::{
     AdapterIdentity, AdapterInfo, ConnectStep, ObdClient, ObdError, ObdOptions, ObdProtocol,
     ObdTransport,
@@ -23,6 +23,7 @@ use crate::known_car::{KnownCar, SameCar, read_vins};
 use crate::live::{LiveData, LiveValue, Reading};
 use crate::monitor_tests::Progress;
 use crate::reconnect;
+use crate::settings::Settings;
 use crate::silence::Silence;
 use crate::trips::{Ended, Trips};
 
@@ -64,7 +65,7 @@ pub struct Car {
     /// The live values that it has.
     pub values: Vec<LiveValue>,
     pub live: LiveData,
-    /// How long it took to read all of them.
+    /// How long it took to read those that are needed.
     pub round: Option<Duration>,
     /// It has answered before, but doesn't any more: the ignition was probably turned off.
     pub is_silent: bool,
@@ -545,13 +546,38 @@ impl Scanner {
         if !self.needs_values() || self.polling.is_some() || car.values.is_empty() {
             return;
         }
-        let (client, values) = (car.client.clone(), car.values.clone());
+        let client = car.client.clone();
         self.polling = Some(cx.spawn(async move |this, cx| {
-            let result = poll(&client, &values, &this, cx).await;
+            let result = poll(&client, &this, cx).await;
             if let Err(ObdError::ConnectionLost { .. }) = result {
                 let _ = this.update(cx, |this, cx| this.connection_lost(cx));
             }
         }));
+    }
+
+    /// Those that the user sees, and those that are recorded, seen or not: the fewer they are, the more
+    /// often each is read.
+    pub fn values_to_read(&self, cx: &App) -> Vec<LiveValue> {
+        let settings = Settings::of(cx);
+        let recording = self.trips.recording.as_ref();
+        let is_needed = |value: &LiveValue| {
+            self.live_visible && settings.is_shown(*value)
+                || recording.is_some_and(|recording| recording.columns.contains(value))
+        };
+        let values = self.car().map_or(&[][..], |car| &car.values);
+        values.iter().copied().filter(is_needed).collect()
+    }
+
+    fn start_round(&mut self, cx: &Context<Self>) -> Vec<LiveValue> {
+        let values = self.values_to_read(cx);
+        if let Some(car) = self.car_mut() {
+            if values.is_empty() {
+                car.stop_reading();
+            } else {
+                car.live.keep_only(&values);
+            }
+        }
+        values
     }
 
     fn show(&mut self, readings: Vec<(LiveValue, Option<Reading>)>, cx: &mut Context<Self>) {
@@ -681,16 +707,24 @@ fn step_text(step: ConnectStep) -> String {
     }
 }
 
-/// Reads `values` again and again. Only ends if the connection is lost, or the scanner is gone.
+/// Reads the values that are needed again and again. Only ends if the connection is lost, or the scanner
+/// is gone.
 async fn poll(
     client: &ObdClient,
-    values: &[LiveValue],
     scanner: &WeakEntity<Scanner>,
     cx: &mut AsyncApp,
 ) -> Result<(), ObdError> {
-    let pids: Vec<u8> = values.iter().filter_map(|value| value.pid()).collect();
     loop {
         let start = cx.background_executor().now();
+        // They can change from one round to the next.
+        let Ok(values) = scanner.update(cx, |this, cx| this.start_round(cx)) else {
+            return Ok(());
+        };
+        if values.is_empty() {
+            cx.background_executor().timer(SHORTEST_ROUND).await;
+            continue;
+        }
+        let pids: Vec<u8> = values.iter().filter_map(|value| value.pid()).collect();
         let mut car_answered = pids.is_empty();
         for group in pids.chunks(VALUES_PER_REQUEST) {
             let answers = match client.read_pids(group).await {
@@ -748,6 +782,7 @@ mod tests {
     use crate::adapter::Adapter;
     use crate::fake_link::{Faults, vin_frames};
     use crate::live::LiveValue;
+    use crate::settings::Settings;
 
     const DEMO: Adapter = Adapter::Demo(DemoScenario::IbizaRunning);
     const ENGINE_SPEED: LiveValue = LiveValue::Pid(0x0C);
@@ -840,6 +875,67 @@ mod tests {
         scanner.read_with(cx, |scanner, _| {
             let history = scanner.car().unwrap().live.history(ENGINE_SPEED);
             assert!(history[read].after_gap);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn hidden_values_are_not_asked_for(cx: &mut TestAppContext) {
+        let (scanner, faults) = connected(cx);
+        let (all, others) = scanner.read_with(cx, |scanner, _| {
+            let all = scanner.car().unwrap().values.clone();
+            (all.clone(), all[2..].to_vec())
+        });
+        let show_only = |values: &[LiveValue], cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                Settings::change(cx, |settings| {
+                    for value in &all {
+                        settings.show(*value, values.contains(value));
+                    }
+                });
+            });
+            let_pass(Duration::from_secs(1), cx);
+        };
+        show_live(&scanner, true, cx);
+        let_pass(Duration::from_secs(1), cx);
+
+        // All but the first two: engine speed and vehicle speed.
+        show_only(&others, cx);
+        let read = samples(&scanner, cx);
+        let_pass(Duration::from_secs(1), cx);
+        assert_eq!(samples(&scanner, cx), read);
+        scanner.read_with(cx, |scanner, cx| {
+            assert_eq!(scanner.values_to_read(cx), others);
+            let live = &scanner.car().unwrap().live;
+            assert_eq!(live.reading(ENGINE_SPEED), None);
+            assert!(others.iter().all(|value| live.reading(*value).is_some()));
+        });
+
+        // One alone, asked for by itself.
+        show_only(&[ENGINE_SPEED], cx);
+        assert!(faults.times_sent("010C") >= 5);
+        scanner.read_with(cx, |scanner, _| {
+            let history = scanner.car().unwrap().live.history(ENGINE_SPEED);
+            assert!(history[read].after_gap);
+        });
+
+        // None: the car is left alone, and isn't called silent.
+        show_only(&[], cx);
+        let (sent, voltages) = (faults.times_sent("010C"), faults.times_sent("ATRV"));
+        faults.fall_asleep();
+        let_pass(SILENCE * 2, cx);
+        assert_eq!(faults.times_sent("010C"), sent);
+        assert_eq!(faults.times_sent("ATRV"), voltages);
+        scanner.read_with(cx, |scanner, _| {
+            let car = scanner.car().unwrap();
+            assert!(!car.is_silent && car.round.is_none());
+        });
+
+        // It goes on by itself.
+        faults.wake_up();
+        show_only(&all, cx);
+        scanner.read_with(cx, |scanner, _| {
+            let live = &scanner.car().unwrap().live;
+            assert!(all.iter().all(|value| live.reading(*value).is_some()));
         });
     }
 

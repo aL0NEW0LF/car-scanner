@@ -10,6 +10,7 @@ use obdii::{
 };
 
 use super::why_missing;
+use crate::units::DistanceUnit;
 
 /// Whose answers are missing and why, as part of a sentence. The computers are named by address, all
 /// that the car tells.
@@ -286,7 +287,7 @@ pub fn verdict(readiness: Option<&Readiness>, status_reported: bool) -> VerdictT
 const NO_SELF_TESTS: &str = "The car reports no self-tests";
 
 /// What else is worth saying about the self-tests, one line each.
-pub fn readiness_notes(readiness: &Readiness) -> Vec<String> {
+pub fn readiness_notes(readiness: &Readiness, distance: DistanceUnit) -> Vec<String> {
     let mut notes = Vec::new();
     // Without the light, the verdict says so.
     if readiness.mil_on && !readiness.missing.is_empty() {
@@ -298,6 +299,7 @@ pub fn readiness_notes(readiness: &Readiness) -> Vec<String> {
     notes.extend(since_clear(
         readiness.km_since_clear,
         readiness.warm_ups_since_clear,
+        distance,
     ));
     if readiness.supported().next().is_none() {
         // The car reports none, which doesn't mean that they aren't fitted.
@@ -313,19 +315,19 @@ pub fn readiness_notes(readiness: &Readiness) -> Vec<String> {
         }
     }
     if readiness.incomplete().next().is_some() {
-        notes.push(
+        notes.push(format!(
             "Monitors reset when codes are cleared or the battery is disconnected. To complete them, start from cold \
-             and drive 20–30 min mixing town driving, a stretch at a steady 80–100 km/h and some idling, then read \
-             again. EVAP often needs a cold start with a part-full tank and can take several days."
-                .into(),
-        );
+             and drive 20–30 min mixing town driving, a stretch at a steady {} and some idling, then read again. EVAP \
+             often needs a cold start with a part-full tank and can take several days.",
+            distance.steady_speed()
+        ));
     }
     notes
 }
 
-fn since_clear(km: Option<u16>, warm_ups: Option<u8>) -> Option<String> {
+fn since_clear(km: Option<u16>, warm_ups: Option<u8>, distance: DistanceUnit) -> Option<String> {
     let or_more = |is_highest: bool| if is_highest { " or more" } else { "" };
-    let km = km.map(|km| format!("{km} km{}", or_more(km == u16::MAX)));
+    let km = km.map(|km| format!("{}{}", distance.text(km), or_more(km == u16::MAX)));
     let warm_ups = warm_ups.map(|count| {
         let unit = if count == 1 { "warm-up" } else { "warm-ups" };
         format!("{count} {unit}{}", or_more(count == u8::MAX))
@@ -339,5 +341,28 @@ pub fn monitor_name(name: &'static str) -> &'static str {
     match name {
         "A/C refrigerant" => "Particulate filter (GPF) or A/C refrigerant",
         name => name,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::since_clear;
+    use crate::units::DistanceUnit::{Kilometers, Miles};
+
+    #[test]
+    fn says_how_far_the_car_was_driven_since_the_codes_were_cleared() {
+        let text = |km, warm_ups, unit| since_clear(km, warm_ups, unit).unwrap();
+        let start = "Since codes were last cleared:";
+        assert_eq!(
+            text(Some(1873), Some(1), Kilometers),
+            format!("{start} 1873 km · 1 warm-up.")
+        );
+        assert_eq!(text(Some(1873), None, Miles), format!("{start} 1164 mi."));
+        // The car can't count any further.
+        assert_eq!(
+            text(Some(u16::MAX), Some(u8::MAX), Miles),
+            format!("{start} 40722 mi or more · 255 warm-ups or more.")
+        );
+        assert_eq!(since_clear(None, None, Miles), None);
     }
 }

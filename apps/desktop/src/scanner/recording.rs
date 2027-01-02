@@ -8,21 +8,23 @@ use gpui_kit::{AppContext as _, Context};
 
 use super::{Connection, Scanner};
 use crate::codes::Notice;
+use crate::settings::Settings;
 use crate::silence::Silence;
 use crate::trips::{self, Ended, Recording, SILENCE_LIMIT, TripSummary};
 
 impl Scanner {
-    /// Records the live values that the car has, whatever page is open, until the user stops it, the
+    /// Records the live values that aren't hidden now, whatever page is open, until the user stops it, the
     /// car stays silent or the connection is gone for good.
     pub fn start_recording(&mut self, cx: &mut Context<Self>) {
         if self.trips.recording.is_some() || self.trips.starting.is_some() {
             return;
         }
         let Some(car) = self.car() else { return };
-        if car.values.is_empty() {
+        let columns = Settings::of(cx).shown(&car.values);
+        if columns.is_empty() {
             return;
         }
-        let (columns, store) = (car.values.clone(), self.trips.store.clone());
+        let store = self.trips.store.clone();
         self.trips.notice = None;
         cx.notify();
         let created = cx.background_spawn(async move {
@@ -212,6 +214,8 @@ mod tests {
     use super::super::VALUES_PER_REQUEST;
     use super::Scanner;
     use crate::fake_link::{Faults, vin_frames};
+    use crate::live::LiveValue;
+    use crate::settings::Settings;
     use crate::trips::SILENCE_LIMIT;
 
     const SECOND: Duration = Duration::from_secs(1);
@@ -329,10 +333,54 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn records_what_is_shown_when_it_starts(cx: &mut TestAppContext) {
+        let (scanner, _) = connected(cx);
+        let show = |value, shown, cx: &mut TestAppContext| {
+            cx.update(|cx| Settings::change(cx, |settings| settings.show(value, shown)));
+        };
+        show(LiveValue::VEHICLE_SPEED, false, cx);
+        start(&scanner, cx);
+        let_pass(SECOND, cx);
+        // What the user wants to see now makes no difference, on the page with the values or not.
+        show(LiveValue::VEHICLE_SPEED, true, cx);
+        show(LiveValue::Battery, false, cx);
+        let_pass(SECOND, cx);
+        scanner.update(cx, |scanner, cx| scanner.set_live_visible(true, cx));
+        let_pass(SECOND, cx);
+        stop(&scanner, cx);
+
+        let (path, rows) = only_trip(&scanner, cx);
+        assert!(rows > 20, "{rows}");
+        let lines = lines(&path);
+        let names = lines[0].join(",");
+        assert!(!names.contains("Vehicle speed"), "{names}");
+        for line in &lines {
+            assert_eq!(line.len(), 2 + 17);
+            assert!(line.iter().all(|field| !field.is_empty()), "{line:?}");
+        }
+    }
+
+    #[gpui_kit::test]
     fn no_trip_without_a_car_or_without_a_value(cx: &mut TestAppContext) {
         let scanner = cx.new(|_| Scanner::new());
         start(&scanner, cx);
         assert!(!is_recording(&scanner, cx));
+
+        let hide = |hidden: bool, cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                Settings::change(cx, |settings| {
+                    for value in LiveValue::ALL {
+                        settings.show(value, !hidden);
+                    }
+                });
+            });
+        };
+        hide(true, cx);
+        Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
+        start(&scanner, cx);
+        assert!(!is_recording(&scanner, cx), "all values are hidden");
+        scanner.update(cx, Scanner::disconnect);
+        hide(false, cx);
 
         let faults = Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
         faults.fall_asleep();
