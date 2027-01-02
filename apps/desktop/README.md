@@ -27,7 +27,7 @@ What it does so far:
   A connection that drops comes back by itself: the app tries again for two minutes, and says so if the adapter
   is in another car afterwards.
 - **Live values**: the standard values that the car has, each with a small chart, and a large chart of one of
-  them with its minimum, average and maximum.
+  them with its minimum, average and maximum. Hide those that you don't need: the others then refresh faster.
 - **Fault codes**: stored, pending and permanent codes with what they mean, the engine conditions saved with a
   fault (freeze frame), and whether the car is ready for an emissions inspection. If one of the car's computers
   doesn't answer, it says so instead of "No codes". Clearing asks for confirmation first, then reads the codes
@@ -36,7 +36,7 @@ What it does so far:
 - **Detailed test results** (mode 06), on the same page: what the car last measured in its self-tests, next to its own
   limits. Results outside the limits, or close to one, come first: a weak part can show there before there is a fault
   code.
-- **Trips**: records the live values while you drive, whatever page is open, and keeps the computer from falling asleep
+- **Trips**: records the live values that are shown while you drive, whatever page is open, and keeps the computer from falling asleep
   meanwhile. Each trip is a CSV file with the same columns as those of the Android app, which you can save where you
   want. A trip goes on after a lost connection comes back, and ends by itself once the car hasn't answered for five
   minutes. Each row is written at once, so closing the app, or a crash, loses at most the last one.
@@ -48,7 +48,10 @@ What it does so far:
   command goes. Commands that would break the connection, such as `ATZ`, are refused. The up arrow brings back what you
   sent before, and a button copies everything.
 
-It follows the light or dark mode of your system. Ctrl+B (Cmd+B on macOS) hides the sidebar.
+- **Settings**: kilometres or miles, °C or °F, and kPa, bar or psi, in the whole app except on the Console. Trip files
+  stay metric, so that every tool can read them. The app is light or dark, or as your system is.
+
+Ctrl+B (Cmd+B on macOS) hides the sidebar, and Ctrl+, (Cmd+,) opens the settings.
 
 Planned, following the Android app:
 
@@ -123,6 +126,9 @@ can be turned off in the settings. Everything else stays between the app and you
 Recorded trips stay on your computer until you save or delete them: in `%LOCALAPPDATA%\Car Scanner\trips` on Windows,
 `~/Library/Application Support/Car Scanner/trips` on macOS and `~/.local/share/car-scanner/trips` on Linux. They don't
 contain the VIN.
+
+Your settings are in a small file, `settings.json`: in `%LOCALAPPDATA%\Car Scanner` on Windows, `~/Library/Application
+Support/Car Scanner` on macOS and `~/.config/car-scanner` on Linux.
 
 The VIN is personal data in the EU, so redact it when you share logs, screenshots, trip files or what you copied from
 the Console: the reply to `0902` is the VIN.
