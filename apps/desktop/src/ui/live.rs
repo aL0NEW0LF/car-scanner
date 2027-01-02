@@ -13,9 +13,9 @@ use super::chart::{history_chart, sparkline, tabular};
 use super::parts::{Tone, card, column, icon, nothing_here, notice};
 use crate::chart_math::{Summary, lines, window};
 use crate::live::{LiveValue, Sample};
-use crate::scanner::{Car, Scanner};
+use crate::scanner::{Car, Connection, Scanner};
 
-const MAX_WIDTH: Pixels = px(1152.);
+pub const MAX_WIDTH: Pixels = px(1152.);
 /// Tiles get narrower than this only if there is no room for two.
 const TILE_WIDTH: Pixels = px(190.);
 const CHART_HEIGHT: Pixels = px(180.);
@@ -53,10 +53,19 @@ impl LivePage {
     }
 
     fn not_connected(&self, cx: &Context<Self>) -> AnyElement {
+        let (title, text) = match self.scanner.read(cx).connection() {
+            // The user may have been here when the app gave up.
+            Connection::Failed { message, .. } => ("Not connected", message.clone()),
+            _ => (
+                "No car to read from",
+                "Connect to an adapter first, or to a simulated car to see what this page looks like."
+                    .into(),
+            ),
+        };
         nothing_here(
             icon(IconName::Gauge),
-            "No car to read from",
-            "Connect to an adapter first, or to a simulated car to see what this page looks like.",
+            title,
+            text,
             Button::new("choose-adapter")
                 .primary()
                 .small()
@@ -64,7 +73,6 @@ impl LivePage {
                 .on_click(cx.listener(|this, _, window, cx| (this.open_connection)(window, cx))),
             cx,
         )
-        .into_any_element()
     }
 
     fn tile(&self, car: &Car, value: LiveValue, selected: bool, cx: &Context<Self>) -> AnyElement {
@@ -198,7 +206,7 @@ fn columns(page_width: Pixels) -> u16 {
 impl Render for LivePage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let cx = &*cx;
-        let Some(car) = self.scanner.read(cx).car() else {
+        let Some(car) = self.scanner.read(cx).shown_car() else {
             return self.not_connected(cx);
         };
         let Some(first) = car.values.first() else {
@@ -208,8 +216,7 @@ impl Render for LivePage {
                 "The car is connected, but it has none of the values that this page can show.",
                 div(),
                 cx,
-            )
-            .into_any_element();
+            );
         };
         // The one that was picked can be missing in another car.
         let selected = self.selected.filter(|value| car.values.contains(value));

@@ -7,24 +7,26 @@ mod live;
 mod parts;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarMenu, SidebarMenuItem, SidebarToggleButton,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, InteractiveElementExt as _, StyledExt as _, Theme, TitleBar, h_flex,
+    ActiveTheme, Icon, InteractiveElementExt as _, Sizable as _, StyledExt as _, Theme, TitleBar,
+    h_flex, v_flex,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Context, Div, Entity, MouseButton, MouseMoveEvent, Pixels, SharedString, Stateful,
-    Subscription, TestSupportExt as _, Window, WindowControlArea, div, px,
+    Subscription, TestSupportExt as _, Window, WindowControlArea, div, px, relative,
 };
 
 use crate::actions::ToggleSidebar;
-use crate::scanner::{Connection, Scanner};
+use crate::scanner::{CarNotice, Connection, Scanner};
 use codes::CodesPage;
 use connection::ConnectionPage;
 use live::LivePage;
-use parts::status_dot;
+use parts::{PAGE_WIDTH, Tone, notice, status_dot};
 
 const SIDEBAR_WIDTH: Pixels = px(240.);
 const HEADER_HEIGHT: Pixels = px(44.);
@@ -61,6 +63,14 @@ impl Page {
             Self::Connection => IconName::Plug,
             Self::Live => IconName::Gauge,
             Self::Codes => IconName::Engine,
+        }
+    }
+
+    /// The widest that it gets.
+    fn width(self) -> Pixels {
+        match self {
+            Self::Live => live::MAX_WIDTH,
+            Self::Connection | Self::Codes => PAGE_WIDTH,
         }
     }
 }
@@ -177,6 +187,7 @@ impl Workspace {
                 (theme.warning, "The car doesn't answer".into())
             }
             Connection::Connected(car) => (theme.success, car.adapter.name().into()),
+            Connection::Reconnecting { .. } => (theme.warning, "Reconnecting…".into()),
             Connection::Failed { .. } => (theme.danger, "Not connected".into()),
         };
         let hover = theme.sidebar_accent.opacity(0.8);
@@ -233,6 +244,69 @@ impl Workspace {
             })
     }
 
+    /// What the user should know on every page, above it: that the app reconnects, and whether it is
+    /// still the same car.
+    fn notices(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let scanner = self.scanner.read(cx);
+        let reconnecting = match scanner.connection() {
+            // The page about the connection says it itself.
+            Connection::Reconnecting { car, step } if self.page != Page::Connection => {
+                let stop = Button::new("stop-reconnecting")
+                    .small()
+                    .label("Stop")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.scanner.update(cx, Scanner::disconnect);
+                    }));
+                let title = format!("Reconnecting to {}", car.adapter.name());
+                let stop = Some(stop.into_any_element());
+                Some(notice(Tone::Busy, title, step.clone(), stop, cx))
+            }
+            _ => None,
+        };
+        let car = scanner.car_notice().map(|car| {
+            let (title, text) = match car {
+                CarNotice::Another => (
+                    "This is another car",
+                    "The adapter was moved while the app reconnected. What was read from the first car isn't shown \
+                     any more.",
+                ),
+                CarNotice::MaybeAnother => (
+                    "This may be another car",
+                    "After the reconnection, the app couldn't tell for sure whether the adapter is still in the same \
+                     car. If it isn't, disconnect and connect again: until then, the results of both cars can be \
+                     mixed.",
+                ),
+            };
+            let ok = Button::new("dismiss-car-notice")
+                .small()
+                .label("OK")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.scanner.update(cx, Scanner::dismiss_car_notice);
+                }));
+            notice(Tone::Warning, title, text, Some(ok.into_any_element()), cx)
+        });
+        if reconnecting.is_none() && car.is_none() {
+            return None;
+        }
+        let notices = v_flex()
+            .id("notices")
+            .test_support()
+            .flex_shrink_0()
+            .w_full()
+            .max_w(self.page.width())
+            // The page must stay usable in the smallest window.
+            .max_h(relative(0.5))
+            .overflow_y_scroll()
+            .mx_auto()
+            .px_6()
+            .pt_2()
+            .pb_1()
+            .gap_2()
+            .children(reconnecting)
+            .children(car);
+        Some(notices)
+    }
+
     /// At the right of the header: how fast the values are read.
     fn summary(&self, cx: &App) -> Option<String> {
         let car = self.scanner.read(cx).car()?;
@@ -275,6 +349,7 @@ impl Render for Workspace {
                     .min_w_0()
                     .h_full()
                     .child(self.header(width, window, cx))
+                    .children(self.notices(cx))
                     .child(div().flex_1().min_h_0().child(page)),
             )
     }
@@ -306,6 +381,8 @@ mod tests {
     use obdii::simulator::DemoScenario;
 
     use super::{Page, Workspace};
+    use crate::fake_link::{Faults, vin_frames};
+    use crate::scanner::Connection;
 
     const SECOND: Duration = Duration::from_secs(1);
 
@@ -455,6 +532,66 @@ mod tests {
                 .update(cx, |scanner, cx| scanner.disconnect(cx));
         });
         no_dialog(window, cx).await;
+    }
+
+    #[gpui_kit::test]
+    async fn a_lost_connection_leaves_the_user_on_the_page(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        let scanner = workspace.read_with(cx, |workspace, _| workspace.scanner.clone());
+        let faults = Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Live, cx));
+        wait_for(window, "Engine speed", cx).await;
+
+        faults.unplug();
+        wait_for(window, "stop-reconnecting", cx).await;
+        let shows = |id: &'static str, cx: &mut TestAppContext| {
+            cx.update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                window.try_find(id).is_some()
+            })
+            .unwrap()
+        };
+        assert!(shows("Engine speed", cx));
+        // The page about the connection has one notice about it, not two.
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Connection, cx));
+        assert!(shows("stop", cx) && !shows("stop-reconnecting", cx));
+
+        // Nothing can be asked meanwhile.
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Codes, cx));
+        wait_for(window, "read-codes", cx).await;
+        click(window, "read-codes", cx);
+        scanner.read_with(cx, |scanner, _| assert!(scanner.codes().work.is_none()));
+
+        // Another car is at the other end now.
+        faults.plug_in();
+        faults.reply("0902", &vin_frames("7E8", "TESTVIN0123456780"));
+        for _ in 0..40 {
+            cx.executor().advance_clock(SECOND / 10);
+            cx.run_until_parked();
+        }
+        wait_for(window, "dismiss-car-notice", cx).await;
+        assert!(!shows("stop-reconnecting", cx));
+        // Even in the smallest window, the page is below the notice.
+        cx.simulate_window_resize(window, size(px(560.), px(420.)));
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let notices = window.find("notices").bounds();
+            let page = window.find("nothing-here").bounds();
+            assert!(notices.size.height <= px(210.), "{notices:?}");
+            assert!(page.top() >= notices.bottom(), "{page:?}");
+        })
+        .unwrap();
+        click(window, "dismiss-car-notice", cx);
+        cx.simulate_window_resize(window, size(px(1024.), px(1400.)));
+        assert!(!shows("dismiss-car-notice", cx));
+
+        faults.unplug();
+        click(window, "read-codes", cx);
+        wait_for(window, "stop-reconnecting", cx).await;
+        click(window, "stop-reconnecting", cx);
+        scanner.read_with(cx, |scanner, _| {
+            assert!(matches!(scanner.connection(), Connection::Disconnected));
+        });
     }
 
     fn click_in_dialog(window: AnyWindowHandle, id: &'static str, cx: &mut TestAppContext) {

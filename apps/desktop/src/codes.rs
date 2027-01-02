@@ -106,7 +106,8 @@ impl FaultCodes {
             _ if asked && how == Ending::Lost => {
                 self.notice = Some(Notice::bad(
                     "The fault codes were not cleared",
-                    "The connection was lost before you confirmed. To clear them, connect again and click Clear codes.",
+                    "The connection was lost before you confirmed. To clear them, click Clear codes once the app is \
+                     connected again.",
                 ));
             }
             _ => {}
@@ -273,6 +274,8 @@ pub async fn read_after(
 }
 
 const CLEARED: &str = "Fault codes cleared";
+/// After a lost connection the app connects again by itself, unless the user stops it.
+const READ_AGAIN: &str = "Once the app is connected again, with the ignition ON, click Read";
 const NOT_KNOWN: &str = "It isn't known whether the codes were cleared";
 
 impl Clear {
@@ -321,7 +324,7 @@ impl Clear {
     fn notice_without_connection(clear: Option<&Self>, how: Ending) -> Notice {
         let how = how.text();
         let read_again = format!(
-            "{} before they could be read again. Connect again with the ignition ON, then click Read.",
+            "{} before they could be read again. {READ_AGAIN}.",
             capitalised(how)
         );
         match clear {
@@ -332,7 +335,7 @@ impl Clear {
             Some(Self::Unconfirmed { .. }) | None => Notice::bad(
                 NOT_KNOWN,
                 format!(
-                    "{} before the car confirmed it. Connect again with the ignition ON, then click Read to see.",
+                    "{} before the car confirmed it. {READ_AGAIN} to see.",
                     capitalised(how)
                 ),
             ),

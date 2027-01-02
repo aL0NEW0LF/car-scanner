@@ -17,7 +17,7 @@ use gpui_kit::{
 };
 use obdii::{Dtc, FreezeFrame, MonitorStatus, Readiness, TroubleCodes};
 
-use super::parts::{Section, Tone, column, icon, nothing_here, notice};
+use super::parts::{PAGE_WIDTH, Section, Tone, column, icon, nothing_here, notice};
 use crate::codes::texts::{self, CodeList, Verdict};
 use crate::codes::{FaultCodes, Report, Work};
 use crate::scanner::Scanner;
@@ -117,9 +117,9 @@ impl CodesPage {
     }
 
     /// Before anything was read.
-    fn nothing_yet(&self, connected: bool, cx: &Context<Self>) -> AnyElement {
-        let page = if connected {
-            let read = self.read_button("Read fault codes", cx);
+    fn nothing_yet(&self, connected: bool, ready: bool, cx: &Context<Self>) -> AnyElement {
+        if connected {
+            let read = self.read_button("Read fault codes", cx).disabled(!ready);
             nothing_here(icon(IconName::Engine), "Nothing read yet", INTRO, read, cx)
         } else {
             nothing_here(
@@ -129,12 +129,13 @@ impl CodesPage {
                 self.connect_button(cx),
                 cx,
             )
-        };
-        page.into_any_element()
+        }
     }
 
-    fn toolbar(&self, connected: bool, codes: &FaultCodes, cx: &Context<Self>) -> Div {
+    /// `ready`: the car can be asked for something, as opposed to while reconnecting.
+    fn toolbar(&self, connected: bool, ready: bool, codes: &FaultCodes, cx: &Context<Self>) -> Div {
         let (work, has_report) = (codes.work.as_ref(), codes.report.is_some());
+        let ready = ready && work.is_none();
         let doing = work.map(|work| match work {
             Work::Reading => "Reading…",
             Work::Clearing(None) => "Clearing…",
@@ -148,12 +149,12 @@ impl CodesPage {
                     Button::new("clear-codes")
                         .small()
                         .label("Clear codes")
-                        .disabled(work.is_some())
+                        .disabled(!ready)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.scanner.update(cx, Scanner::ask_to_clear_codes);
                         })),
                 )
-                .child(self.read_button("Read", cx).disabled(work.is_some()))
+                .child(self.read_button("Read", cx).disabled(!ready))
             })
             .when(!connected, |this| this.child(self.connect_button(cx)));
         h_flex()
@@ -191,9 +192,10 @@ impl Render for CodesPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let cx = &*cx;
         let scanner = self.scanner.read(cx);
-        let (codes, connected) = (scanner.codes(), scanner.car().is_some());
+        let codes = scanner.codes();
+        let (connected, ready) = (scanner.shown_car().is_some(), scanner.car().is_some());
         if codes.report.is_none() && codes.notice.is_none() && codes.work.is_none() {
-            return self.nothing_yet(connected, cx);
+            return self.nothing_yet(connected, ready, cx);
         }
         let told = codes.notice.as_ref().map(|told| {
             let tone = if told.is_good {
@@ -203,13 +205,13 @@ impl Render for CodesPage {
             };
             notice(tone, told.title.clone(), told.text.clone(), None, cx)
         });
-        let toolbar = self.toolbar(connected, codes, cx);
+        let toolbar = self.toolbar(connected, ready, codes, cx);
         let sections = codes.report.as_ref().map(|report| sections(report, cx));
         div()
             .size_full()
             .overflow_y_scrollbar()
             .child(
-                column(px(768.))
+                column(PAGE_WIDTH)
                     .child(toolbar)
                     .children(told)
                     .children(sections.into_iter().flatten()),
