@@ -2,6 +2,7 @@
 //! Android app's `CarScanner`, it is the only one that talks to the adapter.
 
 use std::io;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -14,7 +15,9 @@ use obdii::{
 use crate::adapter::Adapter;
 use crate::codes::{self, Afterwards, Ending, FaultCodes, Work};
 use crate::failure::ConnectError;
+use crate::known_car::{KnownCar, SameCar, read_vins};
 use crate::live::{LiveData, LiveValue, Reading};
+use crate::reconnect;
 
 /// On CAN, this many values share a request. The page is updated after each.
 const VALUES_PER_REQUEST: usize = 6;
@@ -32,7 +35,12 @@ pub enum Connection {
         step: SharedString,
     },
     Connected(Box<Car>),
-    /// It couldn't be made, or it was lost.
+    /// It was lost, and the app tries to get it back. The client of `car` is closed.
+    Reconnecting {
+        car: Box<Car>,
+        step: SharedString,
+    },
+    /// It couldn't be made, or it was lost and didn't come back.
     Failed {
         adapter: Adapter,
         message: SharedString,
@@ -44,8 +52,8 @@ pub struct Car {
     client: Arc<ObdClient>,
     pub adapter: Adapter,
     pub info: AdapterInfo,
-    /// Found out a moment after connecting.
-    pub identity: Option<AdapterIdentity>,
+    known: KnownCar,
+    pub identity: Identity,
     /// The live values that it has.
     pub values: Vec<LiveValue>,
     pub live: LiveData,
@@ -56,13 +64,62 @@ pub struct Car {
     silent_since: Option<Instant>,
 }
 
+impl Car {
+    fn new(adapter: Adapter, client: Arc<ObdClient>, info: AdapterInfo) -> Self {
+        Self {
+            client,
+            adapter,
+            values: LiveValue::of_car(&info),
+            known: KnownCar::new(&info),
+            info,
+            identity: Identity::Asking,
+            live: LiveData::default(),
+            round: None,
+            is_silent: false,
+            silent_since: None,
+        }
+    }
+
+    /// Nobody reads the live values any more.
+    fn stop_reading(&mut self) {
+        self.live.pause();
+        self.round = None;
+        self.is_silent = false;
+        self.silent_since = None;
+    }
+}
+
+/// What the adapter is. It is asked a moment after connecting, and only then: an adapter that drops
+/// the connection over these questions must not get them again.
+pub enum Identity {
+    Asking,
+    Known(AdapterIdentity),
+    Unknown,
+}
+
+/// What the user must know about the car after a reconnection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CarNotice {
+    /// The adapter is in another car now.
+    Another,
+    /// It may be.
+    MaybeAnother,
+}
+
+type Link = io::Result<Box<dyn ObdTransport>>;
+type Opener = Arc<dyn Fn(Adapter) -> Pin<Box<dyn Future<Output = Link> + Send>> + Send + Sync>;
+
 pub struct Scanner {
+    /// [`Adapter::open`], except in tests.
+    open_link: Opener,
     connection: Connection,
+    car_notice: Option<CarNotice>,
     codes: FaultCodes,
     /// Whether someone looks at the live values. Nobody else needs them, and the adapter does one
     /// thing at a time.
     live_visible: bool,
-    /// Dropping a task ends it, wherever it is: the library allows that.
+    // Dropping a task ends it, wherever it is: the library allows that.
+    /// Connecting for the first time, or again.
     connecting: Option<Task<()>>,
     identifying: Option<Task<()>>,
     polling: Option<Task<()>>,
@@ -73,7 +130,9 @@ pub struct Scanner {
 impl Scanner {
     pub fn new() -> Self {
         Self {
+            open_link: Arc::new(|adapter| Box::pin(async move { adapter.open().await })),
             connection: Connection::Disconnected,
+            car_notice: None,
             codes: FaultCodes::default(),
             live_visible: false,
             connecting: None,
@@ -91,11 +150,34 @@ impl Scanner {
         &self.codes
     }
 
+    /// The car that can be asked for something.
     pub fn car(&self) -> Option<&Car> {
         match &self.connection {
             Connection::Connected(car) => Some(car),
             _ => None,
         }
+    }
+
+    /// The car that the pages are about: also while the app tries to get back to it.
+    pub fn shown_car(&self) -> Option<&Car> {
+        match &self.connection {
+            Connection::Connected(car) | Connection::Reconnecting { car, .. } => Some(car),
+            _ => None,
+        }
+    }
+
+    pub fn car_notice(&self) -> Option<CarNotice> {
+        self.car_notice
+    }
+
+    pub fn dismiss_car_notice(&mut self, cx: &mut Context<Self>) {
+        self.car_notice = None;
+        cx.notify();
+    }
+
+    #[cfg(test)]
+    pub fn open_links_with(&mut self, open: Opener) {
+        self.open_link = open;
     }
 
     fn car_mut(&mut self) -> Option<&mut Car> {
@@ -107,38 +189,33 @@ impl Scanner {
 
     /// Connects to `adapter`, unless there is a connection already.
     pub fn connect(&mut self, adapter: Adapter, cx: &mut Context<Self>) {
-        let to_open = adapter.clone();
-        // Looking up the name of a Wi-Fi adapter would block the window.
-        let link = cx.background_spawn(async move { to_open.open().await });
-        self.connect_through(adapter, link, cx);
-    }
-
-    /// [`connect`](Self::connect) through a link that is open already.
-    pub(crate) fn connect_through(
-        &mut self,
-        adapter: Adapter,
-        link: Task<io::Result<Box<dyn ObdTransport>>>,
-        cx: &mut Context<Self>,
-    ) {
-        if matches!(
+        if !matches!(
             self.connection,
-            Connection::Connecting { .. } | Connection::Connected(_)
+            Connection::Disconnected | Connection::Failed { .. }
         ) {
             return;
         }
         self.connection = Connection::Connecting {
             adapter: adapter.clone(),
-            step: "Opening the connection…".into(),
+            step: OPENING.into(),
         };
         cx.notify();
+        let open = self.open_link.clone();
         self.connecting = Some(cx.spawn(async move |this, cx| {
-            let result = shake_hands(link, &this, cx).await;
+            let result = shake_hands(&open, &adapter, cx, |now, cx| {
+                let _ = this.update(cx, |this, cx| {
+                    if let Connection::Connecting { step, .. } = &mut this.connection {
+                        *step = step_text(now).into();
+                        cx.notify();
+                    }
+                });
+            })
+            .await;
             let _ = this.update(cx, |this, cx| match result {
                 Ok((client, info)) => this.connected(client, adapter, info, cx),
                 Err(error) => {
-                    let message = error.message(&adapter).into();
-                    this.connection = Connection::Failed { adapter, message };
-                    cx.notify();
+                    let message = error.message(&adapter);
+                    this.failed(adapter, message, cx);
                 }
             });
         }));
@@ -155,28 +232,17 @@ impl Scanner {
         if info.vin.is_none() || info.vin != self.codes.vin {
             self.codes = FaultCodes::default();
         }
-        self.connection = Connection::Connected(Box::new(Car {
-            client: client.clone(),
-            adapter,
-            values: LiveValue::of_car(&info),
-            info,
-            identity: None,
-            live: LiveData::default(),
-            round: None,
-            is_silent: false,
-            silent_since: None,
-        }));
+        let car = Car::new(adapter, client.clone(), info);
+        self.connection = Connection::Connected(Box::new(car));
         self.identifying = Some(cx.spawn(async move |this, cx| {
             let result = client.identify_adapter().await;
-            let _ = this.update(cx, |this, cx| match result {
-                Err(ObdError::ConnectionLost { .. }) => this.connection_lost(cx),
-                // Nothing depends on it.
-                Err(_) => {}
-                Ok(identity) => {
-                    if let Some(car) = this.car_mut() {
-                        car.identity = Some(identity);
-                        cx.notify();
-                    }
+            let _ = this.update(cx, |this, cx| {
+                if let Err(ObdError::ConnectionLost { .. }) = result {
+                    return this.connection_lost(cx);
+                }
+                if let Some(car) = this.car_mut() {
+                    car.identity = result.map_or(Identity::Unknown, Identity::Known);
+                    cx.notify();
                 }
             });
         }));
@@ -189,22 +255,75 @@ impl Scanner {
         self.close();
         self.codes.connection_ended(Ending::ByUser);
         self.connection = Connection::Disconnected;
+        self.car_notice = None;
         cx.notify();
     }
 
-    fn connection_lost(&mut self, cx: &mut Context<Self>) {
-        let Some(car) = self.car() else { return };
-        let adapter = car.adapter.clone();
-        let message = format!(
-            "The connection to {} was lost. Check that the adapter is plugged in and in range, then connect again.",
-            adapter.name()
-        );
-        self.close();
-        self.codes.connection_ended(Ending::Lost);
+    fn failed(&mut self, adapter: Adapter, message: String, cx: &mut Context<Self>) {
         self.connection = Connection::Failed {
             adapter,
             message: message.into(),
         };
+        self.car_notice = None;
+        cx.notify();
+    }
+
+    /// Tries to get the connection back, for a while.
+    fn connection_lost(&mut self, cx: &mut Context<Self>) {
+        if self.car().is_none() {
+            return;
+        }
+        self.close();
+        self.codes.connection_ended(Ending::Lost);
+        let before = std::mem::replace(&mut self.connection, Connection::Disconnected);
+        let Connection::Connected(mut car) = before else {
+            return;
+        };
+        car.stop_reading();
+        if let Identity::Asking = car.identity {
+            car.identity = Identity::Unknown;
+        }
+        let (adapter, known) = (car.adapter.clone(), car.known.clone());
+        self.connection = Connection::Reconnecting {
+            car,
+            step: SharedString::default(),
+        };
+        cx.notify();
+        let open = self.open_link.clone();
+        self.connecting = Some(cx.spawn(async move |this, cx| {
+            let result = connect_again(&open, &adapter, known, &this, cx).await;
+            let _ = this.update(cx, |this, cx| match result {
+                Ok(found) => this.reconnected(found, cx),
+                Err(message) => this.failed(adapter, message, cx),
+            });
+        }));
+    }
+
+    fn reconnected(&mut self, found: Found, cx: &mut Context<Self>) {
+        let before = std::mem::replace(&mut self.connection, Connection::Disconnected);
+        let Connection::Reconnecting { mut car, .. } = before else {
+            return;
+        };
+        if found.same == SameCar::No {
+            // Nothing that was read from the first car may pass for what this one says.
+            self.codes = FaultCodes::default();
+            let identity = car.identity;
+            *car = Car::new(car.adapter, found.client, found.info);
+            car.identity = identity;
+        } else {
+            car.values = LiveValue::of_car(&found.info);
+            car.client = found.client;
+            car.info = found.info;
+            car.known = found.known;
+        }
+        match found.same {
+            SameCar::No => self.car_notice = Some(CarNotice::Another),
+            SameCar::Unsure => self.car_notice = Some(CarNotice::MaybeAnother),
+            // What was told before is still true.
+            SameCar::Yes => {}
+        }
+        self.connection = Connection::Connected(car);
+        self.poll_if_needed(cx);
         cx.notify();
     }
 
@@ -326,10 +445,7 @@ impl Scanner {
         } else if self.polling.take().is_some()
             && let Some(car) = self.car_mut()
         {
-            car.live.pause();
-            car.round = None;
-            car.is_silent = false;
-            car.silent_since = None;
+            car.stop_reading();
         }
         cx.notify();
     }
@@ -375,36 +491,106 @@ impl Scanner {
     }
 }
 
+const OPENING: &str = "Opening the connection…";
+
+/// Opens a link to the adapter and finds the car. `on_step` is told what it is doing.
 async fn shake_hands(
-    link: Task<io::Result<Box<dyn ObdTransport>>>,
-    scanner: &WeakEntity<Scanner>,
+    open: &Opener,
+    adapter: &Adapter,
     cx: &mut AsyncApp,
+    mut on_step: impl FnMut(ConnectStep, &mut AsyncApp),
 ) -> Result<(Arc<ObdClient>, AdapterInfo), ConnectError> {
+    let (open, adapter) = (open.clone(), adapter.clone());
+    // Looking up the name of a Wi-Fi adapter would block the window.
+    let link = cx.background_spawn(async move { open(adapter).await });
     let transport = link.await.map_err(ConnectError::Link)?;
     // For clearing the fault codes, which is the only write in this app: see `clear_codes`.
     let mut options = ObdOptions::default();
     options.allow_writes = true;
     let client = Arc::new(ObdClient::with_options(transport, options));
     let info = client
-        .connect_with(|now| {
-            let _ = scanner.update(cx, |this, cx| {
-                if let Connection::Connecting { step, .. } = &mut this.connection {
-                    *step = step_text(now);
-                    cx.notify();
-                }
-            });
-        })
+        .connect_with(|now| on_step(now, cx))
         .await
         .map_err(ConnectError::Obd)?;
     Ok((client, info))
 }
 
-fn step_text(step: ConnectStep) -> SharedString {
+/// What a reconnection found.
+struct Found {
+    client: Arc<ObdClient>,
+    info: AdapterInfo,
+    known: KnownCar,
+    same: SameCar,
+}
+
+/// Tries again and again to get back to the car. Returns what to tell the user if it gives up.
+async fn connect_again(
+    open: &Opener,
+    adapter: &Adapter,
+    known: KnownCar,
+    scanner: &WeakEntity<Scanner>,
+    cx: &mut AsyncApp,
+) -> Result<Found, String> {
+    let tell = |text: String, cx: &mut AsyncApp| {
+        let _ = scanner.update(cx, |this, cx| {
+            if let Connection::Reconnecting { step, .. } = &mut this.connection {
+                *step = text.into();
+                cx.notify();
+            }
+        });
+    };
+    let lost_at = cx.background_executor().now();
+    let (mut attempt, mut last_error) = (1, None);
+    loop {
+        let elapsed = cx.background_executor().now().duration_since(lost_at);
+        let Some(delay) = reconnect::delay_before(attempt, elapsed) else {
+            let message = reconnect::gave_up(adapter, attempt - 1, last_error.as_ref());
+            return Err(message);
+        };
+        let waiting = reconnect::waiting(attempt, delay, last_error.as_ref());
+        tell(waiting, cx);
+        cx.background_executor().timer(delay).await;
+
+        tell(format!("Attempt {attempt}: {OPENING}"), cx);
+        let result = shake_hands(open, adapter, cx, |now, cx| {
+            tell(format!("Attempt {attempt}: {}", step_text(now)), cx);
+        });
+        let result = match result.await {
+            Ok((client, info)) => recognise(client, info, known.clone()).await,
+            Err(error) => Err(error),
+        };
+        match result {
+            Ok(found) => return Ok(found),
+            Err(error) => last_error = Some(error),
+        }
+        attempt += 1;
+    }
+}
+
+/// Whether the adapter is still in the car that is `known`.
+async fn recognise(
+    client: Arc<ObdClient>,
+    mut info: AdapterInfo,
+    mut known: KnownCar,
+) -> Result<Found, ConnectError> {
+    let same = known
+        .recognise(&mut info, async || read_vins(&client).await)
+        .await
+        .map_err(ConnectError::Obd)?;
+    Ok(Found {
+        client,
+        info,
+        known,
+        same,
+    })
+}
+
+fn step_text(step: ConnectStep) -> String {
     match step {
         ConnectStep::ResettingAdapter => "Resetting the adapter…".into(),
         ConnectStep::ConfiguringAdapter => "Configuring the adapter…".into(),
         ConnectStep::ContactingCar(ObdProtocol::Auto) => "Searching for the car's protocol…".into(),
-        ConnectStep::ContactingCar(protocol) => format!("Contacting the car ({protocol})…").into(),
+        ConnectStep::ContactingCar(protocol) => format!("Contacting the car ({protocol})…"),
         ConnectStep::ReadingVehicleInfo => "Reading the car's details…".into(),
         _ => "Connecting…".into(),
     }
@@ -460,28 +646,25 @@ async fn poll(
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
-    use std::io;
     use std::rc::Rc;
     use std::time::Duration;
 
-    use gpui_kit::{AppContext as _, Entity, Task, TestAppContext};
+    use gpui_kit::{AppContext as _, Entity, TestAppContext};
     use obdii::simulator::DemoScenario;
 
-    use super::{Connection, SILENCE, Scanner};
+    use super::{CarNotice, Connection, Identity, SILENCE, Scanner};
     use crate::adapter::Adapter;
-    use crate::fake_link::{FakeLink, Faults};
+    use crate::fake_link::{Faults, vin_frames};
     use crate::live::LiveValue;
 
     const DEMO: Adapter = Adapter::Demo(DemoScenario::IbizaRunning);
     const ENGINE_SPEED: LiveValue = LiveValue::Pid(0x0C);
+    /// Only `identify_adapter` sends this.
+    const IDENTITY_QUESTION: &str = "STI";
 
     fn connected(cx: &mut TestAppContext) -> (Entity<Scanner>, Faults) {
-        let (link, faults) = FakeLink::new(DemoScenario::IbizaRunning);
         let scanner = cx.new(|_| Scanner::new());
-        scanner.update(cx, |scanner, cx| {
-            scanner.connect_through(DEMO, Task::ready(Ok(Box::new(link))), cx);
-        });
-        cx.run_until_parked();
+        let faults = Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
         (scanner, faults)
     }
 
@@ -500,7 +683,7 @@ mod tests {
 
     fn samples(scanner: &Entity<Scanner>, cx: &TestAppContext) -> usize {
         scanner.read_with(cx, |scanner, _| {
-            let car = scanner.car().expect("connected");
+            let car = scanner.shown_car().expect("a car");
             car.live.history(ENGINE_SPEED).len()
         })
     }
@@ -534,7 +717,7 @@ mod tests {
         scanner.read_with(cx, |scanner, _| {
             let car = scanner.car().expect("connected");
             assert_eq!(car.values.len(), 18);
-            assert!(car.identity.is_some());
+            assert!(matches!(car.identity, Identity::Known(_)));
         });
     }
 
@@ -593,20 +776,233 @@ mod tests {
         assert!(!is_silent(cx));
     }
 
+    fn is_connected(scanner: &Entity<Scanner>, cx: &TestAppContext) -> bool {
+        scanner.read_with(cx, |scanner, _| scanner.car().is_some())
+    }
+
+    /// What the app says while it reconnects.
+    fn step(scanner: &Entity<Scanner>, cx: &TestAppContext) -> String {
+        scanner.read_with(cx, |scanner, _| match scanner.connection() {
+            Connection::Reconnecting { step, .. } => step.to_string(),
+            _ => panic!("not reconnecting"),
+        })
+    }
+
+    fn read_codes(scanner: &Entity<Scanner>, cx: &mut TestAppContext) {
+        scanner.update(cx, Scanner::read_codes);
+        cx.run_until_parked();
+    }
+
+    /// The connection drops while the live values are read, and comes back.
+    fn drop_and_reconnect(scanner: &Entity<Scanner>, faults: &Faults, cx: &mut TestAppContext) {
+        faults.drop_at("ATRV");
+        let_pass(Duration::from_millis(200), cx);
+        assert_eq!(
+            step(scanner, cx),
+            "Connection lost. Trying again in 1\u{a0}s…"
+        );
+        let_pass(Duration::from_secs(1), cx);
+        assert!(is_connected(scanner, cx));
+    }
+
     #[gpui_kit::test]
-    fn says_when_the_connection_is_lost_and_connects_again(cx: &mut TestAppContext) {
+    fn comes_back_by_itself_and_goes_on(cx: &mut TestAppContext) {
+        let (scanner, faults) = connected(cx);
+        read_codes(&scanner, cx);
+        show_live(&scanner, true, cx);
+        let_pass(Duration::from_secs(1), cx);
+        let read = samples(&scanner, cx);
+        assert!(read > 0);
+        let asked = faults.times_sent(IDENTITY_QUESTION);
+        assert_eq!(asked, 1);
+
+        faults.drop_at("ATRV");
+        let_pass(Duration::from_millis(200), cx);
+        scanner.read_with(cx, |scanner, _| {
+            let car = scanner.shown_car().expect("still on the page");
+            assert!(car.live.reading(ENGINE_SPEED).is_none(), "not current");
+            assert!(car.round.is_none());
+        });
+        let read = samples(&scanner, cx);
+        let_pass(Duration::from_secs(2), cx);
+
+        // The page is still open, so the values come by themselves, after a gap in the chart.
+        assert!(samples(&scanner, cx) > read);
+        scanner.read_with(cx, |scanner, _| {
+            let car = scanner.car().expect("connected");
+            assert!(car.live.history(ENGINE_SPEED)[read].after_gap);
+            assert!(matches!(car.identity, Identity::Known(_)));
+            assert!(scanner.codes().report.is_some(), "it is the same car");
+            assert_eq!(scanner.car_notice(), None);
+        });
+        assert_eq!(faults.times_sent(IDENTITY_QUESTION), asked);
+    }
+
+    #[gpui_kit::test]
+    fn an_adapter_that_cannot_take_the_questions_gets_them_once(cx: &mut TestAppContext) {
+        let scanner = cx.new(|_| Scanner::new());
+        let faults = Faults::default();
+        faults.drop_at(IDENTITY_QUESTION);
+        faults.take_over(&scanner, DemoScenario::IbizaRunning, cx);
+        scanner.update(cx, |scanner, cx| scanner.connect(DEMO, cx));
+        cx.run_until_parked();
+        let_pass(Duration::from_secs(2), cx);
+        assert_eq!(faults.times_sent(IDENTITY_QUESTION), 1);
+        scanner.read_with(cx, |scanner, _| {
+            let car = scanner.car().expect("connected");
+            assert!(matches!(car.identity, Identity::Unknown));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn keeps_trying_until_the_adapter_and_the_car_are_back(cx: &mut TestAppContext) {
         let (scanner, faults) = connected(cx);
         show_live(&scanner, true, cx);
         faults.unplug();
-        let_pass(Duration::from_secs(1), cx);
-        let message = failure(&scanner, cx);
-        assert!(message.contains("was lost"), "{message}");
+        let_pass(Duration::from_millis(1200), cx);
+        assert_eq!(
+            step(&scanner, cx),
+            "Attempt 1 failed: the adapter can't be reached. Trying again in 2\u{a0}s…"
+        );
+        // Another connection would take the adapter away from this one.
+        scanner.update(cx, |scanner, cx| scanner.connect(DEMO, cx));
+        assert!(step(&scanner, cx).contains("2\u{a0}s"));
 
-        // The page is still open, so the values come by themselves.
+        faults.plug_in();
+        faults.stay_silent("UNABLE TO CONNECT");
+        let_pass(Duration::from_secs(2), cx);
+        let text = step(&scanner, cx);
+        assert!(
+            text.starts_with("Attempt 2 failed: the car didn't answer (ignition off?)."),
+            "{text}"
+        );
+
+        faults.wake_up();
+        faults.drop_at("0902");
+        let_pass(Duration::from_secs(4), cx);
+        let text = step(&scanner, cx);
+        assert!(
+            text.starts_with("Attempt 3 failed: the connection dropped again."),
+            "{text}"
+        );
+        let_pass(Duration::from_secs(8), cx);
+        assert!(is_connected(&scanner, cx));
+    }
+
+    #[gpui_kit::test]
+    fn gives_up_when_the_time_is_over(cx: &mut TestAppContext) {
+        let (scanner, faults) = connected(cx);
+        show_live(&scanner, true, cx);
+        faults.unplug();
+        let_pass(Duration::from_secs(110), cx);
+        assert!(step(&scanner, cx).contains("Trying again in 8\u{a0}s"));
+        let_pass(Duration::from_secs(12), cx);
+        let message = failure(&scanner, cx);
+        // After 1, 3, 7 and 15 seconds, then every 8 up to 119.
+        assert!(
+            message.contains(
+                "17 attempts to reconnect failed. Last error: the adapter can't be reached."
+            ),
+            "{message}"
+        );
+        let tried = faults.times_opened();
+        assert_eq!(tried, 1 + 17);
+        faults.plug_in();
+        let_pass(Duration::from_secs(10), cx);
+        assert_eq!(faults.times_opened(), tried);
+
         scanner.update(cx, |scanner, cx| scanner.connect(DEMO, cx));
         cx.run_until_parked();
         let_pass(Duration::from_secs(1), cx);
         assert!(samples(&scanner, cx) > 0);
+    }
+
+    #[gpui_kit::test]
+    fn the_user_can_stop_it(cx: &mut TestAppContext) {
+        let (scanner, faults) = connected(cx);
+        show_live(&scanner, true, cx);
+        faults.drop_at("ATRV");
+        let_pass(Duration::from_millis(200), cx);
+        step(&scanner, cx);
+        scanner.update(cx, Scanner::disconnect);
+        let_pass(Duration::from_secs(5), cx);
+        assert_eq!(faults.times_opened(), 1);
+        scanner.read_with(cx, |scanner, _| {
+            assert!(matches!(scanner.connection(), Connection::Disconnected));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn nothing_of_the_first_car_is_shown_for_another_one(cx: &mut TestAppContext) {
+        let (scanner, faults) = connected(cx);
+        read_codes(&scanner, cx);
+        show_live(&scanner, true, cx);
+        let_pass(Duration::from_secs(3), cx);
+        let read = samples(&scanner, cx);
+
+        faults.reply("0902", &vin_frames("7E8", "TESTVIN0123456780"));
+        drop_and_reconnect(&scanner, &faults, cx);
+        assert!(samples(&scanner, cx) < read);
+        scanner.read_with(cx, |scanner, _| {
+            assert_eq!(scanner.car_notice(), Some(CarNotice::Another));
+            assert!(scanner.codes().report.is_none());
+            let car = scanner.car().unwrap();
+            assert_eq!(car.info.vin.as_deref(), Some("TESTVIN0123456780"));
+            assert!(
+                matches!(car.identity, Identity::Known(_)),
+                "the same adapter"
+            );
+        });
+
+        // It is the known one from now on. What was said about it stays until the user has seen it.
+        read_codes(&scanner, cx);
+        drop_and_reconnect(&scanner, &faults, cx);
+        scanner.read_with(cx, |scanner, _| {
+            assert_eq!(scanner.car_notice(), Some(CarNotice::Another));
+            assert!(scanner.codes().report.is_some());
+        });
+        scanner.update(cx, Scanner::dismiss_car_notice);
+        drop_and_reconnect(&scanner, &faults, cx);
+        scanner.read_with(cx, |scanner, _| assert_eq!(scanner.car_notice(), None));
+    }
+
+    #[gpui_kit::test]
+    fn what_is_found_out_later_about_the_car_counts_too(cx: &mut TestAppContext) {
+        let scanner = cx.new(|_| Scanner::new());
+        let faults = Faults::default();
+        faults.reply("0902", "NO DATA");
+        faults.take_over(&scanner, DemoScenario::IbizaRunning, cx);
+        scanner.update(cx, |scanner, cx| scanner.connect(DEMO, cx));
+        cx.run_until_parked();
+        show_live(&scanner, true, cx);
+        let notice = |cx: &TestAppContext| scanner.read_with(cx, |scanner, _| scanner.car_notice());
+
+        faults.reply("0902", &vin_frames("7E8", "TESTVIN0123456789"));
+        drop_and_reconnect(&scanner, &faults, cx);
+        assert_eq!(notice(cx), None, "its first VIN");
+        faults.reply("0902", &vin_frames("7E8", "TESTVIN0123456780"));
+        drop_and_reconnect(&scanner, &faults, cx);
+        assert_eq!(notice(cx), Some(CarNotice::Another));
+    }
+
+    #[gpui_kit::test]
+    fn says_if_it_may_be_another_car(cx: &mut TestAppContext) {
+        let (scanner, faults) = connected(cx);
+        read_codes(&scanner, cx);
+        show_live(&scanner, true, cx);
+        // Without a VIN and with other values, but not enough for proof.
+        faults.take_over(&scanner, DemoScenario::GearboxFault, cx);
+        faults.reply("0902", "NO DATA");
+        faults.reply("0120", "NO DATA");
+        drop_and_reconnect(&scanner, &faults, cx);
+        scanner.read_with(cx, |scanner, _| {
+            assert_eq!(scanner.car_notice(), Some(CarNotice::MaybeAnother));
+            assert!(scanner.codes().report.is_some());
+            // A lost reply doesn't take the values away.
+            assert_eq!(scanner.car().unwrap().values.len(), 18);
+        });
+        scanner.update(cx, Scanner::disconnect);
+        scanner.read_with(cx, |scanner, _| assert_eq!(scanner.car_notice(), None));
     }
 
     #[gpui_kit::test]
@@ -618,13 +1014,15 @@ mod tests {
         cx.run_until_parked();
         assert!(failure(&scanner, cx).contains("Turn the ignition ON"));
 
+        let faults = Faults::default();
+        faults.unplug();
+        faults.take_over(&scanner, DemoScenario::IbizaRunning, cx);
         scanner.update(cx, |scanner, cx| {
             let adapter = Adapter::Serial {
                 port: "COM99".into(),
                 baud_rate: 38_400,
             };
-            let gone = Err(io::ErrorKind::NotFound.into());
-            scanner.connect_through(adapter, Task::ready(gone), cx);
+            scanner.connect(adapter, cx);
         });
         cx.run_until_parked();
         assert!(failure(&scanner, cx).contains("no port COM99"));

@@ -3,30 +3,21 @@
 
 use std::time::Duration;
 
-use gpui_kit::{AppContext as _, Entity, Task, TestAppContext};
+use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use obdii::PidSpec;
 use obdii::simulator::DemoScenario;
 
 use super::texts::{self, CodeList, Verdict};
 use super::{FaultCodes, Report};
 use crate::adapter::Adapter;
-use crate::fake_link::{FakeLink, Faults};
-use crate::scanner::Scanner;
+use crate::fake_link::Faults;
+use crate::scanner::{Connection, Scanner};
 
 const DEMO: Adapter = Adapter::Demo(DemoScenario::IbizaRunning);
 
-fn connect(scanner: &Entity<Scanner>, car: DemoScenario, cx: &mut TestAppContext) -> Faults {
-    let (link, faults) = FakeLink::new(car);
-    scanner.update(cx, |scanner, cx| {
-        scanner.connect_through(DEMO, Task::ready(Ok(Box::new(link))), cx);
-    });
-    cx.run_until_parked();
-    faults
-}
-
 fn connected(cx: &mut TestAppContext) -> (Entity<Scanner>, Faults) {
     let scanner = cx.new(|_| Scanner::new());
-    let faults = connect(&scanner, DemoScenario::IbizaRunning, cx);
+    let faults = Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
     (scanner, faults)
 }
 
@@ -162,7 +153,7 @@ fn a_light_that_the_gearbox_asks_for_is_on(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_list_with_an_answer_missing_is_not_called_empty(cx: &mut TestAppContext) {
     let scanner = cx.new(|_| Scanner::new());
-    let faults = connect(&scanner, DemoScenario::GearboxFault, cx);
+    let faults = Faults::connect(&scanner, DemoScenario::GearboxFault, cx);
     faults.reply("03", "7E8024300");
     read(&scanner, cx);
     with_report(&scanner, cx, |report| {
@@ -228,8 +219,9 @@ fn the_question_ends_with_its_connection(cx: &mut TestAppContext) {
     );
 
     // A late click is for a question that isn't there any more.
-    scanner.update(cx, |scanner, cx| scanner.set_live_visible(false, cx));
-    let faults = connect(&scanner, DemoScenario::IbizaRunning, cx);
+    faults.plug_in();
+    let_pass(Duration::from_secs(1), cx);
+    scanner.read_with(cx, |scanner, _| assert!(scanner.car().is_some()));
     scanner.update(cx, Scanner::clear_codes);
     cx.run_until_parked();
     assert_eq!(faults.times_sent("04"), 0);
@@ -278,7 +270,7 @@ fn without_a_confirmation_the_car_tells_what_is_left(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn says_which_computer_did_not_confirm_it(cx: &mut TestAppContext) {
     let scanner = cx.new(|_| Scanner::new());
-    let faults = connect(&scanner, DemoScenario::GearboxFault, cx);
+    let faults = Faults::connect(&scanner, DemoScenario::GearboxFault, cx);
     faults.reply("04", "7E80144\r7E9037F0422");
     clear(&scanner, cx);
     let text = told(&scanner, cx);
@@ -353,9 +345,20 @@ fn a_lost_connection_does_not_take_the_outcome_with_it(cx: &mut TestAppContext) 
         }
         faults.drop_at(drops_at);
         clear(&scanner, cx);
-        scanner.read_with(cx, |scanner, _| assert!(scanner.car().is_none()));
+        scanner.read_with(cx, |scanner, _| {
+            assert!(matches!(
+                scanner.connection(),
+                Connection::Reconnecting { .. }
+            ));
+        });
         assert_eq!(stored(&scanner, cx), None);
-        told(&scanner, cx)
+        let text = told(&scanner, cx);
+        // It is still to be told once the app is connected again, and nothing is sent by itself.
+        let_pass(Duration::from_secs(1), cx);
+        scanner.read_with(cx, |scanner, _| assert!(scanner.car().is_some()));
+        assert_eq!(told(&scanner, cx), text);
+        assert_eq!(faults.times_sent("04"), 1);
+        text
     };
     let cleared = "Fault codes cleared: The connection was lost before they could be read again.";
     let unknown = "It isn't known whether the codes were cleared: The connection was lost before the car confirmed it.";
@@ -386,15 +389,14 @@ fn the_codes_stay_for_the_same_car_only(cx: &mut TestAppContext) {
     read(&scanner, cx);
     scanner.update(cx, Scanner::disconnect);
     assert_eq!(stored(&scanner, cx).unwrap().len(), 2);
-    connect(&scanner, DemoScenario::IbizaRunning, cx);
+    Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
     assert_eq!(stored(&scanner, cx).unwrap().len(), 2);
 
     scanner.update(cx, Scanner::disconnect);
-    let (link, faults) = FakeLink::new(DemoScenario::IbizaRunning);
+    let faults = Faults::default();
     faults.reply("0902", "NO DATA");
-    scanner.update(cx, |scanner, cx| {
-        scanner.connect_through(DEMO, Task::ready(Ok(Box::new(link))), cx);
-    });
+    faults.take_over(&scanner, DemoScenario::IbizaRunning, cx);
+    scanner.update(cx, |scanner, cx| scanner.connect(DEMO, cx));
     cx.run_until_parked();
     assert_eq!(stored(&scanner, cx), None, "it may be another car");
 }

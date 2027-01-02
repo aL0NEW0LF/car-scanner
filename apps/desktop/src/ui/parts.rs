@@ -1,9 +1,14 @@
 //! Pieces that the pages share, in the style of T3 Code's settings pages.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme, Icon, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::spinner::Spinner;
+use gpui_kit::component::{ActiveTheme, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Hsla, Pixels, SharedString, div, px};
+use gpui_kit::{AnyElement, App, Div, Hsla, Pixels, SharedString, TestSupportExt as _, div, px};
+
+/// How wide a page with rows gets.
+pub const PAGE_WIDTH: Pixels = px(768.);
 
 /// A page's content: one column in the middle, no wider than `width`.
 pub fn column(width: Pixels) -> Div {
@@ -160,10 +165,14 @@ pub fn nothing_here(
     description: impl Into<SharedString>,
     action: impl IntoElement,
     cx: &App,
-) -> Div {
+) -> AnyElement {
     let theme = cx.theme();
-    v_flex()
-        .size_full()
+    let content = v_flex()
+        .id("nothing-here")
+        .test_support()
+        .w_full()
+        // In the middle, but below each other and not on top of what is above if there is no room.
+        .min_h_full()
         .p_6()
         .pb_16()
         .gap_6()
@@ -193,7 +202,12 @@ pub fn nothing_here(
                         .child(description.into()),
                 ),
         )
-        .child(action)
+        .child(action);
+    div()
+        .size_full()
+        .overflow_y_scrollbar()
+        .child(content)
+        .into_any_element()
 }
 
 pub fn icon(name: IconName) -> Icon {
@@ -206,6 +220,8 @@ pub enum Tone {
     Success,
     Warning,
     Danger,
+    /// The app is at it.
+    Busy,
 }
 
 /// Something that the user should know, above the rest of a page.
@@ -217,9 +233,17 @@ pub fn notice(
     cx: &App,
 ) -> Div {
     let (symbol, color) = match tone {
-        Tone::Success => (IconName::CircleCheck, cx.theme().success),
-        Tone::Warning => (IconName::CircleAlert, cx.theme().warning),
-        Tone::Danger => (IconName::CircleAlert, cx.theme().danger),
+        Tone::Success => (Some(IconName::CircleCheck), cx.theme().success),
+        Tone::Warning => (Some(IconName::CircleAlert), cx.theme().warning),
+        Tone::Danger => (Some(IconName::CircleAlert), cx.theme().danger),
+        Tone::Busy => (None, cx.theme().warning),
+    };
+    let symbol = match symbol {
+        Some(symbol) => Icon::new(symbol)
+            .size_4()
+            .text_color(color)
+            .into_any_element(),
+        None => Spinner::new().small().color(color).into_any_element(),
     };
     h_flex()
         .w_full()
@@ -232,7 +256,7 @@ pub fn notice(
         .border_color(color.opacity(0.32))
         .bg(color.opacity(0.06))
         .text_sm()
-        .child(Icon::new(symbol).size_4().mt_0p5().text_color(color))
+        .child(div().flex_shrink_0().mt_0p5().child(symbol))
         .child(
             v_flex()
                 .flex_1()

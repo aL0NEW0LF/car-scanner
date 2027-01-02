@@ -30,6 +30,37 @@ impl ConnectError {
             Self::Obd(error) => format!("Connection failed: {}.", reason(error)),
         }
     }
+
+    /// As part of a sentence, while the app connects again by itself.
+    pub fn short(&self) -> String {
+        match self {
+            Self::Link(error) => match error.kind() {
+                ErrorKind::ResourceBusy => "the port is still busy with the last connection",
+                // On Linux it is about the user's rights, as the exclusive use has its own error.
+                ErrorKind::PermissionDenied if !cfg!(target_os = "linux") => {
+                    "another program is using the port"
+                }
+                _ => "the adapter can't be reached",
+            }
+            .into(),
+            Self::Obd(ObdError::ConnectionLost { .. }) => "the connection dropped again".into(),
+            Self::Obd(ObdError::Timeout { .. }) => "the adapter doesn't answer".into(),
+            Self::Obd(ObdError::EcuNotResponding { attempts }) => {
+                if car_is_silent(attempts) {
+                    return "the car didn't answer (ignition off?)".into();
+                }
+                let mut reasons: Vec<String> = Vec::new();
+                let heard = attempts.iter().filter(|a| !nothing_answered(&a.error));
+                for reason in heard.map(|attempt| reason(&attempt.error)) {
+                    if !reasons.contains(&reason) {
+                        reasons.push(reason);
+                    }
+                }
+                reasons.join(", ")
+            }
+            Self::Obd(error) => reason(error),
+        }
+    }
 }
 
 fn unreachable(adapter: &Adapter) -> String {
@@ -258,6 +289,29 @@ mod tests {
         assert!(text(ErrorKind::NotFound).contains("no port COM5"));
         assert!(text(ErrorKind::ResourceBusy).contains("still busy"));
         assert!(text(ErrorKind::TimedOut).contains("plugged in"));
+    }
+
+    #[test]
+    fn a_failed_attempt_to_reconnect_is_told_in_a_few_words() {
+        let not_reached = |errors| {
+            let attempts = attempts(errors);
+            ConnectError::Obd(ObdError::EcuNotResponding { attempts }).short()
+        };
+        let asleep = [
+            (CAN, adapter_error("CAN ERROR")),
+            (ObdProtocol::Auto, adapter_error("UNABLE TO CONNECT")),
+        ];
+        assert_eq!(not_reached(asleep), "the car didn't answer (ignition off?)");
+        let same = [
+            (CAN, adapter_error("CAN ERROR")),
+            (ObdProtocol::Auto, adapter_error("CAN ERROR")),
+        ];
+        assert_eq!(not_reached(same), "the adapter replied \"CAN ERROR\"");
+        let short = |kind: ErrorKind| ConnectError::Link(Error::from(kind)).short();
+        assert_eq!(short(ErrorKind::TimedOut), "the adapter can't be reached");
+        assert!(short(ErrorKind::ResourceBusy).contains("still busy"));
+        let lost = ConnectError::Obd(ObdError::ConnectionLost { cause: None });
+        assert_eq!(lost.short(), "the connection dropped again");
     }
 
     #[test]

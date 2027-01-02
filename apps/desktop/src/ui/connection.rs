@@ -12,11 +12,11 @@ use gpui_kit::component::{ActiveTheme, Disableable as _, IndexPath, Sizable as _
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Entity, SharedString, Subscription, Window, div, px};
 use obdii::simulator::DemoScenario;
-use obdii::{AdapterFamily, AdapterIdentity, SerialTransport};
+use obdii::{AdapterFamily, SerialTransport};
 
-use super::parts::{Section, Tone, column, fact, icon, nothing_here, notice, row};
+use super::parts::{PAGE_WIDTH, Section, Tone, column, fact, icon, nothing_here, notice, row};
 use crate::adapter::{Adapter, DEFAULT_WIFI_ADDRESS, serial_ports};
-use crate::scanner::{Car, Connection, Scanner};
+use crate::scanner::{Car, Connection, Identity, Scanner};
 
 /// The speeds that USB adapters come with, the usual one first.
 const BAUD_RATES: [u32; 5] = [38_400, 115_200, 9_600, 230_400, 500_000];
@@ -215,18 +215,29 @@ impl ConnectionPage {
             .render(cx)
     }
 
-    fn connecting(&self, adapter: &Adapter, step: &SharedString, cx: &Context<Self>) -> AnyElement {
+    /// `again`: the connection was there before, and was lost.
+    fn connecting(
+        &self,
+        adapter: &Adapter,
+        step: &SharedString,
+        again: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let (doing, id, stop) = if again {
+            ("Reconnecting", "stop", "Stop")
+        } else {
+            ("Connecting", "cancel", "Cancel")
+        };
         nothing_here(
             Spinner::new().small(),
-            format!("Connecting to {}", adapter.name()),
+            format!("{doing} to {}", adapter.name()),
             step.clone(),
-            Button::new("cancel")
+            Button::new(id)
                 .small()
-                .label("Cancel")
+                .label(stop)
                 .on_click(cx.listener(|this, _, _, cx| this.disconnect(cx))),
             cx,
         )
-        .into_any_element()
     }
 
     fn failure(&self, adapter: &Adapter, message: &SharedString, cx: &Context<Self>) -> AnyElement {
@@ -269,7 +280,6 @@ impl ConnectionPage {
         } else {
             info.ecus.join(", ")
         };
-        let identity = car.identity.as_ref();
         vec![
             Section::new("Car")
                 .action(buttons)
@@ -290,11 +300,7 @@ impl ConnectionPage {
                     info.adapter_version.clone().unwrap_or_else(unknown),
                     cx,
                 ))
-                .row(fact(
-                    "What it is",
-                    identity.map_or("Finding out…".into(), family),
-                    cx,
-                ))
+                .row(fact("What it is", family(&car.identity), cx))
                 .row(fact(
                     "Voltage at the OBD port",
                     battery.unwrap_or_else(unknown),
@@ -306,7 +312,12 @@ impl ConnectionPage {
     }
 }
 
-fn family(identity: &AdapterIdentity) -> String {
+fn family(identity: &Identity) -> String {
+    let identity = match identity {
+        Identity::Known(identity) => identity,
+        Identity::Asking => return "Finding out…".into(),
+        Identity::Unknown => return "couldn't be found out".into(),
+    };
     match identity.family {
         AdapterFamily::Stn => match &identity.firmware {
             Some(firmware) => format!("OBDLink or another with an STN chip ({firmware})"),
@@ -347,7 +358,12 @@ impl Render for ConnectionPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let cx = &*cx;
         let sections = match self.scanner.read(cx).connection() {
-            Connection::Connecting { adapter, step } => return self.connecting(adapter, step, cx),
+            Connection::Connecting { adapter, step } => {
+                return self.connecting(adapter, step, false, cx);
+            }
+            Connection::Reconnecting { car, step } => {
+                return self.connecting(&car.adapter, step, true, cx);
+            }
             Connection::Connected(car) => self.car(car, cx),
             Connection::Disconnected => self.adapters(cx),
             Connection::Failed { adapter, message } => {
@@ -359,7 +375,7 @@ impl Render for ConnectionPage {
         div()
             .size_full()
             .overflow_y_scrollbar()
-            .child(column(px(768.)).children(sections))
+            .child(column(PAGE_WIDTH).children(sections))
             .into_any_element()
     }
 }

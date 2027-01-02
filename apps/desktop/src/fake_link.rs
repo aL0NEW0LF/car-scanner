@@ -1,14 +1,19 @@
 //! For tests: a simulated car at the end of a link that can go wrong.
 
 use std::collections::{HashMap, HashSet};
+use std::io;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::task::{Context, Poll};
 use std::time::Instant;
 
+use gpui_kit::{Entity, TestAppContext};
 use obdii::simulator::{DemoScenario, SimulatedElm327, SimulatedTime};
 use obdii::{ObdError, ObdTransport};
 
-/// What goes wrong. Clones are about the same link.
+use crate::adapter::Adapter;
+use crate::scanner::Scanner;
+
+/// What goes wrong. Clones are about the same adapter, and so are all the links to it.
 #[derive(Clone, Default)]
 pub struct Faults(Arc<Mutex<State>>);
 
@@ -20,9 +25,10 @@ struct State {
     replies: HashMap<String, Option<String>>,
     /// Commands that the car gets even if its reply is another.
     carried_out: HashSet<String>,
-    /// The connection drops for good while waiting for the reply to this.
+    /// The connection drops while waiting for the next reply to this.
     drops_at: Option<String>,
-    dropped: bool,
+    unplugged: bool,
+    opened: usize,
     sent: Vec<String>,
 }
 
@@ -45,8 +51,13 @@ impl Faults {
         self.state().silence = None;
     }
 
+    /// The links to the adapter drop, and there won't be another one.
     pub fn unplug(&self) {
-        self.state().dropped = true;
+        self.state().unplugged = true;
+    }
+
+    pub fn plug_in(&self) {
+        self.state().unplugged = false;
     }
 
     pub fn reply(&self, command: &str, reply: &str) {
@@ -63,8 +74,43 @@ impl Faults {
         self.state().carried_out.insert(command.into());
     }
 
+    /// The connection drops at the next `command`. The adapter is still there.
     pub fn drop_at(&self, command: &str) {
         self.state().drops_at = Some(command.into());
+    }
+
+    /// How often someone tried to open a link to the adapter.
+    pub fn times_opened(&self) -> usize {
+        self.state().opened
+    }
+
+    /// Makes `scanner` find this adapter and a `car`, whatever it connects to.
+    pub fn take_over(&self, scanner: &Entity<Scanner>, car: DemoScenario, cx: &mut TestAppContext) {
+        let faults = self.clone();
+        let open = move |_: Adapter| {
+            let link = faults.open(car);
+            Box::pin(async { link }) as _
+        };
+        scanner.update(cx, |scanner, _| scanner.open_links_with(Arc::new(open)));
+    }
+
+    /// Connects `scanner` to a new adapter in `car`.
+    pub fn connect(scanner: &Entity<Scanner>, car: DemoScenario, cx: &mut TestAppContext) -> Self {
+        let faults = Self::default();
+        faults.take_over(scanner, car, cx);
+        scanner.update(cx, |scanner, cx| scanner.connect(Adapter::Demo(car), cx));
+        cx.run_until_parked();
+        faults
+    }
+
+    fn open(&self, car: DemoScenario) -> io::Result<Box<dyn ObdTransport>> {
+        let mut state = self.state();
+        state.opened += 1;
+        if state.unplugged {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        drop(state);
+        Ok(Box::new(FakeLink::to(car, self)))
     }
 
     pub fn times_sent(&self, command: &str) -> usize {
@@ -73,9 +119,18 @@ impl Faults {
     }
 }
 
+/// The reply to `0902` of a computer with this VIN.
+pub fn vin_frames(ecu: &str, vin: &str) -> String {
+    let hex: String = vin.bytes().map(|byte| format!("{byte:02X}")).collect();
+    let (first, rest) = hex.split_at(6);
+    let (second, third) = rest.split_at(14);
+    format!("{ecu}1014490201{first}\r{ecu}21{second}\r{ecu}22{third}")
+}
+
 pub struct FakeLink {
     car: SimulatedElm327,
     faults: Faults,
+    dropped: bool,
     command: String,
     /// What the car itself says is thrown away, up to its prompt.
     discards: bool,
@@ -86,14 +141,18 @@ pub struct FakeLink {
 impl FakeLink {
     pub fn new(scenario: DemoScenario) -> (Self, Faults) {
         let faults = Faults::default();
-        let link = Self {
+        (Self::to(scenario, &faults), faults)
+    }
+
+    fn to(scenario: DemoScenario, faults: &Faults) -> Self {
+        Self {
             car: SimulatedElm327::new(scenario).with_time(SimulatedTime::new()),
             faults: faults.clone(),
+            dropped: false,
             command: String::new(),
             discards: false,
             reply: None,
-        };
-        (link, faults)
+        }
     }
 }
 
@@ -107,10 +166,11 @@ impl ObdTransport for FakeLink {
     ) -> Poll<Result<usize, ObdError>> {
         {
             let mut state = self.faults.state();
-            if state.drops_at.as_ref() == Some(&self.command) {
-                state.dropped = true;
+            if state.drops_at.take_if(|at| *at == self.command).is_some() {
+                self.dropped = true;
             }
-            if state.dropped {
+            self.dropped |= state.unplugged;
+            if self.dropped {
                 return Poll::Ready(Err(LOST));
             }
         }
@@ -135,7 +195,8 @@ impl ObdTransport for FakeLink {
 
     fn poll_write(&mut self, cx: &mut Context<'_>, bytes: &[u8]) -> Poll<Result<usize, ObdError>> {
         let mut state = self.faults.state();
-        if state.dropped {
+        self.dropped |= state.unplugged;
+        if self.dropped {
             return Poll::Ready(Err(LOST));
         }
         self.command = String::from_utf8_lossy(bytes).trim_end().to_owned();

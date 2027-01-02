@@ -9,7 +9,9 @@ mod codes;
 mod failure;
 #[cfg(test)]
 mod fake_link;
+mod known_car;
 mod live;
+mod reconnect;
 mod scanner;
 mod theme;
 mod ui;

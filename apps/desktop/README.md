@@ -24,6 +24,8 @@ What it does so far:
 - **Connection**: USB and Bluetooth adapters (serial / COM ports), Wi-Fi adapters (192.168.0.10:35000 by
   default), and simulated adapters and cars, so you can try everything without a car. It says what it is
   doing while it connects, what to do when that fails, and what it found out about the car and the adapter.
+  A connection that drops comes back by itself: the app tries again for two minutes, and says so if the adapter
+  is in another car afterwards.
 - **Live values**: the standard values that the car has, each with a small chart, and a large chart of one of
   them with its minimum, average and maximum.
 - **Fault codes**: stored, pending and permanent codes with what they mean, the engine conditions saved with a
@@ -35,7 +37,7 @@ It follows the light or dark mode of your system. Ctrl+B (Cmd+B on macOS) hides 
 
 Planned, following the Android app:
 
-- **Bluetooth LE** adapters, and connecting again by itself when the connection is lost.
+- **Bluetooth LE** adapters.
 - **Detailed test results** of the car's self-tests (mode 06).
 - **Trips**: record a trip and export it as CSV.
 - **Console**: send raw ELM327 / OBD requests (e.g. `010C`).
