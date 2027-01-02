@@ -19,35 +19,35 @@ pub enum LiveValue {
 
 const RUN_TIME: LiveValue = LiveValue::Pid(0x1F);
 
-/// The values that can be shown, in their order on the page: the same as in the Android app.
-const ALL: [LiveValue; 21] = [
-    LiveValue::Pid(0x0C),
-    LiveValue::Pid(0x0D),
-    LiveValue::Pid(0x05),
-    LiveValue::Pid(0x04),
-    LiveValue::Pid(0x11),
-    LiveValue::Pid(0x0B),
-    LiveValue::Pid(0x0F),
-    LiveValue::Pid(0x10),
-    LiveValue::Pid(0x0E),
-    LiveValue::Pid(0x06),
-    LiveValue::Pid(0x07),
-    LiveValue::Pid(0x14),
-    LiveValue::Pid(0x15),
-    LiveValue::Pid(0x3C),
-    LiveValue::Battery,
-    LiveValue::Pid(0x42),
-    LiveValue::Pid(0x46),
-    LiveValue::Pid(0x33),
-    LiveValue::Pid(0x2F),
-    LiveValue::Pid(0x5C),
-    RUN_TIME,
-];
-
 impl LiveValue {
+    /// The values that can be shown, in their order on the page: the same as in the Android app.
+    pub const ALL: [Self; 21] = [
+        Self::Pid(0x0C),
+        Self::Pid(0x0D),
+        Self::Pid(0x05),
+        Self::Pid(0x04),
+        Self::Pid(0x11),
+        Self::Pid(0x0B),
+        Self::Pid(0x0F),
+        Self::Pid(0x10),
+        Self::Pid(0x0E),
+        Self::Pid(0x06),
+        Self::Pid(0x07),
+        Self::Pid(0x14),
+        Self::Pid(0x15),
+        Self::Pid(0x3C),
+        Self::Battery,
+        Self::Pid(0x42),
+        Self::Pid(0x46),
+        Self::Pid(0x33),
+        Self::Pid(0x2F),
+        Self::Pid(0x5C),
+        RUN_TIME,
+    ];
+
     /// Those that this car and adapter have.
     pub fn of_car(info: &AdapterInfo) -> Vec<Self> {
-        let mut values = ALL.to_vec();
+        let mut values = Self::ALL.to_vec();
         values.retain(|value| match value {
             Self::Pid(pid) => info.supported_pids.contains(pid),
             Self::Battery => info.battery_voltage.is_some(),
@@ -73,8 +73,23 @@ impl LiveValue {
         match self {
             // Shown as hours, minutes and seconds.
             RUN_TIME => "",
+            value => value.decoded_unit(),
+        }
+    }
+
+    /// The unit that it is read in, and recorded.
+    pub fn decoded_unit(self) -> &'static str {
+        match self {
             Self::Pid(pid) => PidSpec::find(pid).map_or("", |spec| spec.unit),
             Self::Battery => "V",
+        }
+    }
+
+    /// What a trip has of it: a number in its unit, seconds for a time.
+    pub fn recorded(self, reading: &Reading) -> String {
+        match reading.number {
+            Some(number) if self == RUN_TIME => number.to_string(),
+            _ => reading.text.clone(),
         }
     }
 }
@@ -179,7 +194,7 @@ mod tests {
 
     use obdii::PidSpec;
 
-    use super::{ALL, HISTORY, LiveData, LiveValue, RUN_TIME, Reading};
+    use super::{HISTORY, LiveData, LiveValue, RUN_TIME, Reading};
 
     const SPEED: LiveValue = LiveValue::Pid(0x0D);
 
@@ -192,7 +207,7 @@ mod tests {
 
     #[test]
     fn the_library_can_decode_every_value() {
-        for value in ALL {
+        for value in LiveValue::ALL {
             assert_ne!(value.name(), "", "{value:?}");
         }
     }
@@ -204,6 +219,7 @@ mod tests {
         assert_eq!(reading.text, "01:01:47");
         assert_eq!(reading.number, Some(3707.0));
         assert_eq!(RUN_TIME.unit(), "");
+        assert_eq!(RUN_TIME.recorded(&reading), "3707");
     }
 
     #[test]

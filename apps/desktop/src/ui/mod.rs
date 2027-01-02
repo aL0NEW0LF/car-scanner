@@ -5,6 +5,8 @@ mod codes;
 mod connection;
 mod live;
 mod parts;
+mod recording;
+mod trips;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -27,6 +29,7 @@ use codes::CodesPage;
 use connection::ConnectionPage;
 use live::LivePage;
 use parts::{PAGE_WIDTH, Tone, notice, status_dot};
+use trips::TripsPage;
 
 const SIDEBAR_WIDTH: Pixels = px(240.);
 const HEADER_HEIGHT: Pixels = px(44.);
@@ -45,16 +48,18 @@ pub enum Page {
     Connection,
     Live,
     Codes,
+    Trips,
 }
 
 impl Page {
-    const ALL: [Self; 3] = [Self::Connection, Self::Live, Self::Codes];
+    const ALL: [Self; 4] = [Self::Connection, Self::Live, Self::Codes, Self::Trips];
 
     fn title(self) -> &'static str {
         match self {
             Self::Connection => "Connection",
             Self::Live => "Live values",
             Self::Codes => "Fault codes",
+            Self::Trips => "Trips",
         }
     }
 
@@ -63,6 +68,7 @@ impl Page {
             Self::Connection => IconName::Plug,
             Self::Live => IconName::Gauge,
             Self::Codes => IconName::Engine,
+            Self::Trips => IconName::Route,
         }
     }
 
@@ -70,7 +76,7 @@ impl Page {
     fn width(self) -> Pixels {
         match self {
             Self::Live => live::MAX_WIDTH,
-            Self::Connection | Self::Codes => PAGE_WIDTH,
+            Self::Connection | Self::Codes | Self::Trips => PAGE_WIDTH,
         }
     }
 }
@@ -82,6 +88,7 @@ pub struct Workspace {
     connection: Entity<ConnectionPage>,
     live: Entity<LivePage>,
     codes: Entity<CodesPage>,
+    trips: Entity<TripsPage>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -97,6 +104,7 @@ impl Workspace {
         let open_live = cx.listener(|this, _: &(), _, cx| this.open(Page::Live, cx));
         let open_connection = || cx.listener(|this, _: &(), _, cx| this.open(Page::Connection, cx));
         let (from_live, from_codes) = (open_connection(), open_connection());
+        let from_trips = open_connection();
         Self {
             page: Page::Connection,
             sidebar_hidden: false,
@@ -123,6 +131,13 @@ impl Workspace {
                     cx,
                 )
             }),
+            trips: cx.new(|cx| {
+                TripsPage::new(
+                    scanner.clone(),
+                    move |window, cx| from_trips(&(), window, cx),
+                    cx,
+                )
+            }),
             _subscriptions: [
                 cx.observe(&scanner, |_, _, cx| cx.notify()),
                 cx.observe_window_appearance(window, |_, window, cx| {
@@ -137,6 +152,9 @@ impl Workspace {
         self.page = page;
         self.scanner.update(cx, |scanner, cx| {
             scanner.set_live_visible(page == Page::Live, cx);
+            if page == Page::Trips {
+                scanner.list_trips(cx);
+            }
         });
         cx.notify();
     }
@@ -159,8 +177,15 @@ impl Workspace {
             .text_color(cx.theme().foreground)
             .child("Car Scanner");
 
+        let recording = self.scanner.read(cx).trips().recording.is_some();
         let pages = Page::ALL.map(|page| {
             SidebarMenuItem::new(page.title())
+                .when(recording && page == Page::Trips, |this| {
+                    this.suffix(|_, cx| {
+                        let dot = status_dot(cx.theme().danger).id("is-recording");
+                        dot.test_support()
+                    })
+                })
                 .icon(Icon::new(page.icon()).size_4())
                 .active(self.page == page)
                 .on_click(cx.listener(move |this, _, _, cx| this.open(page, cx)))
@@ -244,8 +269,8 @@ impl Workspace {
             })
     }
 
-    /// What the user should know on every page, above it: that the app reconnects, and whether it is
-    /// still the same car.
+    /// What the user should know on every page, above it: that the app reconnects, whether it is still
+    /// the same car, and what became of a trip.
     fn notices(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let scanner = self.scanner.read(cx);
         let reconnecting = match scanner.connection() {
@@ -285,7 +310,22 @@ impl Workspace {
                 }));
             notice(Tone::Warning, title, text, Some(ok.into_any_element()), cx)
         });
-        if reconnecting.is_none() && car.is_none() {
+        let trip = scanner.trips().notice.as_ref().map(|told| {
+            let tone = if told.is_good {
+                Tone::Success
+            } else {
+                Tone::Warning
+            };
+            let ok = Button::new("dismiss-trip-notice")
+                .small()
+                .label("OK")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.scanner.update(cx, Scanner::dismiss_trip_notice);
+                }));
+            let ok = Some(ok.into_any_element());
+            notice(tone, told.title.clone(), told.text.clone(), ok, cx)
+        });
+        if reconnecting.is_none() && car.is_none() && trip.is_none() {
             return None;
         }
         let notices = v_flex()
@@ -303,7 +343,8 @@ impl Workspace {
             .pb_1()
             .gap_2()
             .children(reconnecting)
-            .children(car);
+            .children(car)
+            .children(trip);
         Some(notices)
     }
 
@@ -333,6 +374,7 @@ impl Render for Workspace {
             Page::Connection => self.connection.clone().into_any_element(),
             Page::Live => self.live.clone().into_any_element(),
             Page::Codes => self.codes.clone().into_any_element(),
+            Page::Trips => self.trips.clone().into_any_element(),
         };
         h_flex()
             .size_full()
@@ -617,6 +659,97 @@ mod tests {
             assert!(button.right() <= px(560. - 24.), "{button:?}");
         })
         .unwrap();
+    }
+
+    #[gpui_kit::test]
+    async fn a_trip_from_recording_to_deleting(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        let scanner = workspace.read_with(cx, |workspace, _| workspace.scanner.clone());
+        let shows = |id: &'static str, cx: &mut TestAppContext| {
+            cx.update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                window.try_find(id).is_some()
+            })
+            .unwrap()
+        };
+        let let_pass_a_second = |cx: &mut TestAppContext| {
+            for _ in 0..10 {
+                cx.executor().advance_clock(SECOND / 10);
+                cx.run_until_parked();
+            }
+        };
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Trips, cx));
+        wait_for(window, "choose-adapter", cx).await;
+        let faults = Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
+        wait_for(window, "record-trip", cx).await;
+        assert!(!shows("is-recording", cx));
+        click(window, "record-trip", cx);
+        wait_for(window, "stop-recording", cx).await;
+
+        // The same on the page with the values, and a sign of it on the others.
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Live, cx));
+        let_pass_a_second(cx);
+        assert!(shows("stop-recording", cx) && !shows("record-trip", cx));
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Trips, cx));
+        cx.run_until_parked();
+        scanner.read_with(cx, |scanner, _| {
+            let trips = scanner.trips();
+            assert_eq!(trips.list.as_ref().map(Vec::len), Some(1));
+            assert_eq!(trips.finished().count(), 0, "it isn't finished");
+        });
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Codes, cx));
+        assert!(shows("is-recording", cx) && !shows("recording", cx));
+
+        // It can be stopped while the adapter is away, but another one can't be started.
+        faults.unplug();
+        let_pass_a_second(cx);
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Live, cx));
+        wait_for(window, "stop-reconnecting", cx).await;
+        click(window, "stop-recording", cx);
+        cx.run_until_parked();
+        click(window, "record-trip", cx);
+        cx.run_until_parked();
+        assert!(!shows("is-recording", cx));
+        faults.plug_in();
+        let_pass_a_second(cx);
+
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Trips, cx));
+        let count = |cx: &TestAppContext| {
+            scanner.read_with(cx, |scanner, _| scanner.trips().finished().count())
+        };
+        cx.run_until_parked();
+        assert_eq!(count(cx), 1);
+        let click_row = |name: &'static str, cx: &mut TestAppContext| {
+            cx.update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                window.click((name, 0_usize), cx);
+            })
+            .unwrap();
+        };
+        click_row("export-trip", cx);
+        cx.simulate_new_path_selection(|folder| Some(folder.join("no such folder/trip.csv")));
+        wait_for(window, "dismiss-trip-notice", cx).await;
+        click(window, "dismiss-trip-notice", cx);
+        assert!(!shows("dismiss-trip-notice", cx));
+
+        for how in ["cancel", "escape", "enter", "delete"] {
+            click_row("delete-trip", cx);
+            wait_for(window, "dialog", cx).await;
+            match how {
+                "escape" => cx.simulate_keystrokes(window, "escape"),
+                "enter" => {
+                    cx.simulate_keystrokes(window, "enter");
+                    cx.run_until_parked();
+                    assert_eq!(count(cx), 1, "Enter must not answer the question");
+                    click_in_dialog(window, "cancel", cx);
+                }
+                button => click_in_dialog(window, button, cx),
+            }
+            no_dialog(window, cx).await;
+            cx.run_until_parked();
+            assert_eq!(count(cx), usize::from(how != "delete"), "{how}");
+        }
+        assert!(shows("record-trip", cx) && shows("nothing-here", cx));
     }
 
     fn click_in_dialog(window: AnyWindowHandle, id: &'static str, cx: &mut TestAppContext) {

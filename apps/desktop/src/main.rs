@@ -14,7 +14,9 @@ mod live;
 mod monitor_tests;
 mod reconnect;
 mod scanner;
+mod silence;
 mod theme;
+mod trips;
 mod ui;
 mod window;
 

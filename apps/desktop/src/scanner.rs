@@ -1,10 +1,12 @@
 //! The connection to the car and what is read from it: the state that every page shows. Like the
 //! Android app's `CarScanner`, it is the only one that talks to the adapter.
 
+mod recording;
+
 use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use gpui_kit::{AppContext as _, AsyncApp, Context, SharedString, Task, WeakEntity};
 use obdii::{
@@ -19,6 +21,8 @@ use crate::known_car::{KnownCar, SameCar, read_vins};
 use crate::live::{LiveData, LiveValue, Reading};
 use crate::monitor_tests::Progress;
 use crate::reconnect;
+use crate::silence::Silence;
+use crate::trips::{Ended, Trips};
 
 /// On CAN, this many values share a request. The page is updated after each.
 const VALUES_PER_REQUEST: usize = 6;
@@ -62,7 +66,7 @@ pub struct Car {
     pub round: Option<Duration>,
     /// It has answered before, but doesn't any more: the ignition was probably turned off.
     pub is_silent: bool,
-    silent_since: Option<Instant>,
+    silence: Silence,
 }
 
 impl Car {
@@ -77,7 +81,7 @@ impl Car {
             live: LiveData::default(),
             round: None,
             is_silent: false,
-            silent_since: None,
+            silence: Silence::default(),
         }
     }
 
@@ -86,7 +90,7 @@ impl Car {
         self.live.pause();
         self.round = None;
         self.is_silent = false;
-        self.silent_since = None;
+        self.silence = Silence::default();
     }
 }
 
@@ -116,8 +120,9 @@ pub struct Scanner {
     connection: Connection,
     car_notice: Option<CarNotice>,
     codes: FaultCodes,
-    /// Whether someone looks at the live values. Nobody else needs them, and the adapter does one
-    /// thing at a time.
+    trips: Trips,
+    /// Whether someone looks at the live values. Only a trip that is recorded needs them too, and the
+    /// adapter does one thing at a time.
     live_visible: bool,
     // Dropping a task ends it, wherever it is: the library allows that.
     /// Connecting for the first time, or again.
@@ -137,6 +142,7 @@ impl Scanner {
             connection: Connection::Disconnected,
             car_notice: None,
             codes: FaultCodes::default(),
+            trips: Trips::new(),
             live_visible: false,
             connecting: None,
             identifying: None,
@@ -152,6 +158,10 @@ impl Scanner {
 
     pub fn codes(&self) -> &FaultCodes {
         &self.codes
+    }
+
+    pub fn trips(&self) -> &Trips {
+        &self.trips
     }
 
     /// The car that can be asked for something.
@@ -257,6 +267,7 @@ impl Scanner {
     /// Ends the connection, or an attempt to connect.
     pub fn disconnect(&mut self, cx: &mut Context<Self>) {
         self.close();
+        self.end_recording(None, cx);
         self.codes.connection_ended(Ending::ByUser);
         self.connection = Connection::Disconnected;
         self.car_notice = None;
@@ -298,7 +309,10 @@ impl Scanner {
             let result = connect_again(&open, &adapter, known, &this, cx).await;
             let _ = this.update(cx, |this, cx| match result {
                 Ok(found) => this.reconnected(found, cx),
-                Err(message) => this.failed(adapter, message, cx),
+                Err(message) => {
+                    this.failed(adapter, message, cx);
+                    this.end_recording(Some(Ended::ConnectionNotRestored), cx);
+                }
             });
         }));
     }
@@ -311,6 +325,7 @@ impl Scanner {
         if found.same == SameCar::No {
             // Nothing that was read from the first car may pass for what this one says.
             self.codes = FaultCodes::default();
+            self.end_recording(Some(Ended::OtherCar), cx);
             let identity = car.identity;
             *car = Car::new(car.adapter, found.client, found.info);
             car.identity = identity;
@@ -319,6 +334,7 @@ impl Scanner {
             car.client = found.client;
             car.info = found.info;
             car.known = found.known;
+            self.recording_goes_on();
         }
         match found.same {
             SameCar::No => self.car_notice = Some(CarNotice::Another),
@@ -337,6 +353,7 @@ impl Scanner {
         self.polling = None;
         self.diagnosing = None;
         self.testing = None;
+        self.trips.starting = None;
         if let Some(car) = self.car() {
             car.client.close();
         }
@@ -485,22 +502,33 @@ impl Scanner {
         }));
     }
 
-    /// Reads the live values for as long as somebody sees them.
+    /// Reads the live values for as long as somebody sees them, or a trip is recorded.
     pub fn set_live_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         self.live_visible = visible;
         if visible {
             self.poll_if_needed(cx);
-        } else if self.polling.take().is_some()
-            && let Some(car) = self.car_mut()
-        {
-            car.stop_reading();
+        } else {
+            self.stop_polling_if_unneeded();
         }
         cx.notify();
     }
 
+    fn needs_values(&self) -> bool {
+        self.live_visible || self.trips.recording.is_some()
+    }
+
+    fn stop_polling_if_unneeded(&mut self) {
+        if !self.needs_values()
+            && self.polling.take().is_some()
+            && let Some(car) = self.car_mut()
+        {
+            car.stop_reading();
+        }
+    }
+
     fn poll_if_needed(&mut self, cx: &mut Context<Self>) {
         let Some(car) = self.car() else { return };
-        if !self.live_visible || self.polling.is_some() || car.values.is_empty() {
+        if !self.needs_values() || self.polling.is_some() || car.values.is_empty() {
             return;
         }
         let (client, values) = (car.client.clone(), car.values.clone());
@@ -526,14 +554,8 @@ impl Scanner {
         let now = cx.background_executor().now();
         if let Some(car) = self.car_mut() {
             car.round = Some(took);
-            if car_answered {
-                car.silent_since = None;
-            } else {
-                car.silent_since.get_or_insert(now);
-            }
-            car.is_silent = car
-                .silent_since
-                .is_some_and(|since| now.duration_since(since) >= SILENCE);
+            let silent_for = car.silence.after_round(car_answered, now);
+            car.is_silent = silent_for.is_some_and(|time| time >= SILENCE);
             cx.notify();
         }
     }
@@ -685,7 +707,14 @@ async fn poll(
             let _ = scanner.update(cx, |this, cx| this.show(reading, cx));
         }
         let took = cx.background_executor().now().duration_since(start);
-        let _ = scanner.update(cx, |this, cx| this.round_ended(took, car_answered, cx));
+        let row = scanner.update(cx, |this, cx| {
+            this.round_ended(took, car_answered, cx);
+            this.next_row(car_answered, cx)
+        });
+        if let Ok(Some(write)) = row {
+            let written = cx.background_spawn(async move { write() }).await;
+            let _ = scanner.update(cx, |this, cx| this.row_written(written, cx));
+        }
         let pause = SHORTEST_ROUND.saturating_sub(took);
         cx.background_executor().timer(pause).await;
     }
