@@ -3,6 +3,7 @@
 mod chart;
 mod codes;
 mod connection;
+mod console;
 mod live;
 mod parts;
 mod recording;
@@ -28,6 +29,7 @@ use crate::actions::ToggleSidebar;
 use crate::scanner::{CarNotice, Connection, Scanner};
 use codes::CodesPage;
 use connection::ConnectionPage;
+use console::ConsolePage;
 use live::LivePage;
 use parts::{PAGE_WIDTH, Tone, notice, status_dot};
 use trips::TripsPage;
@@ -50,10 +52,17 @@ pub enum Page {
     Live,
     Codes,
     Trips,
+    Console,
 }
 
 impl Page {
-    const ALL: [Self; 4] = [Self::Connection, Self::Live, Self::Codes, Self::Trips];
+    const ALL: [Self; 5] = [
+        Self::Connection,
+        Self::Live,
+        Self::Codes,
+        Self::Trips,
+        Self::Console,
+    ];
 
     fn title(self) -> &'static str {
         match self {
@@ -61,6 +70,7 @@ impl Page {
             Self::Live => "Live values",
             Self::Codes => "Fault codes",
             Self::Trips => "Trips",
+            Self::Console => "Console",
         }
     }
 
@@ -70,6 +80,7 @@ impl Page {
             Self::Live => IconName::Gauge,
             Self::Codes => IconName::Engine,
             Self::Trips => IconName::Route,
+            Self::Console => IconName::SquareTerminal,
         }
     }
 }
@@ -82,6 +93,7 @@ pub struct Workspace {
     live: Entity<LivePage>,
     codes: Entity<CodesPage>,
     trips: Entity<TripsPage>,
+    console: Entity<ConsolePage>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -97,7 +109,7 @@ impl Workspace {
         let open_live = cx.listener(|this, _: &(), _, cx| this.open(Page::Live, cx));
         let open_connection = || cx.listener(|this, _: &(), _, cx| this.open(Page::Connection, cx));
         let (from_live, from_codes) = (open_connection(), open_connection());
-        let from_trips = open_connection();
+        let (from_trips, from_console) = (open_connection(), open_connection());
         Self {
             page: Page::Connection,
             sidebar_hidden: false,
@@ -131,6 +143,14 @@ impl Workspace {
                     cx,
                 )
             }),
+            console: cx.new(|cx| {
+                ConsolePage::new(
+                    scanner.clone(),
+                    move |window, cx| from_console(&(), window, cx),
+                    window,
+                    cx,
+                )
+            }),
             _subscriptions: [
                 cx.observe(&scanner, |_, _, cx| cx.notify()),
                 cx.observe_window_appearance(window, |_, window, cx| {
@@ -160,7 +180,7 @@ impl Workspace {
         match self.page {
             Page::Live => live::MAX_WIDTH,
             Page::Trips if self.trips.read(cx).shows_trip() => live::MAX_WIDTH,
-            Page::Connection | Page::Codes | Page::Trips => PAGE_WIDTH,
+            Page::Connection | Page::Codes | Page::Trips | Page::Console => PAGE_WIDTH,
         }
     }
 
@@ -382,6 +402,7 @@ impl Render for Workspace {
             Page::Live => self.live.clone().into_any_element(),
             Page::Codes => self.codes.clone().into_any_element(),
             Page::Trips => self.trips.clone().into_any_element(),
+            Page::Console => self.console.clone().into_any_element(),
         };
         h_flex()
             .size_full()
@@ -759,6 +780,110 @@ mod tests {
             assert_eq!(count(cx), usize::from(how != "delete"), "{how}");
         }
         assert!(shows("record-trip", cx) && shows("nothing-here", cx));
+    }
+
+    #[gpui_kit::test]
+    async fn commands_are_typed_and_sent(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        let scanner = workspace.read_with(cx, |workspace, _| workspace.scanner.clone());
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Console, cx));
+        wait_for(window, "choose-adapter", cx).await;
+        let faults = Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
+        wait_for(window, "send-command", cx).await;
+        let history = |cx: &TestAppContext| {
+            scanner.read_with(cx, |scanner, _| {
+                let sent = scanner.console().history();
+                sent.map(str::to_owned).collect::<Vec<_>>()
+            })
+        };
+        let press = |keys: &str, cx: &mut TestAppContext| {
+            cx.simulate_keystrokes(window, keys);
+            cx.run_until_parked();
+        };
+        // An empty field sends nothing.
+        click(window, "send-command", cx);
+        click(window, "ATRV", cx);
+        cx.run_until_parked();
+        assert_eq!(history(cx), ["ATRV"]);
+
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let button = window.find("send-command").bounds();
+            let field = point(button.left() - px(100.), button.center().y);
+            window.drag(field, field, cx);
+        })
+        .unwrap();
+        press("0 1 0 c enter", cx);
+        assert_eq!(history(cx), ["ATRV", "010C"]);
+        // The field is empty again. Back by two, and one too far.
+        press("enter up up up enter", cx);
+        assert_eq!(history(cx), ["ATRV", "010C", "ATRV"]);
+        // What comes back can be changed; down leads back to an empty field.
+        press("up up backspace d enter", cx);
+        press("up down 0 3 enter", cx);
+        assert_eq!(history(cx)[3..], ["010D", "03"]);
+
+        for how in ["cancel", "escape", "confirm"] {
+            if how == "cancel" {
+                press("0 4", cx);
+            }
+            click(window, "send-command", cx);
+            wait_for(window, "dialog", cx).await;
+            press("enter", cx);
+            assert_eq!(
+                faults.times_sent("04"),
+                0,
+                "Enter must not answer the question"
+            );
+            match how {
+                "escape" => press("escape", cx),
+                button => click_in_dialog(window, button, cx),
+            }
+            no_dialog(window, cx).await;
+            cx.run_until_parked();
+            assert_eq!(
+                faults.times_sent("04"),
+                usize::from(how == "confirm"),
+                "{how}"
+            );
+        }
+        // It was sent, so it isn't in the field any more.
+        click(window, "send-command", cx);
+        cx.run_until_parked();
+        assert_eq!(history(cx).len(), 6);
+
+        // The question goes away with the connection, and what was sent stays to be read.
+        scanner.update(cx, |scanner, cx| {
+            scanner.send_command("04", cx);
+        });
+        wait_for(window, "dialog", cx).await;
+        scanner.update(cx, |scanner, cx| scanner.disconnect(cx));
+        no_dialog(window, cx).await;
+        wait_for(window, "choose-adapter", cx).await;
+        assert_eq!(history(cx).len(), 6);
+        assert_eq!(faults.times_sent("04"), 1);
+    }
+
+    #[gpui_kit::test]
+    async fn the_console_follows_the_latest_reply(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        let (scanner, console) = workspace.read_with(cx, |workspace, _| {
+            (workspace.scanner.clone(), workspace.console.clone())
+        });
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Console, cx));
+        Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
+        wait_for(window, "ATRV", cx).await;
+        for _ in 0..30 {
+            click(window, "ATRV", cx);
+            cx.run_until_parked();
+        }
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let scroll = &console.read(cx).scroll;
+            assert!(scroll.max_offset().y > px(0.), "the list doesn't fit");
+            assert_eq!(scroll.offset().y, -scroll.max_offset().y);
+        })
+        .unwrap();
     }
 
     /// What every chart says about the moment under the mouse.

@@ -1,6 +1,7 @@
 //! The connection to the car and what is read from it: the state that every page shows. Like the
 //! Android app's `CarScanner`, it is the only one that talks to the adapter.
 
+mod console;
 mod recording;
 
 use std::io;
@@ -16,6 +17,7 @@ use obdii::{
 
 use crate::adapter::Adapter;
 use crate::codes::{self, Afterwards, Clear, Ending, FaultCodes, Work};
+use crate::console::Console;
 use crate::failure::ConnectError;
 use crate::known_car::{KnownCar, SameCar, read_vins};
 use crate::live::{LiveData, LiveValue, Reading};
@@ -120,6 +122,7 @@ pub struct Scanner {
     connection: Connection,
     car_notice: Option<CarNotice>,
     codes: FaultCodes,
+    console: Console,
     trips: Trips,
     /// Whether someone looks at the live values. Only a trip that is recorded needs them too, and the
     /// adapter does one thing at a time.
@@ -142,6 +145,7 @@ impl Scanner {
             connection: Connection::Disconnected,
             car_notice: None,
             codes: FaultCodes::default(),
+            console: Console::default(),
             trips: Trips::new(),
             live_visible: false,
             connecting: None,
@@ -246,6 +250,7 @@ impl Scanner {
         if info.vin.is_none() || info.vin != self.codes.vin {
             self.codes = FaultCodes::default();
         }
+        self.console = Console::default();
         let car = Car::new(adapter, client.clone(), info);
         self.connection = Connection::Connected(Box::new(car));
         self.identifying = Some(cx.spawn(async move |this, cx| {
@@ -268,7 +273,7 @@ impl Scanner {
     pub fn disconnect(&mut self, cx: &mut Context<Self>) {
         self.close();
         self.end_recording(None, cx);
-        self.codes.connection_ended(Ending::ByUser);
+        self.results_end(Ending::ByUser);
         self.connection = Connection::Disconnected;
         self.car_notice = None;
         cx.notify();
@@ -289,7 +294,7 @@ impl Scanner {
             return;
         }
         self.close();
-        self.codes.connection_ended(Ending::Lost);
+        self.results_end(Ending::Lost);
         let before = std::mem::replace(&mut self.connection, Connection::Disconnected);
         let Connection::Connected(mut car) = before else {
             return;
@@ -325,6 +330,7 @@ impl Scanner {
         if found.same == SameCar::No {
             // Nothing that was read from the first car may pass for what this one says.
             self.codes = FaultCodes::default();
+            self.console = Console::default();
             self.end_recording(Some(Ended::OtherCar), cx);
             let identity = car.identity;
             *car = Car::new(car.adapter, found.client, found.info);
@@ -345,6 +351,14 @@ impl Scanner {
         self.connection = Connection::Connected(car);
         self.poll_if_needed(cx);
         cx.notify();
+    }
+
+    /// The connection is gone, and with it what was asked and whatever was going on.
+    fn results_end(&mut self, how: Ending) {
+        self.codes.connection_ended(how);
+        if let Some(clear) = self.console.connection_ended(how) {
+            self.codes_cleared_by_command(clear);
+        }
     }
 
     fn close(&mut self) {
@@ -390,7 +404,7 @@ impl Scanner {
                     Ok(Err((why, keep))) => this.codes.could_not_read(&why, keep),
                     Err(_) => return this.connection_lost(cx),
                 }
-                this.codes.work = None;
+                this.codes.work_done();
                 cx.notify();
             });
         }));
@@ -468,8 +482,8 @@ impl Scanner {
                         if let ObdError::ConnectionLost { .. } = error {
                             return this.connection_lost(cx);
                         }
-                        this.codes.work = None;
                         this.codes.clear_refused(&error);
+                        this.codes.work_done();
                         cx.notify();
                     });
                     return;
@@ -492,11 +506,11 @@ impl Scanner {
                 let Ok(afterwards) = afterwards else {
                     return this.connection_lost(cx);
                 };
-                this.codes.work = None;
                 this.codes.notice = Some(clear.notice(&afterwards));
                 if let Afterwards::Read(report) = afterwards {
                     this.codes.report = Some(*report);
                 }
+                this.codes.work_done();
                 cx.notify();
             });
         }));
@@ -574,7 +588,8 @@ async fn shake_hands(
     // Looking up the name of a Wi-Fi adapter would block the window.
     let link = cx.background_spawn(async move { open(adapter).await });
     let transport = link.await.map_err(ConnectError::Link)?;
-    // For clearing the fault codes, which is the only write in this app: see `clear_codes`.
+    // For clearing the fault codes and for what is typed on the Console. Both ask the user first: see
+    // `clear_codes` and `send_command`.
     let mut options = ObdOptions::default();
     options.allow_writes = true;
     let client = Arc::new(ObdClient::with_options(transport, options));

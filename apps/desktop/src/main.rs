@@ -6,6 +6,7 @@ mod adapter;
 mod assets;
 mod chart_math;
 mod codes;
+mod console;
 mod failure;
 #[cfg(test)]
 mod fake_link;
