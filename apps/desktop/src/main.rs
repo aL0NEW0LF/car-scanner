@@ -11,6 +11,7 @@ mod failure;
 mod fake_link;
 mod known_car;
 mod live;
+mod monitor_tests;
 mod reconnect;
 mod scanner;
 mod theme;

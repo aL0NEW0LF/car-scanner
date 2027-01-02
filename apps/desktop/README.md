@@ -32,13 +32,15 @@ What it does so far:
   fault (freeze frame), and whether the car is ready for an emissions inspection. If one of the car's computers
   doesn't answer, it says so instead of "No codes". Clearing asks for confirmation first, then reads the codes
   again and says what the car confirmed. This is the only thing in the app that changes something in the car.
+- **Detailed test results** (mode 06), on the same page: what the car last measured in its self-tests, next to its own
+  limits. Results outside the limits, or close to one, come first: a weak part can show there before there is a fault
+  code.
 
 It follows the light or dark mode of your system. Ctrl+B (Cmd+B on macOS) hides the sidebar.
 
 Planned, following the Android app:
 
 - **Bluetooth LE** adapters.
-- **Detailed test results** of the car's self-tests (mode 06).
 - **Trips**: record a trip and export it as CSV.
 - **Console**: send raw ELM327 / OBD requests (e.g. `010C`).
 - **Updates**: the app tells you when a new version is released and installs it in one click.

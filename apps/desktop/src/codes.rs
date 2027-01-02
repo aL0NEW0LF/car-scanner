@@ -9,6 +9,7 @@ use gpui_kit::BackgroundExecutor;
 use obdii::{FreezeFrame, MissingReason, ObdClient, ObdError, Readiness, TroubleCodes};
 
 use crate::failure::{car_may_be_asleep, reason};
+use crate::monitor_tests::DetailedTests;
 use texts::missing_reasons;
 
 /// Mode 01 PID 01: the check-engine light and the self-tests.
@@ -26,6 +27,8 @@ pub struct FaultCodes {
     /// What came of the last thing that the user asked for, if the report doesn't say it.
     pub notice: Option<Notice>,
     pub work: Option<Work>,
+    /// Read on their own, as that can take dozens of requests.
+    pub tests: DetailedTests,
     /// The user is asked whether to clear the codes. Only the connection that it was asked on may
     /// clear them.
     pub asking: bool,
@@ -93,8 +96,15 @@ impl FaultCodes {
     /// The connection is gone, and with it the question and whatever was going on.
     pub fn connection_ended(&mut self, how: Ending) {
         let asked = std::mem::take(&mut self.asking);
+        self.tests.ended(match how {
+            Ending::Lost => "The connection was lost before all results were read.",
+            Ending::ByUser => "Reading stopped.",
+        });
         match self.work.take() {
             Some(Work::Clearing(clear)) => {
+                if clear.is_none() {
+                    self.tests.forget(false);
+                }
                 // Those read before may be gone.
                 self.report = None;
                 self.notice = Some(Clear::notice_without_connection(clear.as_ref(), how));

@@ -81,7 +81,10 @@ impl Section {
                     .child(
                         h_flex()
                             .min_h_7()
+                            .flex_wrap()
                             .justify_between()
+                            .gap_x_4()
+                            .gap_y_1()
                             .child(div().text_base().font_semibold().child(self.title))
                             .children(self.action),
                     )

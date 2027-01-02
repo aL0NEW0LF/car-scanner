@@ -13,10 +13,11 @@ use obdii::{
 };
 
 use crate::adapter::Adapter;
-use crate::codes::{self, Afterwards, Ending, FaultCodes, Work};
+use crate::codes::{self, Afterwards, Clear, Ending, FaultCodes, Work};
 use crate::failure::ConnectError;
 use crate::known_car::{KnownCar, SameCar, read_vins};
 use crate::live::{LiveData, LiveValue, Reading};
+use crate::monitor_tests::Progress;
 use crate::reconnect;
 
 /// On CAN, this many values share a request. The page is updated after each.
@@ -125,6 +126,8 @@ pub struct Scanner {
     polling: Option<Task<()>>,
     /// Reading the fault codes, or clearing them.
     diagnosing: Option<Task<()>>,
+    /// Reading the detailed test results.
+    testing: Option<Task<()>>,
 }
 
 impl Scanner {
@@ -139,6 +142,7 @@ impl Scanner {
             identifying: None,
             polling: None,
             diagnosing: None,
+            testing: None,
         }
     }
 
@@ -332,6 +336,7 @@ impl Scanner {
         self.identifying = None;
         self.polling = None;
         self.diagnosing = None;
+        self.testing = None;
         if let Some(car) = self.car() {
             car.client.close();
         }
@@ -372,6 +377,45 @@ impl Scanner {
                 cx.notify();
             });
         }));
+    }
+
+    /// Reads the results of the car's self-tests in detail. It only reads: no test is started.
+    pub fn read_tests(&mut self, cx: &mut Context<Self>) {
+        if self.codes.work.is_some() || self.codes.tests.progress.is_some() {
+            return;
+        }
+        let Some(car) = self.car() else { return };
+        let (client, vin) = (car.client.clone(), car.info.vin.clone());
+        self.codes.vin = vin;
+        self.codes.tests.start();
+        cx.notify();
+        self.testing = Some(cx.spawn(async move |this, cx| {
+            let tests = client.read_monitor_tests_with(|done, total| {
+                let _ = this.update(cx, |this, cx| {
+                    this.codes.tests.progress = Some(Progress { done, total });
+                    cx.notify();
+                });
+            });
+            let result = match tests.await {
+                Ok(tests) => Ok(Ok(tests)),
+                Err(error @ ObdError::ConnectionLost { .. }) => Err(error),
+                Err(error) => codes::why_not_read(&client, &error).await.map(Err),
+            };
+            let _ = this.update(cx, |this, cx| {
+                match result {
+                    Ok(Ok(tests)) => this.codes.tests.read(tests),
+                    Ok(Err((why, _))) => this.codes.tests.ended(&why),
+                    Err(_) => return this.connection_lost(cx),
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    pub fn stop_tests(&mut self, cx: &mut Context<Self>) {
+        self.testing = None;
+        self.codes.tests.ended("Reading stopped.");
+        cx.notify();
     }
 
     /// Asks the user to confirm [`clear_codes`](Self::clear_codes).
@@ -418,6 +462,10 @@ impl Scanner {
             let known = Some(clear.clone());
             let _ = this.update(cx, |this, cx| {
                 this.codes.report = None;
+                this.testing = None;
+                this.codes
+                    .tests
+                    .forget(!matches!(clear, Clear::Unconfirmed { .. }));
                 this.codes.work = Some(Work::Clearing(known));
                 cx.notify();
             });
