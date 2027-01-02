@@ -50,12 +50,15 @@ What it does so far:
 
 - **Settings**: kilometres or miles, °C or °F, and kPa, bar or psi, in the whole app except on the Console. Trip files
   stay metric, so that every tool can read them. The app is light or dark, or as your system is.
+- **Languages**: English and French, chosen in the settings; until you choose one, it is your computer's. The
+  descriptions of the fault codes, what the Console shows and the columns of the trip files stay in English.
 
 Ctrl+B (Cmd+B on macOS) hides the sidebar, and Ctrl+, (Cmd+,) opens the settings.
 
 Planned, following the Android app:
 
 - **Bluetooth LE** adapters.
+- **Arabic**, with the whole window from right to left.
 - **Updates**: the app tells you when a new version is released and installs it in one click.
 
 ### Installing

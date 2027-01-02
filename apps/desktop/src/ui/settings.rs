@@ -9,17 +9,35 @@ use gpui_kit::{AnyElement, App, TestSupportExt as _, div};
 
 use super::parts::{PAGE_WIDTH, Section, Tone, column, notice, row};
 use crate::settings::{Settings, ThemeChoice};
-use crate::theme;
 use crate::units::Choice;
+use crate::words::Text;
+use crate::{t, theme};
 
-const UNITS_NOTE: &str = "Trip files stay in metric units, so their columns are the same for every tool that reads \
-                          them. The Console shows what the car sends, as it is.";
+fn units_note() -> Text {
+    t!(
+        "Trip files stay in metric units, so their columns are the same for every tool that reads \
+         them. The Console shows what the car sends, as it is."
+    )
+}
 
 pub fn settings_page(cx: &App) -> AnyElement {
-    let Settings { theme, units, .. } = Settings::of(cx);
+    let Settings {
+        language,
+        theme,
+        units,
+        ..
+    } = Settings::of(cx);
+    let language_row = row(
+        t!("App language"),
+        Some(t!("Descriptions of fault codes are in English only.").into()),
+        choices("language", *language, |settings, language| {
+            settings.language = language;
+        }),
+        cx,
+    );
     let theme_row = row(
-        "Theme",
-        Some("System follows the light or dark mode of your computer.".into()),
+        t!("Theme"),
+        Some(t!("System follows the light or dark mode of your computer.").into()),
         choices("theme", *theme, |settings, theme| settings.theme = theme),
         cx,
     );
@@ -35,8 +53,8 @@ pub fn settings_page(cx: &App) -> AnyElement {
     let unsaved = Settings::is_unsaved(cx).then(|| {
         let notice = notice(
             Tone::Warning,
-            "The settings couldn't be saved",
-            "They apply until you close the app. Is the disk full, or write-protected?",
+            t!("The settings couldn't be saved"),
+            t!("They apply until you close the app. Is the disk full, or write-protected?"),
             None,
             cx,
         );
@@ -44,13 +62,14 @@ pub fn settings_page(cx: &App) -> AnyElement {
     });
     let page = column(PAGE_WIDTH)
         .children(unsaved)
-        .child(Section::new("Appearance").row(theme_row).render(cx))
+        .child(Section::new(t!("Language")).row(language_row).render(cx))
+        .child(Section::new(t!("Appearance")).row(theme_row).render(cx))
         .child(
-            Section::new("Units")
-                .description(UNITS_NOTE)
-                .row(row("Distance and speed", None, distance, cx))
-                .row(row("Temperature", None, temperature, cx))
-                .row(row("Pressure", None, pressure, cx))
+            Section::new(t!("Units"))
+                .description(units_note())
+                .row(row(t!("Distance and speed"), None, distance, cx))
+                .row(row(t!("Temperature"), None, temperature, cx))
+                .row(row(t!("Pressure"), None, pressure, cx))
                 .render(cx),
         );
     div()
@@ -68,7 +87,7 @@ fn choices<C: Choice>(
 ) -> impl IntoElement {
     let options = C::ALL.iter().map(|choice| {
         Toggle::new(choice.key())
-            .label(choice.label())
+            .label(Text::known(choice.label()))
             .checked(*choice == chosen)
             .px_2p5()
     });

@@ -10,6 +10,7 @@ use super::{Connection, Scanner};
 use crate::codes::Notice;
 use crate::settings::Settings;
 use crate::silence::Silence;
+use crate::t;
 use crate::trips::{self, Ended, Recording, SILENCE_LIMIT, TripSummary};
 
 impl Scanner {
@@ -45,7 +46,7 @@ impl Scanner {
                             started_at: cx.background_executor().now(),
                             rows: 0,
                             silence: Silence::default(),
-                            _awake: cx.prevent_idle_sleep("Recording a trip"),
+                            _awake: cx.prevent_idle_sleep(&t!("Recording a trip").to_string()),
                         });
                         this.poll_if_needed(cx);
                     }

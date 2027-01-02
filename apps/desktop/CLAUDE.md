@@ -181,7 +181,16 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
   Windows drags the window instead of clicking it; clicks in headless tests and posted ones don't show that.
   `notices()` is what stands above every page: that the app reconnects, that the car may be another one, and what became
   of a trip.
-- The app speaks English only for now.
+- `src/words.rs`: what the app says, in the user's language. **Every text that is shown is made with `t!`, or `tn!` if it
+  depends on a number, and stays a `Text`** until it is shown: then the screen and the state change with the language.
+  The English in the code is the key of `assets/languages/fr.json`, so a text that changes needs its key changed there;
+  the tests in `src/words/tests.rs` find what is missing or left over. The library's English (names of values, self-tests,
+  refusals…) goes through `Text::known`, what is typed or read through `Text::raw`. Never build a sentence with `format!`.
+  Descriptions of fault codes, the replies on the Console and the trip files stay English, as on Android, whose French
+  texts (`values-fr`) are used wherever the app says the same: when one side changes, look at the other.
+  French is longer: `another_language_shows_at_once` checks that the controls fit into the smallest window.
+- Arabic isn't there yet: on Windows, GPUI 0.9 draws the letters of Arabic words in reverse. That is fixed in `gpui-kit`
+  0.13, which needs a newer Rust than `rust-toolchain.toml` has. GPUI doesn't mirror the layout either.
 
 The time comes from `cx.background_executor().now()`, not `Instant::now()`, so that tests can move it on. Demo adapters
 have their own clock in tests (`adapter.rs`), so connecting takes none.

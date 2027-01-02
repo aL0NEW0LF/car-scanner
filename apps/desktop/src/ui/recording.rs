@@ -9,6 +9,8 @@ use super::parts::{card, row, status_dot};
 use crate::scanner::{Connection, Scanner};
 use crate::settings::Settings;
 use crate::trips::{self, Recording};
+use crate::words::Text;
+use crate::{t, tn};
 
 /// `None` if nothing is recorded and there is nothing to record either.
 pub fn recording_bar(scanner: &Entity<Scanner>, cx: &App) -> Option<AnyElement> {
@@ -17,9 +19,14 @@ pub fn recording_bar(scanner: &Entity<Scanner>, cx: &App) -> Option<AnyElement> 
         Some(recording) => {
             let now = cx.background_executor().now();
             let time = trips::clock(now.duration_since(recording.started_at));
-            let stop = button("stop-recording", "Stop", scanner, Scanner::stop_recording);
+            let stop = button(
+                "stop-recording",
+                t!("Stop"),
+                scanner,
+                Scanner::stop_recording,
+            );
             let text = row(
-                format!("Recording · {time}"),
+                t!("Recording · {time}", time),
                 Some(progress(recording, state.connection()).into()),
                 stop,
                 cx,
@@ -30,16 +37,24 @@ pub fn recording_bar(scanner: &Entity<Scanner>, cx: &App) -> Option<AnyElement> 
         }
         None => {
             let car = state.shown_car()?;
-            let values = match Settings::of(cx).shown(&car.values).len() {
+            let about = match Settings::of(cx).shown(&car.values).len() {
                 0 => return None,
-                1 => "the value shown".to_owned(),
-                count if count == car.values.len() => format!("all {count} values"),
-                count => format!("the {count} values shown"),
+                count if count == car.values.len() && count > 1 => {
+                    t!(
+                        "Keeps all {count} values in a file that you can open later.",
+                        count
+                    )
+                }
+                count => tn!(
+                    count,
+                    "Keeps the value shown in a file that you can open later.",
+                    "Keeps the {count} values shown in a file that you can open later."
+                ),
             };
             row(
-                "Record a trip",
-                Some(format!("Keeps {values} in a file that you can open later.").into()),
-                record_button("Record", scanner, cx),
+                t!("Record a trip"),
+                Some(about.into()),
+                record_button(t!("Record"), scanner, cx),
                 cx,
             )
         }
@@ -48,7 +63,7 @@ pub fn recording_bar(scanner: &Entity<Scanner>, cx: &App) -> Option<AnyElement> 
     Some(bar.into_any_element())
 }
 
-pub fn record_button(label: &'static str, scanner: &Entity<Scanner>, cx: &App) -> Button {
+pub fn record_button(label: Text, scanner: &Entity<Scanner>, cx: &App) -> Button {
     let state = scanner.read(cx);
     let car = state.car().filter(|_| state.trips().starting.is_none());
     let ready = car.is_some_and(|car| !Settings::of(cx).shown(&car.values).is_empty());
@@ -57,7 +72,7 @@ pub fn record_button(label: &'static str, scanner: &Entity<Scanner>, cx: &App) -
 
 fn button(
     id: &'static str,
-    label: &'static str,
+    label: Text,
     scanner: &Entity<Scanner>,
     action: fn(&mut Scanner, &mut gpui_kit::Context<Scanner>),
 ) -> Button {
@@ -68,11 +83,11 @@ fn button(
         .on_click(move |_, _, cx| scanner.update(cx, action))
 }
 
-fn progress(recording: &Recording, connection: &Connection) -> String {
+fn progress(recording: &Recording, connection: &Connection) -> Text {
     let rows = trips::count(recording.rows);
     match connection {
-        Connection::Reconnecting { .. } => format!("{rows} · reconnecting to the adapter…"),
-        _ if recording.silence.is_silent() => format!("{rows} · waiting for the car…"),
+        Connection::Reconnecting { .. } => t!("{rows} · reconnecting to the adapter…", rows),
+        _ if recording.silence.is_silent() => t!("{rows} · waiting for the car…", rows),
         _ => rows,
     }
 }

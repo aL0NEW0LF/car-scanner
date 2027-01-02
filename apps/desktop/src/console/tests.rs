@@ -48,7 +48,7 @@ fn with_console<T>(
 fn last(scanner: &Entity<Scanner>, cx: &TestAppContext) -> (LineKind, String) {
     with_console(scanner, cx, |console| {
         let line = console.lines.last().expect("a line");
-        (line.kind, line.text.clone())
+        (line.kind, line.text.to_string())
     })
 }
 
@@ -59,7 +59,9 @@ fn problem(scanner: &Entity<Scanner>, cx: &TestAppContext) -> String {
 }
 
 fn question(scanner: &Entity<Scanner>, cx: &TestAppContext) -> Option<String> {
-    with_console(scanner, cx, |console| Some(console.asking.as_ref()?.text()))
+    with_console(scanner, cx, |console| {
+        Some(console.asking.as_ref()?.text().into())
+    })
 }
 
 fn read_codes(scanner: &Entity<Scanner>, cx: &mut TestAppContext) {
@@ -524,26 +526,28 @@ fn a_request_goes_where_the_confirmed_settings_point() {
     ];
     for (settings, command, destination) in cases {
         assert_eq!(
-            typed(settings).destination(command),
+            typed(settings).destination(command).map(String::from),
             destination,
             "{settings:?} {command}"
         );
     }
 
+    let destination =
+        |settings: &Settings, command: &str| settings.destination(command).map(String::from);
     // One that the adapter didn't confirm isn't one: the library goes on with the one before.
     for reply in [Some("?"), Some(""), Some("NO DATA"), None] {
         let mut settings = typed(&["ATSH7E1"]);
         let reply = reply.map(|reply| [reply.to_owned()]);
         settings.after("ATSH7E2", reply.as_ref().map(|lines| &lines[..]));
-        assert_eq!(settings.destination("04"), set("ATSH7E1"));
+        assert_eq!(destination(&settings, "04"), set("ATSH7E1"));
     }
 
     // Data announced to an OBDLink goes where the announcement said, once.
     let mut settings = Settings::default();
     settings.after("STPX H:7E1, L:4", Some(&["DATA".into()]));
-    assert_eq!(settings.destination("14FFFFFF"), set("STPXH:7E1,L:4"));
+    assert_eq!(destination(&settings, "14FFFFFF"), set("STPXH:7E1,L:4"));
     settings.after("14FFFFFF", Some(&["7E90154".into()]));
-    assert_eq!(settings.destination("14FFFFFF"), all);
+    assert_eq!(destination(&settings, "14FFFFFF"), all);
 }
 
 #[test]

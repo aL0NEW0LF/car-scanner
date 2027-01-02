@@ -9,8 +9,10 @@ use gpui_kit::BackgroundExecutor;
 use obdii::{FreezeFrame, MissingReason, ObdClient, ObdError, Readiness, TroubleCodes};
 
 use crate::console::CommandClear;
-use crate::failure::{car_may_be_asleep, reason};
+use crate::failure::{car_may_be_asleep, reason, refusal};
 use crate::monitor_tests::DetailedTests;
+use crate::t;
+use crate::words::Text;
 use texts::missing_reasons;
 
 /// Mode 01 PID 01: the check-engine light and the self-tests.
@@ -58,23 +60,23 @@ pub enum Work {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
     pub is_good: bool,
-    pub title: String,
-    pub text: String,
+    pub title: Text,
+    pub text: Text,
 }
 
 impl Notice {
-    pub fn good(title: impl Into<String>, text: impl Into<String>) -> Self {
+    pub fn good(title: Text, text: Text) -> Self {
         Self {
             is_good: true,
             ..Self::bad(title, text)
         }
     }
 
-    pub fn bad(title: impl Into<String>, text: impl Into<String>) -> Self {
+    pub fn bad(title: Text, text: Text) -> Self {
         Self {
             is_good: false,
-            title: title.into(),
-            text: text.into(),
+            title,
+            text,
         }
     }
 }
@@ -87,10 +89,29 @@ pub enum Ending {
 }
 
 impl Ending {
-    fn text(self) -> &'static str {
+    fn before_reading_again(self) -> Text {
         match self {
-            Self::Lost => "the connection was lost",
-            Self::ByUser => "you disconnected",
+            Self::Lost => t!(
+                "The connection was lost before they could be read again. Once the app is connected again, with the \
+                 ignition ON, click Read."
+            ),
+            Self::ByUser => t!(
+                "You disconnected before they could be read again. Once the app is connected again, with the ignition \
+                 ON, click Read."
+            ),
+        }
+    }
+
+    fn before_confirmed(self) -> Text {
+        match self {
+            Self::Lost => t!(
+                "The connection was lost before the car confirmed it. Once the app is connected again, with the \
+                 ignition ON, click Read to see."
+            ),
+            Self::ByUser => t!(
+                "You disconnected before the car confirmed it. Once the app is connected again, with the ignition ON, \
+                 click Read to see."
+            ),
         }
     }
 }
@@ -101,8 +122,8 @@ impl FaultCodes {
         self.cleared_meanwhile = None;
         let asked = std::mem::take(&mut self.asking);
         self.tests.ended(match how {
-            Ending::Lost => "The connection was lost before all results were read.",
-            Ending::ByUser => "Reading stopped.",
+            Ending::Lost => t!("The connection was lost before all results were read."),
+            Ending::ByUser => t!("Reading stopped."),
         });
         match self.work.take() {
             Some(Work::Clearing(clear)) => {
@@ -114,14 +135,16 @@ impl FaultCodes {
                 self.notice = Some(Clear::notice_without_connection(clear.as_ref(), how));
             }
             Some(Work::Reading) if how == Ending::Lost => {
-                let text = "The connection was lost before the car had reported everything.";
+                let text = t!("The connection was lost before the car had reported everything.");
                 self.could_not_read(text, true);
             }
             _ if asked && how == Ending::Lost => {
                 self.notice = Some(Notice::bad(
-                    "The fault codes were not cleared",
-                    "The connection was lost before you confirmed. To clear them, click Clear codes once the app is \
-                     connected again.",
+                    t!("The fault codes were not cleared"),
+                    t!(
+                        "The connection was lost before you confirmed. To clear them, click Clear codes once the app \
+                         is connected again."
+                    ),
                 ));
             }
             _ => {}
@@ -153,40 +176,46 @@ impl FaultCodes {
         // A module's 14 was maybe for the engine too, maybe not.
         self.notice = Some(if !clear.cleared_obd_codes() {
             Notice::bad(
-                "The fault codes may have been cleared",
-                "A command sent from the Console may have done it, so those read before are no longer shown. Leave \
-                 the ignition ON and click Read to see.",
+                t!("The fault codes may have been cleared"),
+                t!(
+                    "A command sent from the Console may have done it, so those read before are no longer shown. Leave \
+                     the ignition ON and click Read to see."
+                ),
             )
         } else if clear.is_everywhere {
             Notice::bad(
-                CLEARED,
-                "That was done from the Console, so those read before are no longer shown. Leave the ignition ON and \
-                 click Read to see what the car reports now.",
+                cleared(),
+                t!(
+                    "That was done from the Console, so those read before are no longer shown. Leave the ignition ON \
+                     and click Read to see what the car reports now."
+                ),
             )
         } else {
             Notice::bad(
-                CLEARED,
-                "That was done from the Console, but not all of the car's computers confirmed it. Those read before \
-                 are no longer shown. Leave the ignition ON and click Read to see what is left.",
+                cleared(),
+                t!(
+                    "That was done from the Console, but not all of the car's computers confirmed it. Those read \
+                     before are no longer shown. Leave the ignition ON and click Read to see what is left."
+                ),
             )
         });
     }
 
     /// `keep`: whether the codes read before can stay. They mustn't under a message after which they
     /// could pass for what the car reports now.
-    pub fn could_not_read(&mut self, text: &str, keep: bool) {
+    pub fn could_not_read(&mut self, text: Text, keep: bool) {
         self.report.take_if(|_| !keep);
         let text = match self.report {
-            Some(_) => format!("{text} Below is what was read before."),
-            None => text.to_owned(),
+            Some(_) => text.then(t!("Below is what was read before.")),
+            None => text,
         };
-        self.notice = Some(Notice::bad("The codes couldn't be read", text));
+        self.notice = Some(Notice::bad(t!("The codes couldn't be read"), text));
     }
 
     /// The car said no, so nothing has changed.
     pub fn clear_refused(&mut self, error: &ObdError) {
-        let text = sentence(&reason(error));
-        self.notice = Some(Notice::bad("The fault codes were not cleared", text));
+        let text = reason(error).sentence();
+        self.notice = Some(Notice::bad(t!("The fault codes were not cleared"), text));
     }
 }
 
@@ -206,30 +235,31 @@ pub async fn read(client: &ObdClient) -> Result<Report, ObdError> {
 /// # Errors
 ///
 /// Only [`ObdError::ConnectionLost`].
-pub async fn why_not_read(
-    client: &ObdClient,
-    error: &ObdError,
-) -> Result<(String, bool), ObdError> {
+pub async fn why_not_read(client: &ObdClient, error: &ObdError) -> Result<(Text, bool), ObdError> {
     let why = reason(error);
     // Turning the ignition on, the usual advice for silence, wouldn't help then.
     if car_may_be_asleep(error) && car_answers(client).await? {
-        let text = format!("The car answers other requests, but not this one: {why}. Try again.");
+        let text = t!(
+            "The car answers other requests, but not this one: {why}. Try again.",
+            why
+        );
         return Ok((text, false));
     }
     Ok(match error {
         ObdError::NoData { .. } => {
             let text =
-                "The car didn't answer. Turn the ignition ON (or start the engine) and retry.";
-            (text.into(), false)
+                t!("The car didn't answer. Turn the ignition ON (or start the engine) and retry.");
+            (text, false)
         }
         error if car_may_be_asleep(error) => {
-            let text = format!(
+            let text = t!(
                 "The car can't be reached: {why}. The ignition is probably off: turn it ON (or start the engine) and \
-                 retry."
+                 retry.",
+                why
             );
             (text, true)
         }
-        _ => (sentence(&why), true),
+        _ => (why.sentence(), true),
     })
 }
 
@@ -248,10 +278,10 @@ async fn car_answers(client: &ObdClient) -> Result<bool, ObdError> {
 pub enum Clear {
     Confirmed,
     /// Some of the car's computers confirmed it: whose confirmation is missing.
-    Partly(String),
+    Partly(Text),
     /// Nobody confirmed it, and why. The car may still have done it.
     Unconfirmed {
-        reason: String,
+        reason: Text,
         /// Nothing answered: the car may be asleep, or busy clearing.
         was_silent: bool,
     },
@@ -331,10 +361,13 @@ pub async fn read_after(
     }
 }
 
-const CLEARED: &str = "Fault codes cleared";
-/// After a lost connection the app connects again by itself, unless the user stops it.
-const READ_AGAIN: &str = "Once the app is connected again, with the ignition ON, click Read";
-const NOT_KNOWN: &str = "It isn't known whether the codes were cleared";
+fn cleared() -> Text {
+    t!("Fault codes cleared")
+}
+
+fn not_known() -> Text {
+    t!("It isn't known whether the codes were cleared")
+}
 
 impl Clear {
     pub fn notice(&self, afterwards: &Afterwards) -> Notice {
@@ -343,36 +376,38 @@ impl Clear {
             Afterwards::Unread => false,
             Afterwards::Silent => {
                 return Notice::bad(
-                    NOT_KNOWN,
-                    "The car answered neither the request to clear them nor the one to read them again. The ignition \
-                     may be off: turn it ON and click Read to see.",
+                    not_known(),
+                    t!(
+                        "The car answered neither the request to clear them nor the one to read them again. The \
+                         ignition may be off: turn it ON and click Read to see."
+                    ),
                 );
             }
         };
         let now = if is_read {
-            "Below is what the car reported after that."
+            t!("Below is what the car reported after that.")
         } else {
-            "They couldn't be read again: leave the ignition ON and click Read."
+            t!("They couldn't be read again: leave the ignition ON and click Read.")
         };
         match self {
             Self::Confirmed => {
-                let text = format!("The readiness monitors are reset too. {now}");
+                let text = t!("The readiness monitors are reset too.").then(now);
                 Notice {
                     is_good: is_read,
-                    ..Notice::good(CLEARED, text)
+                    ..Notice::good(cleared(), text)
                 }
             }
-            Self::Partly(missing) => Notice::bad(CLEARED, format!("{} {now}", not_by_all(missing))),
+            Self::Partly(missing) => Notice::bad(cleared(), not_by_all(missing).then(now)),
             Self::Unconfirmed { reason, .. } if is_read => Notice::bad(
-                "The car didn't confirm that the codes were cleared",
-                format!("{} {now}", sentence(reason)),
+                t!("The car didn't confirm that the codes were cleared"),
+                reason.clone().sentence().then(now),
             ),
             Self::Unconfirmed { reason, .. } => Notice::bad(
-                NOT_KNOWN,
-                format!(
-                    "{} Leave the ignition ON and click Read to see.",
-                    sentence(reason)
-                ),
+                not_known(),
+                reason
+                    .clone()
+                    .sentence()
+                    .then(t!("Leave the ignition ON and click Read to see.")),
             ),
         }
     }
@@ -380,54 +415,38 @@ impl Clear {
     /// The connection ended before the codes were read again, or, without a `clear`, before anything
     /// was confirmed.
     fn notice_without_connection(clear: Option<&Self>, how: Ending) -> Notice {
-        let how = how.text();
-        let read_again = format!(
-            "{} before they could be read again. {READ_AGAIN}.",
-            capitalised(how)
-        );
         match clear {
-            Some(Self::Confirmed) => Notice::bad(CLEARED, read_again),
+            Some(Self::Confirmed) => Notice::bad(cleared(), how.before_reading_again()),
             Some(Self::Partly(missing)) => {
-                Notice::bad(CLEARED, format!("{} {read_again}", not_by_all(missing)))
+                let text = not_by_all(missing).then(how.before_reading_again());
+                Notice::bad(cleared(), text)
             }
-            Some(Self::Unconfirmed { .. }) | None => Notice::bad(
-                NOT_KNOWN,
-                format!(
-                    "{} before the car confirmed it. {READ_AGAIN} to see.",
-                    capitalised(how)
-                ),
-            ),
+            Some(Self::Unconfirmed { .. }) | None => {
+                Notice::bad(not_known(), how.before_confirmed())
+            }
         }
     }
 }
 
-fn not_by_all(missing: &str) -> String {
-    format!("Not all of the car's computers confirmed it: {missing}.")
-}
-
-fn capitalised(text: &str) -> String {
-    let mut text = text.to_owned();
-    if let Some(first) = text.get_mut(..1) {
-        first.make_ascii_uppercase();
-    }
-    text
-}
-
-/// A reason, which is part of a sentence elsewhere, as a sentence of its own.
-fn sentence(reason: &str) -> String {
-    format!("{}.", capitalised(reason))
+fn not_by_all(missing: &Text) -> Text {
+    t!(
+        "Not all of the car's computers confirmed it: {missing}.",
+        missing
+    )
 }
 
 /// As part of a sentence.
-fn why_missing(reason: MissingReason, ecu: &str) -> String {
+fn why_missing(reason: MissingReason, ecu: Text) -> Text {
     match reason {
-        MissingReason::NoAnswer => format!("{ecu} didn't answer"),
-        MissingReason::Damaged => format!("the answer of {ecu} was cut short or damaged"),
+        MissingReason::NoAnswer => t!("{ecu} didn't answer", ecu),
+        MissingReason::Damaged => t!("the answer of {ecu} was cut short or damaged", ecu),
         MissingReason::CodesNotListed => {
-            format!("{ecu} counts more stored codes than it listed")
+            t!("{ecu} counts more stored codes than it listed", ecu)
         }
-        // "refused: conditions not correct (22)"
-        reason => format!("{ecu} {reason}"),
+        reason => match refusal(reason) {
+            Some((reason, code)) => t!("{ecu} refused: {reason} ({code})", ecu, reason, code),
+            None => Text::raw(reason.to_string()),
+        },
     }
 }
 

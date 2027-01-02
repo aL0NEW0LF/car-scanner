@@ -17,6 +17,8 @@ dirs = "6"
 gpui-kit = "0.9.1"
 obdii = { path = "../../libs/obdii-rust" }
 serde_json = "1"
+# GPUI brings it on Linux. It says which language the computer is set to.
+sys-locale = "0.3"
 
 [build-dependencies]
 # Embeds the Windows version information, see build.rs.

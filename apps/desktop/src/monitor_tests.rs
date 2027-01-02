@@ -3,7 +3,9 @@
 
 use obdii::{MonitorTest, MonitorTestStatus, MonitorTests};
 
+use crate::t;
 use crate::units::Units;
+use crate::words::Text;
 
 /// How near to a limit counts as close: this part of the room between the limits, or of the only
 /// limit.
@@ -24,7 +26,7 @@ pub struct DetailedTests {
     /// While they are read.
     pub progress: Option<Progress>,
     /// Why there are none.
-    pub message: Option<String>,
+    pub message: Option<Text>,
 }
 
 /// How many of the car's systems are read. The total is 0 until the car has listed them.
@@ -35,10 +37,10 @@ pub struct Progress {
 }
 
 impl Progress {
-    pub fn text(self) -> String {
+    pub fn text(self) -> Text {
         match self {
-            Self { total: 0, .. } => "Asking the car which tests it has…".into(),
-            Self { done, total } => format!("Reading the results: {done} of {total}…"),
+            Self { total: 0, .. } => t!("Asking the car which tests it has…"),
+            Self { done, total } => t!("Reading the results: {done} of {total}…", done, total),
         }
     }
 }
@@ -55,17 +57,19 @@ impl DetailedTests {
     pub fn read(&mut self, tests: Option<MonitorTests>) {
         let tests = tests.filter(|tests| !tests.results.is_empty() || !tests.unread.is_empty());
         if tests.is_none() {
-            self.ended("The car doesn't report detailed test results in the standard way. That is normal for cars that \
-                 don't use CAN (many until about 2008).");
+            self.ended(t!(
+                "The car doesn't report detailed test results in the standard way. That is normal for cars that don't \
+                 use CAN (many until about 2008)."
+            ));
         }
         self.progress = None;
         self.results = tests;
     }
 
     /// Nothing comes of the read that is under way, if there is one.
-    pub fn ended(&mut self, why: &str) {
+    pub fn ended(&mut self, why: Text) {
         if self.progress.take().is_some() {
-            self.message = Some(why.into());
+            self.message = Some(why);
         }
     }
 
@@ -74,12 +78,18 @@ impl DetailedTests {
         if self.results.is_none() && self.progress.is_none() {
             return;
         }
-        let cleared = if confirmed { "were" } else { "may have been" };
-        *self = Self {
-            message: Some(format!(
-                "Fault codes {cleared} cleared, which resets these results too, so those from before are no longer \
+        let message = if confirmed {
+            t!(
+                "Fault codes were cleared, which resets these results too, so those from before are no longer shown."
+            )
+        } else {
+            t!(
+                "Fault codes may have been cleared, which resets these results too, so those from before are no longer \
                  shown."
-            )),
+            )
+        };
+        *self = Self {
+            message: Some(message),
             ..Self::default()
         };
     }
@@ -145,50 +155,63 @@ impl<'a> Groups<'a> {
     }
 
     /// The system tested, with its computer's address if several answered.
-    pub fn system(&self, test: &MonitorTest) -> String {
+    pub fn system(&self, test: &MonitorTest) -> Text {
         let name = system(test.monitor_id);
         if self.several_ecus && !test.ecu.is_empty() {
-            format!("{name} ({})", test.ecu)
+            t!("{name} ({ecu})", name, ecu = &test.ecu)
         } else {
             name
         }
     }
 }
 
-fn system(id: u8) -> String {
-    MonitorTests::monitor_name(id)
-        .unwrap_or_else(|| format!("System {id:02X} (defined by the car maker)"))
+fn system(id: u8) -> Text {
+    MonitorTests::monitor_name(id).map_or_else(
+        || {
+            t!(
+                "System {id} (defined by the car maker)",
+                id = format!("{id:02X}")
+            )
+        },
+        Text::known,
+    )
 }
 
 /// What a test measures; its number if the car maker defined it.
-pub fn measured(test: &MonitorTest) -> String {
-    test.test_name()
-        .map_or_else(|| format!("Test {:02X}", test.test_id), Into::into)
+pub fn measured(test: &MonitorTest) -> Text {
+    test.test_name().map_or_else(
+        || t!("Test {id}", id = format!("{:02X}", test.test_id)),
+        Text::known,
+    )
 }
 
 /// "0.745 V", or that it hasn't run.
-pub fn value(test: &MonitorTest, units: Units) -> String {
+pub fn value(test: &MonitorTest, units: Units) -> Text {
     if test.status() == MonitorTestStatus::NotRun {
-        return "Not run yet".into();
+        return t!("Not run yet");
     }
-    with_unit(&test.value_text(), test, units)
+    Text::raw(with_unit(&test.value_text(), test, units))
 }
 
 /// What the car allows: "At least 0.600 V", "At most 50", "Allowed: 2 – 30 Ω". `None` if the test
 /// hasn't run.
-pub fn limits(test: &MonitorTest, units: Units) -> Option<String> {
+pub fn limits(test: &MonitorTest, units: Units) -> Option<Text> {
     match test.status() {
         MonitorTestStatus::NotRun => return None,
-        MonitorTestStatus::NoLimits => return Some("No usable limits".into()),
+        MonitorTestStatus::NoLimits => return Some(t!("No usable limits")),
         _ => {}
     }
     Some(match (test.min_text(), test.max_text()) {
         (Some(min), Some(max)) => {
             let (min, _) = units.show(&min, test.unit());
-            format!("Allowed: {min} – {}", with_unit(&max, test, units))
+            t!(
+                "Allowed: {min} – {max}",
+                min,
+                max = with_unit(&max, test, units)
+            )
         }
-        (Some(min), None) => format!("At least {}", with_unit(&min, test, units)),
-        (None, Some(max)) => format!("At most {}", with_unit(&max, test, units)),
+        (Some(min), None) => t!("At least {limit}", limit = with_unit(&min, test, units)),
+        (None, Some(max)) => t!("At most {limit}", limit = with_unit(&max, test, units)),
         (None, None) => return None,
     })
 }
@@ -199,16 +222,20 @@ fn with_unit(text: &str, test: &MonitorTest, units: Units) -> String {
 }
 
 /// The systems that couldn't be read.
-pub fn unread(ids: &[u8]) -> String {
+pub fn unread(ids: &[u8]) -> Text {
     let names = ids.iter().map(|id| {
         if id % RANGE == 0 {
             let last = id.saturating_add(RANGE);
-            format!("systems {:02X} to {last:02X}", id + 1)
+            t!(
+                "systems {first} to {last}",
+                first = format!("{:02X}", id + 1),
+                last = format!("{last:02X}")
+            )
         } else {
             system(*id)
         }
     });
-    names.collect::<Vec<_>>().join("; ")
+    Text::joined(names, "; ")
 }
 
 #[cfg(test)]
@@ -359,8 +386,8 @@ mod tests {
             let test = maker.test(value_, min, max, scaling);
             let units = Units::DEFAULT;
             (
-                value(&test, units),
-                limits(&test, units).unwrap_or_default(),
+                value(&test, units).to_string(),
+                limits(&test, units).unwrap_or_default().to_string(),
             )
         };
         let texts = |value: &str, limits: &str| (value.to_owned(), limits.to_owned());

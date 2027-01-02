@@ -29,7 +29,8 @@ use gpui_kit::{
 
 use crate::actions::{OpenSettings, ToggleSidebar};
 use crate::scanner::{CarNotice, Connection, Scanner};
-use crate::theme;
+use crate::words::Text;
+use crate::{t, theme, tn};
 use codes::CodesPage;
 use connection::ConnectionPage;
 use console::ConsolePage;
@@ -40,7 +41,7 @@ use trips::TripsPage;
 const SIDEBAR_WIDTH: Pixels = px(240.);
 const HEADER_HEIGHT: Pixels = px(44.);
 /// In a narrower one, the summary would push the window buttons out of the window.
-const HEADER_WITH_SUMMARY: Pixels = px(420.);
+const HEADER_WITH_SUMMARY: Pixels = px(500.);
 
 /// The red, yellow and green buttons of macOS are on top of what is in this corner.
 const WINDOW_BUTTONS: Pixels = if cfg!(target_os = "macos") {
@@ -69,14 +70,14 @@ impl Page {
         Self::Settings,
     ];
 
-    fn title(self) -> &'static str {
+    fn title(self) -> Text {
         match self {
-            Self::Connection => "Connection",
-            Self::Live => "Live values",
-            Self::Codes => "Fault codes",
-            Self::Trips => "Trips",
-            Self::Console => "Console",
-            Self::Settings => "Settings",
+            Self::Connection => t!("Connection"),
+            Self::Live => t!("Live values"),
+            Self::Codes => t!("Fault codes"),
+            Self::Trips => t!("Trips"),
+            Self::Console => t!("Console"),
+            Self::Settings => t!("Settings"),
         }
     }
 
@@ -242,16 +243,17 @@ impl Workspace {
     fn status(&self, cx: &Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (color, text): (_, SharedString) = match self.scanner.read(cx).connection() {
-            Connection::Disconnected => {
-                (theme.muted_foreground.opacity(0.4), "Not connected".into())
-            }
-            Connection::Connecting { .. } => (theme.warning, "Connecting…".into()),
+            Connection::Disconnected => (
+                theme.muted_foreground.opacity(0.4),
+                t!("Not connected").into(),
+            ),
+            Connection::Connecting { .. } => (theme.warning, t!("Connecting…").into()),
             Connection::Connected(car) if car.is_silent => {
-                (theme.warning, "The car doesn't answer".into())
+                (theme.warning, t!("The car doesn't answer").into())
             }
             Connection::Connected(car) => (theme.success, car.adapter.name().into()),
-            Connection::Reconnecting { .. } => (theme.warning, "Reconnecting…".into()),
-            Connection::Failed { .. } => (theme.danger, "Not connected".into()),
+            Connection::Reconnecting { .. } => (theme.warning, t!("Reconnecting…").into()),
+            Connection::Failed { .. } => (theme.danger, t!("Not connected").into()),
         };
         let hover = theme.sidebar_accent.opacity(0.8);
         h_flex()
@@ -290,7 +292,7 @@ impl Workspace {
                         div().occlude().child(
                             SidebarToggleButton::new()
                                 .collapsed(self.sidebar_hidden)
-                                .accessibility_label("Show or hide the sidebar")
+                                .accessibility_label(t!("Show or hide the sidebar"))
                                 .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
                         ),
                     )
@@ -316,11 +318,11 @@ impl Workspace {
             Connection::Reconnecting { car, step } if self.page != Page::Connection => {
                 let stop = Button::new("stop-reconnecting")
                     .small()
-                    .label("Stop")
+                    .label(t!("Stop"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.scanner.update(cx, Scanner::disconnect);
                     }));
-                let title = format!("Reconnecting to {}", car.adapter.name());
+                let title = t!("Reconnecting to {adapter}", adapter = car.adapter.name());
                 let stop = Some(stop.into_any_element());
                 Some(notice(Tone::Busy, title, step.clone(), stop, cx))
             }
@@ -329,20 +331,24 @@ impl Workspace {
         let car = scanner.car_notice().map(|car| {
             let (title, text) = match car {
                 CarNotice::Another => (
-                    "This is another car",
-                    "The adapter was moved while the app reconnected. What was read from the first car isn't shown \
-                     any more.",
+                    t!("This is another car"),
+                    t!(
+                        "The adapter was moved while the app reconnected. What was read from the first car isn't \
+                         shown any more."
+                    ),
                 ),
                 CarNotice::MaybeAnother => (
-                    "This may be another car",
-                    "After the reconnection, the app couldn't tell for sure whether the adapter is still in the same \
-                     car. If it isn't, disconnect and connect again: until then, the results of both cars can be \
-                     mixed.",
+                    t!("This may be another car"),
+                    t!(
+                        "After the reconnection, the app couldn't tell for sure whether the adapter is still in the \
+                         same car. If it isn't, disconnect and connect again: until then, the results of both cars can \
+                         be mixed."
+                    ),
                 ),
             };
             let ok = Button::new("dismiss-car-notice")
                 .small()
-                .label("OK")
+                .label(t!("OK"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.scanner.update(cx, Scanner::dismiss_car_notice);
                 }));
@@ -356,7 +362,7 @@ impl Workspace {
             };
             let ok = Button::new("dismiss-trip-notice")
                 .small()
-                .label("OK")
+                .label(t!("OK"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.scanner.update(cx, Scanner::dismiss_trip_notice);
                 }));
@@ -387,14 +393,15 @@ impl Workspace {
     }
 
     /// At the right of the header: how fast the values are read.
-    fn summary(&self, cx: &App) -> Option<String> {
+    fn summary(&self, cx: &App) -> Option<Text> {
         let car = self.scanner.read(cx).car()?;
         let round = car.round.filter(|_| self.page == Page::Live)?;
         let count = self.scanner.read(cx).values_to_read(cx).len();
-        let values = if count == 1 { "value" } else { "values" };
-        Some(format!(
-            "{count} {values} every {:.1} s",
-            round.as_secs_f32()
+        Some(tn!(
+            count,
+            "{count} value every {seconds} s",
+            "{count} values every {seconds} s",
+            seconds = format!("{:.1}", round.as_secs_f32()),
         ))
     }
 }
@@ -467,7 +474,8 @@ mod tests {
     };
     use obdii::simulator::DemoScenario;
 
-    use super::{Page, Workspace};
+    use super::{HEADER_WITH_SUMMARY, Page, SIDEBAR_WIDTH, Workspace};
+    use crate::codes::texts;
     use crate::fake_link::{Faults, vin_frames};
     use crate::live::LiveValue;
     use crate::scanner::Connection;
@@ -889,6 +897,75 @@ mod tests {
             }
         })
         .unwrap();
+    }
+
+    #[gpui_kit::test]
+    async fn another_language_shows_at_once(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        let scanner = workspace.read_with(cx, |workspace, _| workspace.scanner.clone());
+        Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Codes, cx));
+        wait_for(window, "read-codes", cx).await;
+        click(window, "read-codes", cx);
+        cx.run_until_parked();
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Live, cx));
+        cx.run_until_parked();
+        let coolant = |cx: &mut TestAppContext| label(window, "Coolant temp", cx);
+        assert!(coolant(cx).starts_with("Coolant temp: "));
+
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Settings, cx));
+        wait_for(window, "fr", cx).await;
+        click(window, "fr", cx);
+        cx.run_until_parked();
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Live, cx));
+        cx.executor().advance_clock(SECOND);
+        cx.run_until_parked();
+        let french = coolant(cx);
+        assert!(
+            french.starts_with("Temp. liquide de refroidissement\u{a0}: "),
+            "{french}"
+        );
+        // Also what was read before.
+        scanner.read_with(cx, |scanner, _| {
+            let report = scanner.codes().report.as_ref().unwrap();
+            let system = texts::verdict(report.readiness.as_ref(), true).headline;
+            assert!(system.starts_with("Voyant moteur allumé"), "{system}");
+        });
+
+        // French is longer, and still fits: where the header gets its summary, and into the smallest window.
+        cx.simulate_window_resize(window, size(SIDEBAR_WIDTH + HEADER_WITH_SUMMARY, px(420.)));
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let buttons = window.find("window-controls").bounds();
+            assert!(
+                buttons.right() <= window.viewport_size().width,
+                "{buttons:?}"
+            );
+        })
+        .unwrap();
+        workspace.read_with(cx, |workspace, cx| {
+            let summary = workspace.summary(cx).unwrap();
+            assert!(summary.starts_with("18 valeurs toutes les "), "{summary}");
+        });
+        cx.simulate_window_resize(window, size(px(560.), px(420.)));
+        for (page, controls) in [
+            (Page::Connection, &["disconnect", "show-live"][..]),
+            (Page::Live, &["window-controls", "choose-values"]),
+            (Page::Codes, &["read-codes", "clear-codes", "read-tests"]),
+            (Page::Trips, &["window-controls"]),
+            (Page::Settings, &["fr", "dark", "mi", "°F", "psi"]),
+        ] {
+            workspace.update(cx, |workspace, cx| workspace.open(page, cx));
+            cx.run_until_parked();
+            cx.update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                for control in controls {
+                    let bounds = window.find(*control).bounds();
+                    assert!(bounds.right() <= px(560.), "{control}: {bounds:?}");
+                }
+            })
+            .unwrap();
+        }
     }
 
     #[gpui_kit::test]

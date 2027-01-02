@@ -88,6 +88,9 @@ request that changes the `values-fr` or `values-ar` files.
 To add a language, copy the `values-fr` folder to `values-<code>`, translate it, and add the code to
 `TranslationsTest`. Android lists it in the per-app language setting by itself.
 
+The desktop app is in English and French. Its French is in `apps/desktop/assets/languages/fr.json`, by the English text
+that stands in the code; where both apps say the same, use the same words. Corrections are welcome there too.
+
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/):

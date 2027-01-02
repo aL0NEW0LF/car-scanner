@@ -10,6 +10,8 @@ use chrono::{DateTime, Local, NaiveDateTime};
 use super::csv::{Reader, Row, RowClock};
 use super::recorder::TripRecorder;
 use crate::live::LiveValue;
+use crate::t;
+use crate::words::Text;
 
 const PREFIX: &str = "trip_";
 const STARTED_AT: &str = "%Y-%m-%d_%H-%M-%S";
@@ -29,15 +31,19 @@ pub struct TripSummary {
 }
 
 impl TripSummary {
-    pub fn title(&self) -> String {
+    pub fn title(&self) -> Text {
         match self.started_at {
-            Some(at) => at.format("%-d %b %Y, %H:%M").to_string(),
-            None => self
-                .path
-                .file_stem()
-                .unwrap_or_default()
-                .display()
-                .to_string(),
+            Some(at) => t!(
+                "{day} {month} {year}, {time}",
+                day = at.format("%-d").to_string(),
+                month = Text::known(at.format("%b").to_string()),
+                year = at.format("%Y").to_string(),
+                time = at.format("%H:%M").to_string()
+            ),
+            None => {
+                let name = self.path.file_stem().unwrap_or_default();
+                Text::raw(name.display().to_string())
+            }
         }
     }
 
@@ -290,7 +296,10 @@ mod tests {
         let day = NaiveDate::from_ymd_opt(2026, 12, 17).unwrap();
         assert_eq!(trips[1].started_at, day.and_hms_opt(14, 3, 22));
         assert_eq!((trips[1].rows, trips[1].duration), (0, None));
-        assert_eq!((trips[2].title().as_str(), trips[2].rows), ("To work", 2));
+        assert_eq!(
+            (trips[2].title().to_string(), trips[2].rows),
+            ("To work".to_owned(), 2)
+        );
     }
 
     #[test]

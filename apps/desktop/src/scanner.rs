@@ -9,7 +9,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui_kit::{App, AppContext as _, AsyncApp, Context, SharedString, Task, WeakEntity};
+use gpui_kit::{App, AppContext as _, AsyncApp, Context, Task, WeakEntity};
 use obdii::{
     AdapterIdentity, AdapterInfo, ConnectStep, ObdClient, ObdError, ObdOptions, ObdProtocol,
     ObdTransport,
@@ -25,7 +25,9 @@ use crate::monitor_tests::Progress;
 use crate::reconnect;
 use crate::settings::Settings;
 use crate::silence::Silence;
+use crate::t;
 use crate::trips::{Ended, Trips};
+use crate::words::Text;
 
 /// On CAN, this many values share a request. The page is updated after each.
 const VALUES_PER_REQUEST: usize = 6;
@@ -40,18 +42,18 @@ pub enum Connection {
     Disconnected,
     Connecting {
         adapter: Adapter,
-        step: SharedString,
+        step: Text,
     },
     Connected(Box<Car>),
     /// It was lost, and the app tries to get it back. The client of `car` is closed.
     Reconnecting {
         car: Box<Car>,
-        step: SharedString,
+        step: Text,
     },
     /// It couldn't be made, or it was lost and didn't come back.
     Failed {
         adapter: Adapter,
-        message: SharedString,
+        message: Text,
     },
 }
 
@@ -216,7 +218,7 @@ impl Scanner {
         }
         self.connection = Connection::Connecting {
             adapter: adapter.clone(),
-            step: OPENING.into(),
+            step: opening(),
         };
         cx.notify();
         let open = self.open_link.clone();
@@ -224,7 +226,7 @@ impl Scanner {
             let result = shake_hands(&open, &adapter, cx, |now, cx| {
                 let _ = this.update(cx, |this, cx| {
                     if let Connection::Connecting { step, .. } = &mut this.connection {
-                        *step = step_text(now).into();
+                        *step = step_text(now);
                         cx.notify();
                     }
                 });
@@ -280,11 +282,8 @@ impl Scanner {
         cx.notify();
     }
 
-    fn failed(&mut self, adapter: Adapter, message: String, cx: &mut Context<Self>) {
-        self.connection = Connection::Failed {
-            adapter,
-            message: message.into(),
-        };
+    fn failed(&mut self, adapter: Adapter, message: Text, cx: &mut Context<Self>) {
+        self.connection = Connection::Failed { adapter, message };
         self.car_notice = None;
         cx.notify();
     }
@@ -307,7 +306,7 @@ impl Scanner {
         let (adapter, known) = (car.adapter.clone(), car.known.clone());
         self.connection = Connection::Reconnecting {
             car,
-            step: SharedString::default(),
+            step: Text::default(),
         };
         cx.notify();
         let open = self.open_link.clone();
@@ -402,7 +401,7 @@ impl Scanner {
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(Ok(report)) => this.codes.report = Some(report),
-                    Ok(Err((why, keep))) => this.codes.could_not_read(&why, keep),
+                    Ok(Err((why, keep))) => this.codes.could_not_read(why, keep),
                     Err(_) => return this.connection_lost(cx),
                 }
                 this.codes.work_done();
@@ -436,7 +435,7 @@ impl Scanner {
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(Ok(tests)) => this.codes.tests.read(tests),
-                    Ok(Err((why, _))) => this.codes.tests.ended(&why),
+                    Ok(Err((why, _))) => this.codes.tests.ended(why),
                     Err(_) => return this.connection_lost(cx),
                 }
                 cx.notify();
@@ -446,7 +445,7 @@ impl Scanner {
 
     pub fn stop_tests(&mut self, cx: &mut Context<Self>) {
         self.testing = None;
-        self.codes.tests.ended("Reading stopped.");
+        self.codes.tests.ended(t!("Reading stopped."));
         cx.notify();
     }
 
@@ -601,7 +600,9 @@ impl Scanner {
     }
 }
 
-const OPENING: &str = "Opening the connection…";
+fn opening() -> Text {
+    t!("Opening the connection…")
+}
 
 /// Opens a link to the adapter and finds the car. `on_step` is told what it is doing.
 async fn shake_hands(
@@ -641,11 +642,11 @@ async fn connect_again(
     known: KnownCar,
     scanner: &WeakEntity<Scanner>,
     cx: &mut AsyncApp,
-) -> Result<Found, String> {
-    let tell = |text: String, cx: &mut AsyncApp| {
+) -> Result<Found, Text> {
+    let tell = |text: Text, cx: &mut AsyncApp| {
         let _ = scanner.update(cx, |this, cx| {
             if let Connection::Reconnecting { step, .. } = &mut this.connection {
-                *step = text.into();
+                *step = text;
                 cx.notify();
             }
         });
@@ -662,9 +663,10 @@ async fn connect_again(
         tell(waiting, cx);
         cx.background_executor().timer(delay).await;
 
-        tell(format!("Attempt {attempt}: {OPENING}"), cx);
+        let attempted = |step: Text| t!("Attempt {attempt}: {step}", attempt, step);
+        tell(attempted(opening()), cx);
         let result = shake_hands(open, adapter, cx, |now, cx| {
-            tell(format!("Attempt {attempt}: {}", step_text(now)), cx);
+            tell(attempted(step_text(now)), cx);
         });
         let result = match result.await {
             Ok((client, info)) => recognise(client, info, known.clone()).await,
@@ -696,14 +698,17 @@ async fn recognise(
     })
 }
 
-fn step_text(step: ConnectStep) -> String {
+fn step_text(step: ConnectStep) -> Text {
     match step {
-        ConnectStep::ResettingAdapter => "Resetting the adapter…".into(),
-        ConnectStep::ConfiguringAdapter => "Configuring the adapter…".into(),
-        ConnectStep::ContactingCar(ObdProtocol::Auto) => "Searching for the car's protocol…".into(),
-        ConnectStep::ContactingCar(protocol) => format!("Contacting the car ({protocol})…"),
-        ConnectStep::ReadingVehicleInfo => "Reading the car's details…".into(),
-        _ => "Connecting…".into(),
+        ConnectStep::ResettingAdapter => t!("Resetting the adapter…"),
+        ConnectStep::ConfiguringAdapter => t!("Configuring the adapter…"),
+        ConnectStep::ContactingCar(ObdProtocol::Auto) => t!("Searching for the car's protocol…"),
+        ConnectStep::ContactingCar(protocol) => t!(
+            "Contacting the car ({protocol})…",
+            protocol = protocol.to_string()
+        ),
+        ConnectStep::ReadingVehicleInfo => t!("Reading the car's details…"),
+        _ => t!("Connecting…"),
     }
 }
 

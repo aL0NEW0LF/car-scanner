@@ -6,23 +6,29 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{ActiveTheme, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Pixels, SharedString, Task, Window, div, px};
+use gpui_kit::{AnyElement, App, Context, Div, Pixels, Task, Window, div, px};
 
 use super::chart::{Pointed, TripChart, chart_header, trip_chart};
 use super::live;
 use super::parts::{Section, card, column, fact, icon, nothing_here};
 use crate::codes::Notice;
 use crate::settings::Settings;
+use crate::t;
 use crate::trips::{self, TripDetails, TripSummary, TripValue};
 use crate::units::Units;
+use crate::words::Text;
 
-const HINT: &str = "Point at a chart to see what every value was at that moment. Where a line stops, there was no \
-                    reading.";
+fn hint() -> Text {
+    t!(
+        "Point at a chart to see what every value was at that moment. Where a line stops, there was no \
+         reading."
+    )
+}
 
 type Handler = Box<dyn Fn(&mut Window, &mut App)>;
 
 pub struct TripView {
-    title: SharedString,
+    title: Text,
     content: Content,
     /// The moment under the mouse, which all charts show.
     pointed: Option<Pointed>,
@@ -48,7 +54,7 @@ impl TripView {
         let path = trip.path.clone();
         let read = cx.background_spawn(async move { trips::read(&path) });
         Self {
-            title: trip.title().into(),
+            title: trip.title(),
             content: Content::Reading,
             pointed: None,
             was_hovered: false,
@@ -94,8 +100,8 @@ impl TripView {
                     .small()
                     .ghost()
                     .icon(IconName::ArrowLeft)
-                    .accessibility_label("Back to the trips")
-                    .tooltip("Back to the trips")
+                    .accessibility_label(t!("Back to the trips"))
+                    .tooltip(t!("Back to the trips"))
                     .on_click(cx.listener(|this, _, window, cx| (this.close)(window, cx))),
             )
             .child(
@@ -110,7 +116,7 @@ impl TripView {
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
                             .child(about)
-                            .child(HINT)
+                            .child(hint())
                     })),
             )
     }
@@ -140,11 +146,11 @@ impl TripView {
                 div()
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
-                    .child(format!("Also recorded, as text: {}", texts(value)))
+                    .child(t!("Also recorded, as text: {texts}", texts = texts(value)))
             });
             let conversion = units.conversion(&value.unit);
             let header = chart_header(
-                &value.name,
+                &Text::known(&value.name),
                 units.symbol(&value.unit),
                 Some(summary.converted(conversion)),
                 conversion.decimals(value.decimals),
@@ -157,10 +163,10 @@ impl TripView {
 
         let others = trip.values.iter().filter(|value| value.summary.is_none());
         let others: Vec<Div> = others
-            .map(|value| fact(value.name.clone(), texts(value), cx))
+            .map(|value| fact(Text::known(&value.name), texts(value), cx))
             .collect();
         if !others.is_empty() {
-            let section = Section::new("Without a chart").rows(others).render(cx);
+            let section = Section::new(t!("Without a chart")).rows(others).render(cx);
             all.push(div().pt_4().child(section).into_any_element());
         }
         all
@@ -168,29 +174,31 @@ impl TripView {
 }
 
 /// "12:34 · 2510 rows · about 8.4 km, estimated from the vehicle speed".
-fn about(trip: &TripDetails, units: Units) -> String {
+fn about(trip: &TripDetails, units: Units) -> Text {
     let (conversion, unit) = (units.conversion("km"), units.symbol("km"));
     let distance = trip.km.map(|km| conversion.value(km));
     // Not "0.0 km" for a car that stood.
     let distance = distance.filter(|distance| *distance >= 0.05);
     let distance = distance.map(|distance| {
         let decimals = if distance < 99.95 { 1 } else { 0 };
-        format!("about {distance:.decimals$} {unit}, estimated from the vehicle speed")
+        t!(
+            "about {distance}, estimated from the vehicle speed",
+            distance = format!("{distance:.decimals$} {unit}")
+        )
     });
-    let facts = [trips::clock(trip.duration), trips::count(trip.rows)];
-    facts
-        .into_iter()
-        .chain(distance)
-        .collect::<Vec<_>>()
-        .join(" · ")
+    let facts = [
+        Text::raw(trips::clock(trip.duration)),
+        trips::count(trip.rows),
+    ];
+    Text::joined(facts.into_iter().chain(distance), " · ")
 }
 
-fn texts(value: &TripValue) -> String {
+fn texts(value: &TripValue) -> Text {
     if value.texts.is_empty() {
-        return "No readings".into();
+        return t!("No readings");
     }
     let more = if value.has_more_texts { " · …" } else { "" };
-    format!("{}{more}", value.texts.join(" · "))
+    Text::raw(format!("{}{more}", value.texts.join(" · ")))
 }
 
 impl Render for TripView {
@@ -202,14 +210,8 @@ impl Render for TripView {
         }
         self.was_hovered = is_hovered;
         let cx = &*cx;
-        let nothing = |title: &str, text: &str| {
-            let message = nothing_here(
-                icon(IconName::Route),
-                title.to_owned(),
-                text.to_owned(),
-                div(),
-                cx,
-            );
+        let nothing = |title: &Text, text: &Text| {
+            let message = nothing_here(icon(IconName::Route), title, text, div(), cx);
             div().flex_1().min_h_0().child(message).into_any_element()
         };
         let content = match &self.content {
@@ -218,12 +220,12 @@ impl Render for TripView {
                 .text_sm()
                 .text_color(cx.theme().muted_foreground)
                 .child(Spinner::new().small())
-                .child("Reading the trip…")
+                .child(t!("Reading the trip…"))
                 .into_any_element(),
             Content::Unreadable(why) => nothing(&why.title, &why.text),
             Content::Trip(trip) if trip.rows == 0 => nothing(
-                "This trip has no readings",
-                "The recording ended before the car gave a value.",
+                &t!("This trip has no readings"),
+                &t!("The recording ended before the car gave a value."),
             ),
             Content::Trip(trip) => {
                 let page = column(live::MAX_WIDTH).gap_4().child(self.header(cx));

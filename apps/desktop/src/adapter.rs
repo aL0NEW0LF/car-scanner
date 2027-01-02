@@ -8,6 +8,8 @@ use std::time::Duration;
 use obdii::simulator::{DemoScenario, SimulatedElm327};
 use obdii::{ObdTransport, SerialTransport, TcpTransport};
 
+use crate::words::Text;
+
 /// A system can need 20 seconds to find out that a Bluetooth adapter isn't there.
 const SERIAL_TIMEOUT: Duration = Duration::from_secs(20);
 const WIFI_TIMEOUT: Duration = Duration::from_secs(5);
@@ -50,11 +52,11 @@ impl Adapter {
         })
     }
 
-    pub fn name(&self) -> String {
+    pub fn name(&self) -> Text {
         match self {
-            Self::Demo(scenario) => scenario.display_name().to_owned(),
-            Self::Serial { port, .. } => port.display().to_string(),
-            Self::Wifi { host, port } => format!("{host}:{port}"),
+            Self::Demo(scenario) => Text::known(scenario.display_name()),
+            Self::Serial { port, .. } => Text::raw(port.display().to_string()),
+            Self::Wifi { host, port } => Text::raw(format!("{host}:{port}")),
         }
     }
 

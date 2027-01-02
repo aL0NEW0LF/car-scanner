@@ -14,10 +14,15 @@ use super::chart::tabular;
 use crate::live::LiveValue;
 use crate::scanner::{Car, Scanner};
 use crate::settings::Settings;
+use crate::words::Text;
+use crate::{t, tn};
 
-const HINT: &str = "The adapter reads values one after another, so fewer values refresh faster.";
-const WHILE_RECORDING: &str =
-    "The trip that is being recorded keeps its columns until you stop it.";
+fn hint() -> Text {
+    t!("The adapter reads values one after another, so fewer values refresh faster.")
+}
+fn while_recording() -> Text {
+    t!("The trip that is being recorded keeps its columns until you stop it.")
+}
 
 /// What is around the list: the rest of the dialog, and some room above and below it.
 const AROUND_LIST: Pixels = px(260.);
@@ -27,10 +32,9 @@ const LOWEST_LIST: Pixels = px(120.);
 pub fn values_bar(scanner: &Entity<Scanner>, car: &Car, cx: &App) -> impl IntoElement + use<> {
     let (all, shown) = (car.values.len(), Settings::of(cx).shown(&car.values).len());
     let text = match shown {
-        0 => "All values are hidden.".into(),
-        shown if shown < all => format!("{shown} of {all} values"),
-        1 => "1 value".into(),
-        _ => format!("{all} values"),
+        0 => t!("All values are hidden."),
+        shown if shown < all => t!("{shown} of {all} values", shown, all),
+        _ => tn!(all, "{count} value", "{count} values"),
     };
     let (scanner, values) = (scanner.clone(), car.values.clone());
     h_flex()
@@ -45,7 +49,7 @@ pub fn values_bar(scanner: &Entity<Scanner>, car: &Car, cx: &App) -> impl IntoEl
         .child(
             Button::new("choose-values")
                 .small()
-                .label("Choose values")
+                .label(t!("Choose values"))
                 .on_click(move |_, window, cx| choose(&scanner, &values, window, cx)),
         )
 }
@@ -61,25 +65,25 @@ fn choose(scanner: &Entity<Scanner>, values: &[LiveValue], window: &mut Window, 
         let buttons = DialogFooter::new()
             .child(
                 Button::new("show-all")
-                    .label("Show all")
+                    .label(t!("Show all"))
                     .disabled(!has_hidden)
                     .on_click(|_, _, cx| Settings::change(cx, Settings::show_all)),
             )
             .child(
                 Button::new("done")
                     .primary()
-                    .label("Done")
+                    .label(t!("Done"))
                     .on_click(|_, window, cx| window.close_dialog(cx)),
             );
         let hint = v_flex()
             .text_sm()
             .text_color(cx.theme().muted_foreground)
-            .child(HINT)
-            .children(recording.then_some(WHILE_RECORDING));
+            .child(hint())
+            .children(recording.then_some(while_recording()));
         let list = v_flex().pr_4().gap_3().text_sm().children(rows);
         dialog
             .w(px(420.))
-            .title("Choose values")
+            .title(t!("Choose values"))
             .child(
                 v_flex().gap_4().child(hint).child(
                     div()
@@ -105,7 +109,7 @@ fn row(value: LiveValue, scanner: &Entity<Scanner>, cx: &App) -> impl IntoElemen
         .gap_4()
         .child(
             Checkbox::new(value.name())
-                .label(value.name())
+                .label(value.label().to_string())
                 .checked(settings.is_shown(value))
                 .on_click(move |shown, _, cx| {
                     Settings::change(cx, |settings| settings.show(value, *shown));

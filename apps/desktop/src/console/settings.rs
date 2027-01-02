@@ -1,6 +1,8 @@
 //! Where a typed request goes. A port of the Android app's `ConsoleSettings.kt`.
 
 use super::plain;
+use crate::t;
+use crate::words::Text;
 
 /// The library's settings of where requests go and which replies are shown (`client/target.rs`). `ATCFC`
 /// comes before `ATCF`, its prefix.
@@ -75,7 +77,7 @@ impl Settings {
     }
 
     /// Where `command` goes, as a sentence; `None` if it carries its own header, or is for the adapter.
-    pub fn destination(&self, command: &str) -> Option<String> {
+    pub fn destination(&self, command: &str) -> Option<Text> {
         let sent = plain(command);
         if !is_request(&sent) || has_own_header(&sent) {
             return None;
@@ -85,11 +87,12 @@ impl Settings {
         });
         let directing: Vec<_> = directing.cloned().collect();
         Some(if directing.is_empty() {
-            "It goes to every computer that takes standard requests: no header (ATSH) is set."
-                .into()
+            t!("It goes to every computer that takes standard requests: no header (ATSH) is set.")
         } else {
-            let settings = list(&directing);
-            format!("It goes where the settings typed before send it: {settings}.")
+            t!(
+                "It goes where the settings typed before send it: {settings}.",
+                settings = list(&directing)
+            )
         })
     }
 }
