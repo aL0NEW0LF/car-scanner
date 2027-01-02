@@ -17,19 +17,29 @@ use obdii::{AdapterFamily, SerialTransport};
 use super::parts::{PAGE_WIDTH, Section, Tone, column, fact, icon, nothing_here, notice, row};
 use crate::adapter::{Adapter, DEFAULT_WIFI_ADDRESS, serial_ports};
 use crate::scanner::{Car, Connection, Identity, Scanner};
+use crate::t;
+use crate::words::{Text, capitalised};
 
 /// The speeds that USB adapters come with, the usual one first.
 const BAUD_RATES: [u32; 5] = [38_400, 115_200, 9_600, 230_400, 500_000];
 
-const PAIRING_HINT: &str = if cfg!(target_os = "windows") {
-    "Plug in a USB adapter, or pair a Bluetooth one in the Windows settings first (PIN 1234 or 0000). \
+fn pairing_hint() -> Text {
+    if cfg!(target_os = "windows") {
+        t!(
+            "Plug in a USB adapter, or pair a Bluetooth one in the Windows settings first (PIN 1234 or 0000). \
      Windows then makes two ports for it: the one to use is called \"outgoing\" there."
-} else if cfg!(target_os = "macos") {
-    "Plug in a USB adapter, or pair a Bluetooth one in the system settings first (PIN 1234 or 0000)."
-} else {
-    "Plug in a USB adapter, or pair a Bluetooth one first (PIN 1234 or 0000) and give it a port with \
+        )
+    } else if cfg!(target_os = "macos") {
+        t!(
+            "Plug in a USB adapter, or pair a Bluetooth one in the system settings first (PIN 1234 or 0000)."
+        )
+    } else {
+        t!(
+            "Plug in a USB adapter, or pair a Bluetooth one first (PIN 1234 or 0000) and give it a port with \
      \"rfcomm bind\"."
-};
+        )
+    }
+}
 
 type Handler = Box<dyn Fn(&mut Window, &mut App)>;
 
@@ -136,7 +146,7 @@ impl ConnectionPage {
             let to_open = port.clone();
             let connect = Button::new(("connect-port", i))
                 .small()
-                .label("Connect")
+                .label(t!("Connect"))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.connect_port(to_open.clone(), cx);
                 }));
@@ -145,8 +155,11 @@ impl ConnectionPage {
         let ports: Vec<_> = ports.collect();
         let empty = ports.is_empty().then(|| {
             let text = match &self.ports_problem {
-                Some(problem) => format!("The ports can't be listed: {problem}"),
-                None => "No adapter found. Plug it in or pair it, then refresh.".into(),
+                Some(problem) => t!(
+                    "The ports can't be listed: {problem}",
+                    problem = problem.to_string()
+                ),
+                None => t!("No adapter found. Plug it in or pair it, then refresh."),
             };
             div()
                 .px_4()
@@ -158,24 +171,24 @@ impl ConnectionPage {
         let speed = div().w(px(112.)).child(
             Select::new(&self.baud_rate)
                 .small()
-                .accessibility_label("Speed of USB adapters"),
+                .accessibility_label(t!("Speed of USB adapters")),
         );
-        Section::new("USB and Bluetooth")
-            .description(PAIRING_HINT)
+        Section::new(t!("USB and Bluetooth"))
+            .description(pairing_hint())
             .action(
                 Button::new("refresh-ports")
                     .ghost()
                     .small()
                     .icon(icon(IconName::RefreshCw))
-                    .label("Refresh")
+                    .label(t!("Refresh"))
                     .on_click(cx.listener(|this, _, _, cx| this.list_ports(cx))),
             )
             .rows(empty)
             .rows(ports)
             .row(row(
-                "Speed",
+                t!("Speed"),
                 Some(
-                    "Most USB adapters use 38400 baud. It makes no difference with Bluetooth."
+                    t!("Most USB adapters use 38400 baud. It makes no difference with Bluetooth.")
                         .into(),
                 ),
                 speed,
@@ -192,23 +205,23 @@ impl ConnectionPage {
                 div().w(px(190.)).child(
                     Input::new(&self.wifi_address)
                         .small()
-                        .aria_label("Address of the Wi-Fi adapter"),
+                        .aria_label(t!("Address of the Wi-Fi adapter")),
                 ),
             )
             .child(
                 Button::new("connect-wifi")
                     .small()
-                    .label("Connect")
+                    .label(t!("Connect"))
                     .disabled(Adapter::at_address(&typed).is_none())
                     .on_click(cx.listener(|this, _, _, cx| this.connect_wifi(cx))),
             );
-        Section::new("Wi-Fi")
+        Section::new(t!("Wi-Fi"))
             .description(
-                "Join the adapter's Wi-Fi network first, often called \"WiFi_OBDII\" or \"V-LINK\". It has no internet.",
+                t!("Join the adapter's Wi-Fi network first, often called \"WiFi_OBDII\" or \"V-LINK\". It has no internet."),
             )
             .row(row(
-                "Address",
-                Some("The same for nearly all adapters".into()),
+                t!("Address"),
+                Some(t!("The same for nearly all adapters").into()),
                 controls,
                 cx,
             ))
@@ -219,18 +232,27 @@ impl ConnectionPage {
     fn connecting(
         &self,
         adapter: &Adapter,
-        step: &SharedString,
+        step: &Text,
         again: bool,
         cx: &Context<Self>,
     ) -> AnyElement {
+        let name = adapter.name();
         let (doing, id, stop) = if again {
-            ("Reconnecting", "stop", "Stop")
+            (
+                t!("Reconnecting to {adapter}", adapter = name),
+                "stop",
+                t!("Stop"),
+            )
         } else {
-            ("Connecting", "cancel", "Cancel")
+            (
+                t!("Connecting to {adapter}", adapter = name),
+                "cancel",
+                t!("Cancel"),
+            )
         };
         nothing_here(
             Spinner::new().small(),
-            format!("{doing} to {}", adapter.name()),
+            doing,
             step.clone(),
             Button::new(id)
                 .small()
@@ -240,15 +262,15 @@ impl ConnectionPage {
         )
     }
 
-    fn failure(&self, adapter: &Adapter, message: &SharedString, cx: &Context<Self>) -> AnyElement {
+    fn failure(&self, adapter: &Adapter, message: &Text, cx: &Context<Self>) -> AnyElement {
         let adapter = adapter.clone();
         let retry = Button::new("retry")
             .small()
-            .label("Retry")
+            .label(t!("Retry"))
             .on_click(cx.listener(move |this, _, _, cx| this.connect(adapter.clone(), cx)));
         notice(
             Tone::Danger,
-            "Not connected",
+            t!("Not connected"),
             message.clone(),
             Some(retry.into_any_element()),
             cx,
@@ -257,52 +279,48 @@ impl ConnectionPage {
     }
 
     fn car(&self, car: &Car, cx: &Context<Self>) -> Vec<AnyElement> {
-        let unknown = || "couldn't be read".to_owned();
+        let unknown = || t!("couldn't be read");
+        let read = |text: &Option<String>| text.as_ref().map_or_else(unknown, Text::raw);
         let info = &car.info;
         let buttons = h_flex()
+            .flex_wrap()
             .gap_2()
             .child(
                 Button::new("disconnect")
                     .small()
-                    .label("Disconnect")
+                    .label(t!("Disconnect"))
                     .on_click(cx.listener(|this, _, _, cx| this.disconnect(cx))),
             )
             .child(
                 Button::new("show-live")
                     .primary()
                     .small()
-                    .label("Show live values")
+                    .label(t!("Show live values"))
                     .on_click(cx.listener(|this, _, window, cx| (this.open_live)(window, cx))),
             );
-        let battery = info.battery_voltage.map(|volts| format!("{volts:.1} V"));
+        let battery = info
+            .battery_voltage
+            .map(|volts| Text::raw(format!("{volts:.1} V")));
         let ecus = if info.ecus.is_empty() {
             unknown()
         } else {
-            info.ecus.join(", ")
+            Text::raw(info.ecus.join(", "))
         };
         vec![
-            Section::new("Car")
+            Section::new(t!("Car"))
                 .action(buttons)
-                .row(fact("VIN", info.vin.clone().unwrap_or_else(unknown), cx))
-                .row(fact(
-                    "Protocol",
-                    info.protocol.clone().unwrap_or_else(unknown),
-                    cx,
-                ))
-                .row(fact("ECUs answering", ecus, cx))
-                .row(fact("Live values", car.values.len().to_string(), cx))
+                .row(fact(t!("VIN"), read(&info.vin), cx))
+                .row(fact(t!("Protocol"), read(&info.protocol), cx))
+                .row(fact(t!("ECUs answering"), ecus, cx))
+                .row(fact(t!("Live values"), car.values.len().to_string(), cx))
                 .render(cx)
                 .into_any_element(),
-            Section::new("Adapter")
-                .row(fact("Connected to", car.adapter.name(), cx))
+            Section::new(t!("Adapter"))
+                .row(fact(t!("Connected to"), car.adapter.name(), cx))
+                .row(fact(t!("It says it is"), read(&info.adapter_version), cx))
+                .row(fact(t!("What it is"), family(&car.identity), cx))
                 .row(fact(
-                    "It says it is",
-                    info.adapter_version.clone().unwrap_or_else(unknown),
-                    cx,
-                ))
-                .row(fact("What it is", family(&car.identity), cx))
-                .row(fact(
-                    "Voltage at the OBD port",
+                    t!("Voltage at the OBD port"),
                     battery.unwrap_or_else(unknown),
                     cx,
                 ))
@@ -312,20 +330,20 @@ impl ConnectionPage {
     }
 }
 
-fn family(identity: &Identity) -> String {
+fn family(identity: &Identity) -> Text {
     let identity = match identity {
         Identity::Known(identity) => identity,
-        Identity::Asking => return "Finding out…".into(),
-        Identity::Unknown => return "couldn't be found out".into(),
+        Identity::Asking => return t!("Finding out…"),
+        Identity::Unknown => return t!("couldn't be found out"),
     };
     match identity.family {
         AdapterFamily::Stn => match &identity.firmware {
-            Some(firmware) => format!("OBDLink or another with an STN chip ({firmware})"),
-            None => "OBDLink or another with an STN chip".into(),
+            Some(firmware) => t!("OBDLink or another with an STN chip ({firmware})", firmware),
+            None => t!("OBDLink or another with an STN chip"),
         },
-        AdapterFamily::Elm327 => "ELM327, or a faithful copy".into(),
-        AdapterFamily::Clone => "A clone of the ELM327".into(),
-        _ => "couldn't be found out".into(),
+        AdapterFamily::Elm327 => t!("ELM327, or a faithful copy"),
+        AdapterFamily::Clone => t!("A clone of the ELM327"),
+        _ => t!("couldn't be found out"),
     }
 }
 
@@ -336,20 +354,21 @@ fn demo_cars(cx: &Context<ConnectionPage>) -> impl IntoElement + use<> {
         .map(|(i, scenario)| {
             let connect = Button::new(("connect-demo", i))
                 .small()
-                .label("Connect")
+                .label(t!("Connect"))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.connect(Adapter::Demo(scenario), cx);
                 }));
-            let name = scenario.display_name().trim_start_matches("Demo · ");
-            let mut name = name.to_owned();
-            if let Some(first) = name.get_mut(..1) {
-                first.make_ascii_uppercase();
-            }
-            row(name, Some(scenario.description().into()), connect, cx)
+            // The heading says already that it is a demo.
+            let name = Text::known(scenario.display_name()).to_string();
+            let name = name
+                .split_once(" · ")
+                .map_or(name.as_str(), |(_, name)| name);
+            let description = Text::known(scenario.description());
+            row(capitalised(name), Some(description.into()), connect, cx)
         });
     let cars: Vec<_> = cars.collect();
-    Section::new("Without a car")
-        .description("Simulated adapters and cars, to try the app.")
+    Section::new(t!("Without a car"))
+        .description(t!("Simulated adapters and cars, to try the app."))
         .rows(cars)
         .render(cx)
 }

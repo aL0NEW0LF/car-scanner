@@ -23,6 +23,7 @@ mod trips;
 mod ui;
 mod units;
 mod window;
+mod words;
 
 use gpui_kit::{AppContext, application, open_window};
 

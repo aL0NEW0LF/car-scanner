@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::live::LiveValue;
 use crate::units::{Choice, Units};
+use crate::words::{self, Language};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ThemeChoice {
@@ -40,8 +41,51 @@ impl Choice for ThemeChoice {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LanguageChoice {
+    /// That of the computer, or English if the app doesn't speak it.
+    #[default]
+    System,
+    Only(Language),
+}
+
+impl LanguageChoice {
+    fn language(self) -> Language {
+        match self {
+            Self::System => Language::of_system(),
+            Self::Only(language) => language,
+        }
+    }
+}
+
+impl Choice for LanguageChoice {
+    const ALL: &'static [Self] = &[
+        Self::System,
+        Self::Only(Language::English),
+        Self::Only(Language::French),
+    ];
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Only(Language::English) => "en",
+            Self::Only(Language::French) => "fr",
+        }
+    }
+
+    /// Each language in its own words, for whoever can't read the one on screen.
+    fn label(self) -> &'static str {
+        match self {
+            Self::System => "System",
+            Self::Only(Language::English) => "English",
+            Self::Only(Language::French) => "Français",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Settings {
+    pub language: LanguageChoice,
     pub theme: ThemeChoice,
     pub units: Units,
     /// The live values that the user doesn't want to see. Those and not the others, so that a value
@@ -50,6 +94,7 @@ pub struct Settings {
 }
 
 static DEFAULT: Settings = Settings {
+    language: LanguageChoice::System,
     theme: ThemeChoice::System,
     units: Units::DEFAULT,
     hidden: Vec::new(),
@@ -71,6 +116,7 @@ impl Settings {
     pub fn load(file: PathBuf, cx: &mut App) {
         let settings =
             fs::read_to_string(&file).map_or_else(|_| DEFAULT.clone(), |text| Self::parse(&text));
+        words::speak(settings.language.language());
         cx.set_global(Current {
             settings,
             file: Some(file),
@@ -91,6 +137,9 @@ impl Settings {
         edit(&mut settings);
         if settings == *before {
             return;
+        }
+        if settings.language != before.language {
+            words::speak(settings.language.language());
         }
         let file = cx
             .try_global::<Current>()
@@ -138,6 +187,7 @@ impl Settings {
         let units = &file["units"];
         let hidden = file["hidden_values"].as_array().into_iter().flatten();
         Self {
+            language: chosen(&file["language"]),
             theme: chosen(&file["theme"]),
             units: Units {
                 distance: chosen(&units["distance"]),
@@ -152,12 +202,14 @@ impl Settings {
 
     fn text(&self) -> String {
         let Self {
+            language,
             theme,
             units,
             hidden,
         } = self;
         let hidden: Vec<String> = hidden.iter().map(|value| value.key()).collect();
         let file = json!({
+            "language": language.key(),
             "theme": theme.key(),
             "units": {
                 "distance": units.distance.key(),
@@ -193,9 +245,10 @@ mod tests {
     use gpui_kit::{Context, Empty, TestAppContext, Window};
     use serde_json::{Value, json};
 
-    use super::{DEFAULT, Settings, ThemeChoice};
+    use super::{DEFAULT, LanguageChoice, Settings, ThemeChoice};
     use crate::live::LiveValue;
     use crate::units::{DistanceUnit, PressureUnit, TemperatureUnit, Units};
+    use crate::words::Language;
 
     /// Counts how often it is drawn.
     struct Page(usize);
@@ -221,6 +274,7 @@ mod tests {
 
     fn others() -> Settings {
         let mut settings = Settings {
+            language: LanguageChoice::Only(Language::French),
             theme: ThemeChoice::Dark,
             units: Units {
                 distance: DistanceUnit::Miles,
@@ -247,6 +301,7 @@ mod tests {
         }
         // Another name would make the app forget what users chose.
         let expected = json!({
+            "language": "fr",
             "theme": "dark",
             "units": {"distance": "mi", "temperature": "°F", "pressure": "bar"},
             "hidden_values": ["0D", "battery"],
@@ -257,9 +312,10 @@ mod tests {
 
     #[test]
     fn what_it_does_not_know_is_as_never_chosen() {
-        let odd = r#"{"theme": "sepia", "units": {"distance": "mi", "temperature": 7, "pressure": null},
+        let odd = r#"{"language": "la", "theme": "sepia", "units": {"distance": "mi", "temperature": 7, "pressure": null},
                       "hidden_values": ["0D", "FF", "é", 12, "battery"], "later": true}"#;
         let settings = Settings::parse(odd);
+        assert_eq!(settings.language, LanguageChoice::System);
         assert_eq!(settings.theme, ThemeChoice::System);
         assert_eq!(settings.units.distance, DistanceUnit::Miles);
         assert_eq!(settings.units.temperature, TemperatureUnit::Celsius);

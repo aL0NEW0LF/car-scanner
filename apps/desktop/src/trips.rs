@@ -17,6 +17,8 @@ use gpui_kit::{ActivityGuard, Result, Task};
 use crate::codes::Notice;
 use crate::live::LiveValue;
 use crate::silence::Silence;
+use crate::words::Text;
+use crate::{t, tn};
 pub use reader::{TripDetails, TripValue, read};
 pub use recorder::TripRecorder;
 pub use series::TripSample;
@@ -81,16 +83,16 @@ pub enum Ended {
 }
 
 impl Ended {
-    fn text(self) -> String {
+    fn text(self) -> Text {
         match self {
-            Self::CarSilent => format!(
-                "The car hasn't answered for {} minutes (engine off?), so the recording ended.",
-                SILENCE_LIMIT.as_secs() / 60
+            Self::CarSilent => t!(
+                "The car hasn't answered for {minutes} minutes (engine off?), so the recording ended.",
+                minutes = SILENCE_LIMIT.as_secs() / 60
             ),
             Self::ConnectionNotRestored => {
-                "The connection to the adapter was lost and couldn't be restored.".into()
+                t!("The connection to the adapter was lost and couldn't be restored.")
             }
-            Self::OtherCar => "The adapter is now in another car, so the recording ended.".into(),
+            Self::OtherCar => t!("The adapter is now in another car, so the recording ended."),
         }
     }
 }
@@ -99,76 +101,71 @@ impl Ended {
 pub fn ended(why: Option<Ended>, rows: usize) -> Option<Notice> {
     match (why, rows) {
         (None, 0) => Some(Notice::bad(
-            "No trip was saved",
-            "The car didn't give any value while the app was recording.",
+            t!("No trip was saved"),
+            t!("The car didn't give any value while the app was recording."),
         )),
         (None, _) => None,
         (Some(why), _) => Some(Notice::bad(
-            "The recording ended",
-            format!("{} {}", why.text(), saved(rows)),
+            t!("The recording ended"),
+            why.text().then(saved(rows)),
         )),
     }
 }
 
 pub fn not_started(error: &io::Error) -> Notice {
-    Notice::bad("The recording couldn't start", sentence(error))
+    Notice::bad(t!("The recording couldn't start"), sentence(error))
 }
 
 pub fn write_failed(error: &io::Error, rows: usize) -> Notice {
-    let text = format!("{} {}", sentence(error), saved(rows));
-    Notice::bad("The recording stopped", text)
+    let text = sentence(error).then(saved(rows));
+    Notice::bad(t!("The recording stopped"), text)
 }
 
 pub fn not_readable(error: &io::Error) -> Notice {
     let text = match error.kind() {
-        io::ErrorKind::InvalidData => "This file isn't a trip.".into(),
+        io::ErrorKind::InvalidData => t!("This file isn't a trip."),
         _ => sentence(error),
     };
-    Notice::bad("The trip can't be shown", text)
+    Notice::bad(t!("The trip can't be shown"), text)
 }
 
 pub fn exported(to: &Path) -> Notice {
-    Notice::good("Trip saved", to.display().to_string())
+    Notice::good(t!("Trip saved"), Text::raw(to.display().to_string()))
 }
 
 pub fn not_exported(error: &io::Error) -> Notice {
-    Notice::bad("The trip couldn't be saved", sentence(error))
+    Notice::bad(t!("The trip couldn't be saved"), sentence(error))
 }
 
 pub fn not_deleted(error: &io::Error) -> Notice {
-    Notice::bad("The trip couldn't be deleted", sentence(error))
+    Notice::bad(t!("The trip couldn't be deleted"), sentence(error))
 }
 
-fn saved(rows: usize) -> String {
+fn saved(rows: usize) -> Text {
     match rows {
-        0 => "Nothing was saved: there was no value from the car.".into(),
-        rows => format!("{} saved.", were(rows)),
+        0 => t!("Nothing was saved: there was no value from the car."),
+        rows => tn!(rows, "{count} row was saved.", "{count} rows were saved."),
     }
 }
 
-fn were(rows: usize) -> String {
-    let verb = if rows == 1 { "was" } else { "were" };
-    format!("{} {verb}", count(rows))
-}
-
 /// "1 row", "83 rows".
-pub fn count(rows: usize) -> String {
-    format!("{rows} {}", if rows == 1 { "row" } else { "rows" })
+pub fn count(rows: usize) -> Text {
+    tn!(rows, "{count} row", "{count} rows")
 }
 
-fn sentence(error: &io::Error) -> String {
+fn sentence(error: &io::Error) -> Text {
     // A program such as Excel keeps others from a file that it has open.
     let in_use = cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33));
     match error.kind() {
-        _ if in_use => "Another program has the file open. Close it there and try again.".into(),
+        _ if in_use => t!("Another program has the file open. Close it there and try again."),
         io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => {
-            "There is no space left on the disk.".into()
+            t!("There is no space left on the disk.")
         }
         io::ErrorKind::PermissionDenied => {
-            "The system doesn't allow it in that folder, or the file is read-only.".into()
+            t!("The system doesn't allow it in that folder, or the file is read-only.")
         }
-        io::ErrorKind::NotFound => "The file or its folder isn't there any more.".into(),
-        _ => format!("The system says: {error}"),
+        io::ErrorKind::NotFound => t!("The file or its folder isn't there any more."),
+        _ => t!("The system says: {error}", error = error.to_string()),
     }
 }
 
@@ -184,11 +181,11 @@ pub fn clock(time: Duration) -> String {
 }
 
 /// In units of 1000 bytes. Never "0 kB" for a file that isn't empty.
-pub fn file_size(bytes: u64) -> String {
+pub fn file_size(bytes: u64) -> Text {
     if bytes < 1_000_000 {
-        format!("{} kB", bytes.div_ceil(1000))
+        t!("{size} kB", size = bytes.div_ceil(1000))
     } else {
-        format!("{:.1} MB", bytes as f64 / 1e6)
+        t!("{size} MB", size = format!("{:.1}", bytes as f64 / 1e6))
     }
 }
 

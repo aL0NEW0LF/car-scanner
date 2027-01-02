@@ -24,17 +24,31 @@ use crate::codes::{FaultCodes, Report, Work};
 use crate::monitor_tests::{self, DetailedTests, Groups};
 use crate::scanner::Scanner;
 use crate::settings::Settings;
+use crate::words::Text;
+use crate::{t, tn};
 
-const INTRO: &str = "The standard fault codes and self-tests of the car's emissions-related computers: the engine and, \
-                     on some cars, the gearbox.";
+fn intro() -> Text {
+    t!(
+        "The standard fault codes and self-tests of the car's emissions-related computers: the engine and, \
+         on some cars, the gearbox."
+    )
+}
 
-const QUESTION: &str = "Engine OFF, ignition ON. This also erases freeze-frame data and resets the readiness \
-                        monitors. You'll have to drive the car before an emissions inspection. If the fault is still \
-                        there, the code will come back.";
+fn question() -> Text {
+    t!(
+        "Engine OFF, ignition ON. This also erases freeze-frame data and resets the readiness \
+         monitors. You'll have to drive the car before an emissions inspection. If the fault is still \
+         there, the code will come back."
+    )
+}
 
-const TESTS_INTRO: &str = "What the car last measured in its self-tests, with the limits it uses. A weak part can show \
-                           here before there is a fault code. For a while after the codes are cleared, some cars give \
-                           0 for tests that haven't run again.";
+fn tests_intro() -> Text {
+    t!(
+        "What the car last measured in its self-tests, with the limits it uses. A weak part can show \
+         here before there is a fault code. For a while after the codes are cleared, some cars give \
+         0 for tests that haven't run again."
+    )
+}
 
 type Handler = Box<dyn Fn(&mut Window, &mut App)>;
 
@@ -85,18 +99,18 @@ impl CodesPage {
             let buttons = DialogFooter::new()
                 .child(
                     Button::new("cancel")
-                        .label("Cancel")
+                        .label(t!("Cancel"))
                         .on_click(move |_, _, cx| keep.update(cx, Scanner::keep_codes)),
                 )
                 .child(
                     Button::new("clear")
                         .danger()
-                        .label("Clear")
+                        .label(t!("Clear"))
                         .on_click(move |_, _, cx| clear.update(cx, Scanner::clear_codes)),
                 );
             alert
-                .title("Clear fault codes?")
-                .description(QUESTION)
+                .title(t!("Clear fault codes?"))
+                .description(question())
                 .footer(buttons)
                 // The Enter key, wherever the focus is: one that is still held down from opening the
                 // question must not answer it.
@@ -108,7 +122,7 @@ impl CodesPage {
         });
     }
 
-    fn read_button(&self, label: &'static str, cx: &Context<Self>) -> Button {
+    fn read_button(&self, label: Text, cx: &Context<Self>) -> Button {
         Button::new("read-codes")
             .primary()
             .small()
@@ -126,7 +140,7 @@ impl CodesPage {
     fn read_tests_button(&self, cx: &Context<Self>) -> Button {
         Button::new("read-tests")
             .small()
-            .label("Read test results")
+            .label(t!("Read test results"))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.scanner.update(cx, Scanner::read_tests);
             }))
@@ -136,7 +150,7 @@ impl CodesPage {
         Button::new("choose-adapter")
             .primary()
             .small()
-            .label("Choose an adapter")
+            .label(t!("Choose an adapter"))
             .on_click(cx.listener(|this, _, window, cx| (this.open_connection)(window, cx)))
     }
 
@@ -147,14 +161,25 @@ impl CodesPage {
                 .flex_wrap()
                 .justify_center()
                 .gap_2()
-                .child(self.read_button("Read fault codes", cx).disabled(!ready))
+                .child(
+                    self.read_button(t!("Read fault codes"), cx)
+                        .disabled(!ready),
+                )
                 .child(self.read_tests_button(cx).disabled(!ready));
-            nothing_here(icon(IconName::Engine), "Nothing read yet", INTRO, read, cx)
+            nothing_here(
+                icon(IconName::Engine),
+                t!("Nothing read yet"),
+                intro(),
+                read,
+                cx,
+            )
         } else {
             nothing_here(
                 icon(IconName::Engine),
-                "No car to read from",
-                "Connect to an adapter first, or to a simulated car to see what this page looks like.",
+                t!("No car to read from"),
+                t!(
+                    "Connect to an adapter first, or to a simulated car to see what this page looks like."
+                ),
                 self.connect_button(cx),
                 cx,
             )
@@ -167,9 +192,9 @@ impl CodesPage {
         let has_report = has_report || codes.tests.results.is_some();
         let ready = ready && work.is_none();
         let doing = work.map(|work| match work {
-            Work::Reading => "Reading…",
-            Work::Clearing(None) => "Clearing…",
-            Work::Clearing(Some(_)) => "Reading again…",
+            Work::Reading => t!("Reading…"),
+            Work::Clearing(None) => t!("Clearing…"),
+            Work::Clearing(Some(_)) => t!("Reading again…"),
         });
         let buttons = h_flex()
             .flex_shrink_0()
@@ -178,13 +203,13 @@ impl CodesPage {
                 this.child(
                     Button::new("clear-codes")
                         .small()
-                        .label("Clear codes")
+                        .label(t!("Clear codes"))
                         .disabled(!ready)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.scanner.update(cx, Scanner::ask_to_clear_codes);
                         })),
                 )
-                .child(self.read_button("Read", cx).disabled(!ready))
+                .child(self.read_button(t!("Read"), cx).disabled(!ready))
             })
             .when(!connected, |this| this.child(self.connect_button(cx)));
         h_flex()
@@ -207,11 +232,11 @@ impl CodesPage {
                             .child(Spinner::new().small())
                             .child(doing)
                             .into_any_element(),
-                        None if connected => INTRO.into_any_element(),
+                        None if connected => intro().into_any_element(),
                         None if has_report => {
-                            "Not connected. This is what was read before.".into_any_element()
+                            t!("Not connected. This is what was read before.").into_any_element()
                         }
-                        None => "Not connected.".into_any_element(),
+                        None => t!("Not connected.").into_any_element(),
                     }),
             )
             .child(buttons)
@@ -231,7 +256,7 @@ impl CodesPage {
         let button = match tests.progress {
             Some(_) => Button::new("stop-tests")
                 .small()
-                .label("Stop")
+                .label(t!("Stop"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.scanner.update(cx, Scanner::stop_tests);
                 })),
@@ -248,20 +273,19 @@ impl CodesPage {
                 .child(
                     Progress::new("tests-progress")
                         .value(share)
-                        .accessibility_label("Detailed test results read"),
+                        .accessibility_label(t!("Detailed test results read")),
                 )
         });
         let is_idle = tests.progress.is_none() && tests.results.is_none();
         let text = match &tests.message {
             Some(message) => message.clone(),
-            None => {
+            None => t!(
                 "Not read yet. It can take a while, as the car is asked about each of its systems."
-                    .into()
-            }
+            ),
         };
         let results = tests.results.as_ref().map(|tests| self.results(tests, cx));
-        Section::new("Detailed test results")
-            .description(TESTS_INTRO)
+        Section::new(t!("Detailed test results"))
+            .description(tests_intro())
             .action(h_flex().children(connected.then_some(button)))
             .rows(progress)
             .rows(is_idle.then(|| text_row(text, cx)))
@@ -286,8 +310,10 @@ impl CodesPage {
             let heading = verdict_row(
                 IconName::CircleX,
                 theme.danger,
-                format!("Outside the limits ({})", groups.failed.len()),
-                "Not a fault code by itself: the car usually wants to see a problem more than once before it sets one.",
+                t!("Outside the limits ({count})", count = groups.failed.len()),
+                t!(
+                    "Not a fault code by itself: the car usually wants to see a problem more than once before it sets one."
+                ),
                 cx,
             );
             add(heading, &groups.failed);
@@ -296,25 +322,30 @@ impl CodesPage {
             let heading = verdict_row(
                 IconName::TriangleAlert,
                 theme.warning,
-                format!("Close to a limit ({})", groups.close.len()),
-                "Within the limits, so not a fault. It can be normal for this car. Read again in a few weeks to see \
-                 whether it changes.",
+                t!("Close to a limit ({count})", count = groups.close.len()),
+                t!(
+                    "Within the limits, so not a fault. It can be normal for this car. Read again in a few weeks to \
+                     see whether it changes."
+                ),
                 cx,
             );
             add(heading, &groups.close);
         }
         if groups.failed.is_empty() && groups.close.is_empty() {
             let (symbol, color, text) = if groups.within_limits > 0 {
-                let text = "No result is outside its limits or close to one.";
+                let text = t!("No result is outside its limits or close to one.");
                 (IconName::CircleCheck, theme.success, text)
             } else {
-                let text = "There is no result to compare with limits yet.";
+                let text = t!("There is no result to compare with limits yet.");
                 (IconName::Info, theme.muted_foreground, text)
             };
-            add(verdict_row(symbol, color, text, "", cx), &[]);
+            add(verdict_row(symbol, color, text, Text::default(), cx), &[]);
         }
         if !tests.unread.is_empty() {
-            let text = format!("Couldn't be read: {}", monitor_tests::unread(&tests.unread));
+            let text = t!(
+                "Couldn't be read: {systems}",
+                systems = monitor_tests::unread(&tests.unread)
+            );
             rows.push(text_row(text, cx).into_any_element());
         }
         if !groups.others.is_empty() {
@@ -324,9 +355,12 @@ impl CodesPage {
                 IconName::ChevronDown
             };
             let label = match groups.others.len() {
-                _ if self.all_tests => "Hide the other results".into(),
-                1 => "Show 1 other result".into(),
-                count => format!("Show {count} other results"),
+                _ if self.all_tests => t!("Hide the other results"),
+                count => tn!(
+                    count,
+                    "Show {count} other result",
+                    "Show {count} other results"
+                ),
             };
             let toggle = Button::new("other-tests")
                 .ghost()
@@ -441,8 +475,8 @@ fn verdict_row(
 /// The system and what was measured, and at the right the value with its limits.
 fn test_row(groups: &Groups, test: &MonitorTest, cx: &App) -> Div {
     let (muted, units) = (cx.theme().muted_foreground, Settings::of(cx).units);
-    let small = |text: String| div().text_xs().text_color(muted).child(text);
-    let raw = (!test.is_scaling_known()).then(|| small("Raw number, unit unknown".into()));
+    let small = |text: Text| div().text_xs().text_color(muted).child(text);
+    let raw = (!test.is_scaling_known()).then(|| small(t!("Raw number, unit unknown")));
     h_flex()
         .items_start()
         .px_4()
@@ -472,13 +506,13 @@ fn test_row(groups: &Groups, test: &MonitorTest, cx: &App) -> Div {
 fn code_list(list: CodeList, all: &TroubleCodes, cx: &App) -> AnyElement {
     let text = list.of(all);
     let title = match text.codes {
-        Some(codes) => format!("{} ({})", list.title(), codes.len()),
-        None => list.title().into(),
+        Some(codes) => t!("{list} ({count})", list = list.title(), count = codes.len()),
+        None => list.title(),
     };
     let none = text.codes.is_some_and(<[Dtc]>::is_empty);
     Section::new(title)
         .description(list.description())
-        .rows(none.then(|| text_row("No codes", cx)))
+        .rows(none.then(|| text_row(t!("No codes"), cx)))
         .rows(
             text.codes
                 .unwrap_or_default()
@@ -516,7 +550,7 @@ fn code_row(code: Dtc, cx: &App) -> Div {
                     div()
                         .text_xs()
                         .text_color(theme.muted_foreground)
-                        .child(code.system()),
+                        .child(Text::known(code.system())),
                 ),
         )
 }
@@ -562,11 +596,12 @@ fn freeze_frame(frame: Option<&FreezeFrame>, cx: &App) -> AnyElement {
     let units = Settings::of(cx).units;
     let values = text.values.iter().map(|value| {
         let (number, unit) = units.show(&value.text, value.unit);
-        let shown = format!("{number} {unit}");
-        (
-            value.name.into(),
-            shown.trim_end().to_owned().into_any_element(),
-        )
+        let shown = match unit {
+            // Such as the state of the fuel system.
+            "" => Text::known(number),
+            unit => Text::raw(format!("{number} {unit}")),
+        };
+        (Text::known(value.name).into(), shown.into_any_element())
     });
     let heading = if frame.is_some_and(|frame| frame.dtc.is_some()) {
         v_flex()
@@ -584,8 +619,8 @@ fn freeze_frame(frame: Option<&FreezeFrame>, cx: &App) -> AnyElement {
     } else {
         text_row(text.title, cx)
     };
-    Section::new("Freeze frame")
-        .description("The engine's state at the moment of a fault.")
+    Section::new(t!("Freeze frame"))
+        .description(t!("The engine's state at the moment of a fault."))
         .row(heading)
         .rows((!text.values.is_empty()).then(|| grid(values, cx)))
         .render(cx)
@@ -607,9 +642,9 @@ fn readiness(readiness: Option<&Readiness>, report: &Report, cx: &App) -> AnyEle
         .flat_map(Readiness::supported)
         .map(|monitor| {
             let status = if monitor.status == MonitorStatus::Complete {
-                div().child("Complete")
+                div().child(t!("Complete"))
             } else {
-                div().text_color(theme.warning).child("Incomplete")
+                div().text_color(theme.warning).child(t!("Incomplete"))
             };
             let name = texts::monitor_name(monitor.name).into();
             (name, status.into_any_element())
@@ -627,8 +662,10 @@ fn readiness(readiness: Option<&Readiness>, report: &Report, cx: &App) -> AnyEle
             .text_color(theme.muted_foreground)
             .children(notes)
     });
-    Section::new("Readiness monitors")
-        .description("The car's emissions self-tests. Inspection stations read them over OBD.")
+    Section::new(t!("Readiness monitors"))
+        .description(t!(
+            "The car's emissions self-tests. Inspection stations read them over OBD."
+        ))
         .row(verdict)
         .rows((!monitors.is_empty()).then(|| grid(monitors, cx)))
         .rows(notes)

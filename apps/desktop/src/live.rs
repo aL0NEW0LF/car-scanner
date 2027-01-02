@@ -5,6 +5,8 @@ use std::time::{Duration, Instant};
 
 use obdii::{AdapterInfo, PidSpec, PidValue};
 
+use crate::words::Text;
+
 /// How long a value is remembered for its chart.
 pub const HISTORY: Duration = Duration::from_secs(120);
 
@@ -76,11 +78,17 @@ impl LiveValue {
         }
     }
 
+    /// In English, as in the trip files.
     pub fn name(self) -> &'static str {
         match self {
             Self::Pid(pid) => PidSpec::find(pid).map_or("", |spec| spec.name),
             Self::Battery => "Battery voltage",
         }
+    }
+
+    /// As it is shown.
+    pub fn label(self) -> Text {
+        Text::known(self.name())
     }
 
     pub fn unit(self) -> &'static str {

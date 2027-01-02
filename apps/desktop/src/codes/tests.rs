@@ -15,6 +15,7 @@ use crate::adapter::Adapter;
 use crate::fake_link::{Faults, vin_frames};
 use crate::monitor_tests::{Groups, Progress};
 use crate::scanner::{Connection, Scanner};
+use crate::words::{Language, Text, speak};
 
 const DEMO: Adapter = Adapter::Demo(DemoScenario::IbizaRunning);
 
@@ -414,7 +415,7 @@ fn told_about_tests(scanner: &Entity<Scanner>, cx: &TestAppContext) -> String {
     with_codes(scanner, cx, |codes| {
         assert!(codes.tests.progress.is_none(), "still at it");
         assert!(codes.tests.results.is_none());
-        codes.tests.message.clone().unwrap_or_default()
+        codes.tests.message.clone().unwrap_or_default().into()
     })
 }
 
@@ -473,7 +474,7 @@ fn the_detailed_tests_show_their_progress_then_the_results(cx: &mut TestAppConte
         assert!(
             failed
                 .collect::<Vec<_>>()
-                .contains(&"Catalyst, bank 1".into())
+                .contains(&Text::known("Catalyst, bank 1"))
         );
         assert!(!groups.others.is_empty());
         assert!(codes.report.is_none(), "only these were asked for");
@@ -598,7 +599,7 @@ fn verdict_of(status: &str, cx: &mut TestAppContext) -> (Verdict, String) {
     read(&scanner, cx);
     with_report(&scanner, cx, |report| {
         let text = texts::verdict(report.readiness.as_ref(), true);
-        (text.verdict, text.headline)
+        (text.verdict, text.headline.into())
     })
 }
 
@@ -660,4 +661,23 @@ fn a_car_that_saves_only_the_code_has_no_conditions_to_show() {
     let standstill = [0x04, 0x0C, 0x0D].map(|pid| decode(pid, &[0, 0]));
     assert!(!texts::has_only_zeros(&standstill));
     assert!(!texts::has_only_zeros(&[]));
+}
+
+#[gpui_kit::test]
+fn all_self_tests_have_a_french_name(cx: &mut TestAppContext) {
+    let (scanner, faults) = connected(cx);
+    speak(Language::French);
+    // With a petrol engine and with a diesel, which has others: all that there are, and complete.
+    for status in ["0007FF00", "000FFF00"] {
+        faults.reply("0101", &format!("7E8064101{status}"));
+        read(&scanner, cx);
+        with_report(&scanner, cx, |report| {
+            let readiness = report.readiness.as_ref().unwrap();
+            assert!(readiness.supported().count() >= 9);
+            for monitor in readiness.supported() {
+                let name = texts::monitor_name(monitor.name);
+                assert_ne!(name, monitor.name);
+            }
+        });
+    }
 }

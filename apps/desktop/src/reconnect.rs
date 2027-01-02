@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use crate::adapter::Adapter;
 use crate::failure::ConnectError;
+use crate::words::Text;
+use crate::{t, tn};
 
 /// Before the first attempt: the system or the adapter may still be tearing the old link down.
 const FIRST_DELAY: Duration = Duration::from_secs(1);
@@ -24,29 +26,35 @@ pub fn delay_before(attempt: u32, elapsed: Duration) -> Option<Duration> {
 }
 
 /// While waiting `delay` for `attempt`. `last_error` is why the one before it failed.
-pub fn waiting(attempt: u32, delay: Duration, last_error: Option<&ConnectError>) -> String {
+pub fn waiting(attempt: u32, delay: Duration, last_error: Option<&ConnectError>) -> Text {
     let why = match last_error {
-        Some(error) => format!("Attempt {} failed: {}.", attempt - 1, error.short()),
-        None => "Connection lost.".into(),
+        Some(error) => t!(
+            "Attempt {attempt} failed: {reason}.",
+            attempt = attempt - 1,
+            reason = error.short()
+        ),
+        None => t!("Connection lost."),
     };
     // The space before the unit keeps both on one line.
-    format!("{why} Trying again in {}\u{a0}s…", delay.as_secs())
+    why.then(t!(
+        "Trying again in {seconds} s…",
+        seconds = delay.as_secs()
+    ))
 }
 
 /// After the last of `attempts`.
-pub fn gave_up(adapter: &Adapter, attempts: u32, last_error: Option<&ConnectError>) -> String {
-    let tried = if attempts == 1 {
-        "1 attempt".into()
-    } else {
-        format!("{attempts} attempts")
-    };
-    let why = last_error.map(|error| format!("Last error: {}. ", error.short()));
-    format!(
-        "The connection to {} was lost and {tried} to reconnect failed. {}Check that the adapter is plugged in and \
-         the ignition is ON, then connect again.",
-        adapter.name(),
-        why.unwrap_or_default()
-    )
+pub fn gave_up(adapter: &Adapter, attempts: u32, last_error: Option<&ConnectError>) -> Text {
+    let mut text = vec![tn!(
+        attempts as usize,
+        "The connection to {adapter} was lost and {count} attempt to reconnect failed.",
+        "The connection to {adapter} was lost and {count} attempts to reconnect failed.",
+        adapter = adapter.name()
+    )];
+    text.extend(last_error.map(|error| t!("Last error: {reason}.", reason = error.short())));
+    text.push(t!(
+        "Check that the adapter is plugged in and the ignition is ON, then connect again."
+    ));
+    Text::joined(text, " ")
 }
 
 #[cfg(test)]

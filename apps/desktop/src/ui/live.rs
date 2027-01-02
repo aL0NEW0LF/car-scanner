@@ -17,6 +17,8 @@ use crate::chart_math::{Summary, lines, window};
 use crate::live::{LiveValue, Sample};
 use crate::scanner::{Car, Connection, Scanner};
 use crate::settings::Settings;
+use crate::t;
+use crate::words::Text;
 
 pub const MAX_WIDTH: Pixels = px(1152.);
 /// Tiles get narrower than this only if there is no room for two.
@@ -58,11 +60,12 @@ impl LivePage {
     fn not_connected(&self, cx: &Context<Self>) -> AnyElement {
         let (title, text) = match self.scanner.read(cx).connection() {
             // The user may have been here when the app gave up.
-            Connection::Failed { message, .. } => ("Not connected", message.clone()),
+            Connection::Failed { message, .. } => (t!("Not connected"), message.clone()),
             _ => (
-                "No car to read from",
-                "Connect to an adapter first, or to a simulated car to see what this page looks like."
-                    .into(),
+                t!("No car to read from"),
+                t!(
+                    "Connect to an adapter first, or to a simulated car to see what this page looks like."
+                ),
             ),
         };
         nothing_here(
@@ -72,7 +75,7 @@ impl LivePage {
             Button::new("choose-adapter")
                 .primary()
                 .small()
-                .label("Choose an adapter")
+                .label(t!("Choose an adapter"))
                 .on_click(cx.listener(|this, _, window, cx| (this.open_connection)(window, cx))),
             cx,
         )
@@ -83,7 +86,7 @@ impl LivePage {
         let (muted, hover, ring) = (theme.muted_foreground, theme.accent, theme.ring);
         let reading = car.live.reading(value);
         let units = Settings::of(cx).units;
-        let (text, unit) = reading.map_or(("—".into(), ""), |reading| {
+        let (text, unit) = reading.map_or((Text::raw("—").into(), ""), |reading| {
             units.show(&reading.text, value.unit())
         });
         let color = if selected { theme.primary } else { muted };
@@ -91,7 +94,11 @@ impl LivePage {
             .id(value.name())
             .test_support()
             .role(gpui_kit::Role::Button)
-            .aria_label(format!("{}: {text} {unit}", value.name()))
+            .aria_label(t!(
+                "{name}: {value}",
+                name = value.label(),
+                value = format!("{text} {unit}")
+            ))
             .tab_index(0)
             .h(px(124.))
             .overflow_hidden()
@@ -113,7 +120,7 @@ impl LivePage {
                             .text_xs()
                             .text_color(muted)
                             .truncate()
-                            .child(value.name()),
+                            .child(value.label()),
                     )
                     .child(
                         h_flex()
@@ -163,7 +170,7 @@ fn chart(car: &Car, value: LiveValue, cx: &App) -> impl IntoElement {
         .p_4()
         .gap_4()
         .child(chart_header(
-            value.name(),
+            &value.label(),
             units.symbol(value.unit()),
             summary,
             decimals,
@@ -195,8 +202,8 @@ impl Render for LivePage {
         if car.values.is_empty() {
             return nothing_here(
                 icon(IconName::Gauge),
-                "No live values",
-                "The car is connected, but it has none of the values that this page can show.",
+                t!("No live values"),
+                t!("The car is connected, but it has none of the values that this page can show."),
                 div(),
                 cx,
             );
@@ -208,8 +215,8 @@ impl Render for LivePage {
         let silent = car.is_silent.then(|| {
             notice(
                 Tone::Warning,
-                "The car doesn't answer",
-                "The ignition is probably off: turn it ON, or start the engine. The values come back by themselves.",
+                t!("The car doesn't answer"),
+                t!("The ignition is probably off: turn it ON, or start the engine. The values come back by themselves."),
                 None,
                 cx,
             )

@@ -3,9 +3,11 @@
 
 use std::io::{self, ErrorKind};
 
-use obdii::{ObdError, ObdProtocol, ProtocolAttempt};
+use obdii::{MissingReason, ObdError, ObdProtocol, ProtocolAttempt};
 
 use crate::adapter::Adapter;
+use crate::t;
+use crate::words::Text;
 
 /// What can end an attempt to connect.
 #[derive(Debug)]
@@ -17,84 +19,87 @@ pub enum ConnectError {
 }
 
 impl ConnectError {
-    pub fn message(&self, adapter: &Adapter) -> String {
+    pub fn message(&self, adapter: &Adapter) -> Text {
         match self {
             Self::Link(error) => link_failed(adapter, error),
             Self::Obd(ObdError::EcuNotResponding { attempts }) => car_not_reached(attempts),
             Self::Obd(ObdError::ConnectionLost { .. }) => unreachable(adapter),
-            Self::Obd(ObdError::Timeout { .. }) => format!(
-                "{} doesn't answer. Check that it is the OBD adapter, unplug it, plug it back in and retry. \
+            Self::Obd(ObdError::Timeout { .. }) => t!(
+                "{adapter} doesn't answer. Check that it is the OBD adapter, unplug it, plug it back in and retry. \
                  If it keeps happening, try another adapter.",
-                adapter.name()
+                adapter = adapter.name()
             ),
-            Self::Obd(error) => format!("Connection failed: {}.", reason(error)),
+            Self::Obd(error) => t!("Connection failed: {reason}.", reason = reason(error)),
         }
     }
 
     /// As part of a sentence, while the app connects again by itself.
-    pub fn short(&self) -> String {
+    pub fn short(&self) -> Text {
         match self {
             Self::Link(error) => match error.kind() {
-                ErrorKind::ResourceBusy => "the port is still busy with the last connection",
+                ErrorKind::ResourceBusy => t!("the port is still busy with the last connection"),
                 // On Linux it is about the user's rights, as the exclusive use has its own error.
                 ErrorKind::PermissionDenied if !cfg!(target_os = "linux") => {
-                    "another program is using the port"
+                    t!("another program is using the port")
                 }
-                _ => "the adapter can't be reached",
-            }
-            .into(),
-            Self::Obd(ObdError::ConnectionLost { .. }) => "the connection dropped again".into(),
-            Self::Obd(ObdError::Timeout { .. }) => "the adapter doesn't answer".into(),
+                _ => t!("the adapter can't be reached"),
+            },
+            Self::Obd(ObdError::ConnectionLost { .. }) => t!("the connection dropped again"),
+            Self::Obd(ObdError::Timeout { .. }) => t!("the adapter doesn't answer"),
             Self::Obd(ObdError::EcuNotResponding { attempts }) => {
                 if car_is_silent(attempts) {
-                    return "the car didn't answer (ignition off?)".into();
+                    return t!("the car didn't answer (ignition off?)");
                 }
-                let mut reasons: Vec<String> = Vec::new();
+                let mut reasons: Vec<Text> = Vec::new();
                 let heard = attempts.iter().filter(|a| !nothing_answered(&a.error));
                 for reason in heard.map(|attempt| reason(&attempt.error)) {
                     if !reasons.contains(&reason) {
                         reasons.push(reason);
                     }
                 }
-                reasons.join(", ")
+                Text::joined(reasons, ", ")
             }
             Self::Obd(error) => reason(error),
         }
     }
 }
 
-fn unreachable(adapter: &Adapter) -> String {
-    format!(
-        "Couldn't connect to {}. Check that it is plugged in, the ignition is ON, and no other device or app is \
+fn unreachable(adapter: &Adapter) -> Text {
+    t!(
+        "Couldn't connect to {adapter}. Check that it is plugged in, the ignition is ON, and no other device or app is \
          connected to it.",
-        adapter.name()
+        adapter = adapter.name()
     )
 }
 
-fn link_failed(adapter: &Adapter, error: &io::Error) -> String {
+fn link_failed(adapter: &Adapter, error: &io::Error) -> Text {
     let name = adapter.name();
     match adapter {
-        Adapter::Wifi { .. } => format!(
+        Adapter::Wifi { .. } => t!(
             "No adapter answered at {name}. Check that this computer is on the adapter's Wi-Fi network, the adapter \
              is plugged in with the ignition ON, no other app is connected to it, and the address (usually \
-             192.168.0.10:35000)."
+             192.168.0.10:35000).",
+            name
         ),
         Adapter::Serial { .. } => match error.kind() {
             ErrorKind::NotFound => {
-                format!(
-                    "There is no port {name} any more. Plug the adapter in and refresh the list."
+                t!(
+                    "There is no port {name} any more. Plug the adapter in and refresh the list.",
+                    name
                 )
             }
-            ErrorKind::PermissionDenied if cfg!(target_os = "linux") => format!(
+            ErrorKind::PermissionDenied if cfg!(target_os = "linux") => t!(
                 "You aren't allowed to use {name}. Add your user to the group for serial ports, mostly \"dialout\", \
-                 then sign out and in again."
+                 then sign out and in again.",
+                name
             ),
             ErrorKind::PermissionDenied => {
-                format!("Another program is using {name}. Close it and retry.")
+                t!("Another program is using {name}. Close it and retry.", name)
             }
             ErrorKind::ResourceBusy => {
-                format!(
-                    "{name} is still busy with the last connection. Wait a few seconds and retry."
+                t!(
+                    "{name} is still busy with the last connection. Wait a few seconds and retry.",
+                    name
                 )
             }
             _ => unreachable(adapter),
@@ -104,31 +109,41 @@ fn link_failed(adapter: &Adapter, error: &io::Error) -> String {
 }
 
 /// The adapter works, but the car couldn't be reached.
-fn car_not_reached(attempts: &[ProtocolAttempt]) -> String {
+fn car_not_reached(attempts: &[ProtocolAttempt]) -> Text {
     if car_is_silent(attempts) {
-        return "The adapter works, but the car didn't answer. Turn the ignition ON (or start the engine) and retry."
-            .into();
+        return t!(
+            "The adapter works, but the car didn't answer. Turn the ignition ON (or start the engine) and retry."
+        );
     }
     if attempts
         .iter()
         .all(|attempt| matches!(attempt.error, ObdError::Timeout { .. }))
     {
-        return "The adapter answers, but it didn't finish its replies when asked to reach the car. Unplug it, plug it \
-                back in and retry. If it keeps happening, try another adapter."
-            .into();
+        return t!(
+            "The adapter answers, but it didn't finish its replies when asked to reach the car. Unplug it, plug it \
+             back in and retry. If it keeps happening, try another adapter."
+        );
     }
     // A protocol is tried more than once, usually with the same result.
-    let mut tried: Vec<String> = Vec::new();
+    let mut tried: Vec<Text> = Vec::new();
     for attempt in attempts {
-        let text = format!("{}: {}", attempt.protocol, reason(&attempt.error));
+        let protocol = match attempt.protocol {
+            ObdProtocol::Auto => t!("automatic search"),
+            protocol => Text::raw(protocol.to_string()),
+        };
+        let text = t!(
+            "{protocol}: {reason}",
+            protocol,
+            reason = reason(&attempt.error)
+        );
         if !tried.contains(&text) {
             tried.push(text);
         }
     }
-    format!(
+    t!(
         "The adapter works, but it couldn't reach the car. Turn the ignition ON (or start the engine) and retry. What \
-         was tried: {}.",
-        tried.join("; ")
+         was tried: {attempts}.",
+        attempts = Text::joined(tried, "; ")
     )
 }
 
@@ -181,23 +196,40 @@ fn car_is_silent(attempts: &[ProtocolAttempt]) -> bool {
 }
 
 /// Why one request failed, as part of a sentence. The adapter's own words are kept as they are.
-pub fn reason(error: &ObdError) -> String {
+pub fn reason(error: &ObdError) -> Text {
     match error {
-        ObdError::NoData { .. } => "no answer".into(),
-        ObdError::Timeout { .. } => "the adapter didn't finish its reply".into(),
+        ObdError::NoData { .. } => t!("no answer"),
+        ObdError::Timeout { .. } => t!("the adapter didn't finish its reply"),
         // The library's words, not the adapter's.
         ObdError::Adapter { reply, .. } if reply == "(empty reply)" => {
-            "the adapter sent an empty reply".into()
+            t!("the adapter sent an empty reply")
         }
         ObdError::Adapter { command, reply } if answer_never_came(command, reply) => {
-            "the car asked for more time, but its answer never came".into()
+            t!("the car asked for more time, but its answer never came")
         }
         ObdError::Adapter { reply, .. } => {
             let reply = reply.strip_prefix("unexpected reply: ").unwrap_or(reply);
-            format!("the adapter replied \"{reply}\"")
+            t!("the adapter replied \"{reply}\"", reply)
         }
-        error => error.to_string(),
+        ObdError::NegativeResponse { code, .. } => refused(MissingReason::Refused { code: *code }),
+        ObdError::ConnectionLost { .. } => t!("the connection to the adapter was lost"),
+        error => Text::raw(error.to_string()),
     }
+}
+
+/// "refused: conditions not correct (22)", in the library's words.
+pub fn refused(reason: MissingReason) -> Text {
+    match refusal(reason) {
+        Some((reason, code)) => t!("refused: {reason} ({code})", reason, code),
+        None => Text::raw(reason.to_string()),
+    }
+}
+
+/// Why it was refused, and the code that says it. `None` if it wasn't.
+pub fn refusal(reason: MissingReason) -> Option<(Text, String)> {
+    let english = reason.to_string();
+    let (reason, code) = english.strip_prefix("refused: ")?.rsplit_once(" (")?;
+    Some((Text::known(reason), code.trim_end_matches(')').to_owned()))
 }
 
 #[cfg(test)]

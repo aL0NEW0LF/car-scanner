@@ -15,10 +15,16 @@ use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window, div};
 use super::parts::{PAGE_WIDTH, card, icon, nothing_here};
 use crate::console::{Line, LineKind, Verdict};
 use crate::scanner::Scanner;
+use crate::t;
+use crate::words::Text;
 
-const HINT: &str = "Send raw ELM327 / OBD commands. Replies show the CAN header (7E8 = engine computer). Commands that \
-                    would break the session (ATZ, ATSP, ATH0, ATCAF0…) are refused: reconnect instead. The up arrow \
-                    brings back what you sent before.";
+fn hint() -> Text {
+    t!(
+        "Send raw ELM327 / OBD commands. Replies show the CAN header (7E8 = engine computer). Commands that \
+         would break the session (ATZ, ATSP, ATH0, ATCAF0…) are refused: reconnect instead. The up arrow \
+         brings back what you sent before."
+    )
+}
 
 /// Harmless, for the adapter or the car.
 const EXAMPLES: [&str; 6] = ["ATRV", "ATDP", "ATI", "0100", "0101", "0902"];
@@ -46,7 +52,7 @@ impl ConsolePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("e.g. 010C"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("010C"));
         Self {
             open_connection: Box::new(open_connection),
             recalled: 0,
@@ -135,10 +141,10 @@ impl ConsolePage {
             let buttons = DialogFooter::new()
                 .child(
                     Button::new("cancel")
-                        .label("Cancel")
+                        .label(t!("Cancel"))
                         .on_click(move |_, _, cx| cancel.update(cx, Scanner::cancel_command)),
                 )
-                .child(Button::new("confirm").danger().label("Send").on_click(
+                .child(Button::new("confirm").danger().label(t!("Send")).on_click(
                     move |_, window, cx| {
                         let _ = page.update(cx, |this, cx| {
                             this.scanner.update(cx, Scanner::confirm_command);
@@ -147,7 +153,7 @@ impl ConsolePage {
                     },
                 ));
             alert
-                .title("Send this command?")
+                .title(t!("Send this command?"))
                 .description(text.clone())
                 .footer(buttons)
                 // The Enter key that sent the command may still be held down: it must not answer this.
@@ -163,7 +169,7 @@ impl ConsolePage {
         Button::new("choose-adapter")
             .primary()
             .small()
-            .label("Choose an adapter")
+            .label(t!("Choose an adapter"))
             .on_click(cx.listener(|this, _, window, cx| (this.open_connection)(window, cx)))
     }
 
@@ -171,7 +177,7 @@ impl ConsolePage {
         let theme = cx.theme();
         let line = |line: &Line| {
             let (color, text) = match line.kind {
-                LineKind::Sent => (theme.primary, format!("> {}", line.text)),
+                LineKind::Sent => (theme.primary, Text::raw(format!("> {}", line.text))),
                 LineKind::Reply => (theme.foreground, line.text.clone()),
                 LineKind::Problem => (theme.danger, line.text.clone()),
             };
@@ -180,7 +186,7 @@ impl ConsolePage {
         let lines = &self.scanner.read(cx).console().lines;
         let hint = lines
             .is_empty()
-            .then(|| div().text_color(theme.muted_foreground).child(HINT));
+            .then(|| div().text_color(theme.muted_foreground).child(hint()));
         let list = v_flex()
             .id("console-lines")
             .size_full()
@@ -228,8 +234,8 @@ impl ConsolePage {
             .children(has_lines.then(|| {
                 Clipboard::new("copy-console")
                     .small()
-                    .tooltip("Copy everything")
-                    .accessibility_label("Copy everything")
+                    .tooltip(t!("Copy everything"))
+                    .accessibility_label(t!("Copy everything"))
                     .value_fn(move |_, cx| scanner.read(cx).console().text().into())
             }))
     }
@@ -251,12 +257,12 @@ impl ConsolePage {
                         this.recall(false, window, cx);
                         cx.stop_propagation();
                     }))
-                    .child(Input::new(&self.input).aria_label("Command")),
+                    .child(Input::new(&self.input).aria_label(t!("Command"))),
             )
             .child(
                 Button::new("send-command")
                     .primary()
-                    .label("Send")
+                    .label(t!("Send"))
                     .disabled(!ready || is_empty)
                     .on_click(cx.listener(|this, _, window, cx| this.send(window, cx))),
             )
@@ -271,9 +277,11 @@ impl Render for ConsolePage {
         if !is_connected && scanner.console().lines.is_empty() {
             return nothing_here(
                 icon(IconName::SquareTerminal),
-                "No car to talk to",
-                "Connect to an adapter first, or to a simulated car. Here you can then send commands to the adapter and \
-                 the car, and see exactly what they reply.",
+                t!("No car to talk to"),
+                t!(
+                    "Connect to an adapter first, or to a simulated car. Here you can then send commands to the \
+                     adapter and the car, and see exactly what they reply."
+                ),
                 self.choose_adapter(cx),
                 cx,
             );
@@ -299,7 +307,7 @@ impl Render for ConsolePage {
                     .gap_3()
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
-                    .child("Not connected. This is what was sent before.")
+                    .child(t!("Not connected. This is what was sent before."))
                     .child(self.choose_adapter(cx)),
             )
         };

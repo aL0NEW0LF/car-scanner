@@ -12,10 +12,16 @@ use super::parts::{PAGE_WIDTH, Section, column, icon, nothing_here, row};
 use super::recording::{record_button, recording_bar};
 use super::trip_view::TripView;
 use crate::scanner::Scanner;
+use crate::t;
 use crate::trips::{self, TripSummary};
+use crate::words::Text;
 
-const INTRO: &str = "CSV files with one row per refresh and one column per value, in metric units. They open in \
-                     Excel, Google Sheets or Python.";
+fn intro() -> Text {
+    t!(
+        "CSV files with one row per refresh and one column per value, in metric units. They open in \
+         Excel, Google Sheets or Python."
+    )
+}
 
 type Handler = Box<dyn Fn(&mut Window, &mut App)>;
 
@@ -69,24 +75,26 @@ impl TripsPage {
 
     fn no_trips(&self, cx: &Context<Self>) -> AnyElement {
         let symbol = icon(IconName::Route);
-        let title = "No trips yet";
+        let title = t!("No trips yet");
         if self.scanner.read(cx).shown_car().is_some() {
             return nothing_here(
                 symbol,
                 title,
-                "Record one while you drive: the app keeps what the car says, on any page, until you stop it.",
-                record_button("Record trip", &self.scanner, cx).primary(),
+                t!(
+                    "Record one while you drive: the app keeps what the car says, on any page, until you stop it."
+                ),
+                record_button(t!("Record trip"), &self.scanner, cx).primary(),
                 cx,
             );
         }
         nothing_here(
             symbol,
             title,
-            "Connect to an adapter first, then record what the car says while you drive.",
+            t!("Connect to an adapter first, then record what the car says while you drive."),
             Button::new("choose-adapter")
                 .primary()
                 .small()
-                .label("Choose an adapter")
+                .label(t!("Choose an adapter"))
                 .on_click(cx.listener(|this, _, window, cx| (this.open_connection)(window, cx))),
             cx,
         )
@@ -99,25 +107,25 @@ impl TripsPage {
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
         let details = [
-            trip.duration.map(trips::clock),
+            trip.duration.map(trips::clock).map(Text::raw),
             Some(trips::count(trip.rows)),
             Some(trips::file_size(trip.size)),
         ];
-        let details: Vec<String> = details.into_iter().flatten().collect();
+        let details = Text::joined(details.into_iter().flatten(), " · ");
         let (view, export, delete) = (trip.clone(), trip.clone(), trip.clone());
         let buttons = h_flex()
             .gap_2()
             .child(
                 Button::new(("view-trip", index))
                     .small()
-                    .label("View")
+                    .label(t!("View"))
                     .disabled(trip.rows == 0)
                     .on_click(cx.listener(move |this, _, _, cx| this.show_trip(&view, cx))),
             )
             .child(
                 Button::new(("export-trip", index))
                     .small()
-                    .label("Save as…")
+                    .label(t!("Save as…"))
                     .disabled(trip.rows == 0)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.scanner
@@ -129,31 +137,31 @@ impl TripsPage {
                     .small()
                     .ghost()
                     .icon(IconName::Trash)
-                    .accessibility_label("Delete")
-                    .tooltip("Delete")
+                    .accessibility_label(t!("Delete"))
+                    .tooltip(t!("Delete"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         ask_to_delete(&this.scanner, &delete, window, cx);
                     })),
             );
-        row(trip.title(), Some(details.join(" · ").into()), buttons, cx)
+        row(trip.title(), Some(details.into()), buttons, cx)
     }
 }
 
 fn ask_to_delete(scanner: &Entity<Scanner>, trip: &TripSummary, window: &mut Window, cx: &mut App) {
     let (scanner, trip) = (scanner.clone(), trip.clone());
     window.open_alert_dialog(cx, move |alert, _, _| {
-        let question = format!(
-            "The trip of {} will be deleted from this computer for good.",
-            trip.title()
+        let question = t!(
+            "The trip of {date} will be deleted from this computer for good.",
+            date = trip.title()
         );
         let (scanner, trip) = (scanner.clone(), trip.clone());
         let buttons = DialogFooter::new()
             .child(
                 Button::new("cancel")
-                    .label("Cancel")
+                    .label(t!("Cancel"))
                     .on_click(|_, window, cx| window.close_dialog(cx)),
             )
-            .child(Button::new("delete").danger().label("Delete").on_click(
+            .child(Button::new("delete").danger().label(t!("Delete")).on_click(
                 move |_, window, cx| {
                     let trip = trip.clone();
                     scanner.update(cx, |scanner, cx| scanner.delete_trip(trip, cx));
@@ -161,7 +169,7 @@ fn ask_to_delete(scanner: &Entity<Scanner>, trip: &TripSummary, window: &mut Win
                 },
             ));
         alert
-            .title("Delete this trip?")
+            .title(t!("Delete this trip?"))
             .description(question)
             .footer(buttons)
             // As for the fault codes: a key that is still held down must not answer it.
@@ -188,12 +196,12 @@ impl Render for TripsPage {
         }
         let folder = trips.store.folder().to_owned();
         let list = (!rows.is_empty()).then(|| {
-            Section::new("Recorded trips")
-                .description(INTRO)
+            Section::new(t!("Recorded trips"))
+                .description(intro())
                 .action(
                     Button::new("open-folder")
                         .small()
-                        .label("Open folder")
+                        .label(t!("Open folder"))
                         .on_click(move |_, _, cx| cx.open_with_system(&folder)),
                 )
                 .rows(rows)

@@ -14,8 +14,10 @@ use gpui_kit::{
 
 use crate::chart_math::{Summary, Ticks, lines, sample_at, time_step, window};
 use crate::live::Sample;
+use crate::t;
 use crate::trips::{TripValue, clock};
 use crate::units::Units;
+use crate::words::Text;
 
 /// The time that a small chart shows.
 const SPARKLINE: Duration = Duration::from_secs(30);
@@ -93,7 +95,7 @@ pub fn history_chart(
                 .justify_between()
                 .child(ago(shown))
                 .child(ago(shown / 2))
-                .child("now"),
+                .child(t!("now")),
         )
 }
 
@@ -139,14 +141,14 @@ fn grid(ticks: &Ticks, cx: &App) -> Div {
 
 /// What a chart is about, with the numbers of what it shows.
 pub fn chart_header(
-    name: &str,
+    name: &Text,
     unit: &str,
     summary: Option<Summary>,
     decimals: usize,
     cx: &App,
-) -> impl IntoElement {
+) -> impl IntoElement + use<> {
     let muted = cx.theme().muted_foreground;
-    let fact = |name: &'static str, number: f64| {
+    let fact = |name: Text, number: f64| {
         h_flex()
             .gap_1p5()
             .child(div().text_color(muted).child(name))
@@ -158,17 +160,24 @@ pub fn chart_header(
     };
     let spoken = summary.map(|summary| {
         let Summary { min, average, max } = summary;
-        format!("{unit}: min {min:.decimals$}, average {average:.decimals$}, max {max:.decimals$}")
+        let number = |number: f64| format!("{number:.decimals$}");
+        t!(
+            "{unit}: min {min}, average {average}, max {max}",
+            unit,
+            min = number(min),
+            average = number(average),
+            max = number(max)
+        )
     });
     let facts = summary.map(|summary| {
         [
-            fact("Min", summary.min),
-            fact("Avg", summary.average),
-            fact("Max", summary.max),
+            fact(t!("Min"), summary.min),
+            fact(t!("Avg"), summary.average),
+            fact(t!("Max"), summary.max),
         ]
     });
     let title = if unit.is_empty() {
-        name.to_owned()
+        name.to_string()
     } else {
         format!("{name} ({unit})")
     };
@@ -262,17 +271,17 @@ pub fn trip_chart<F: Fn(Option<Pointed>, &mut App) + Clone + 'static>(
         (sample, sample.map_or(pointed.at, |sample| sample.at))
     });
     let reading = found.map(|(sample, at)| {
-        let text = sample.map_or("No reading".into(), |sample| {
+        let text = sample.map_or(t!("No reading"), |sample| {
             let decimals = conversion.decimals(value.decimals);
             let number = format!("{:.decimals$}", conversion.value(sample.value));
             let unit = units.symbol(&value.unit);
-            format!("{number} {unit}").trim_end().to_owned()
+            Text::raw(format!("{number} {unit}").trim_end())
         });
         let position = position(at);
         let label = h_flex()
             .id(("reading", index))
             .test_support()
-            .aria_label(format!("{text} at {}", clock(at)))
+            .aria_label(t!("{reading} at {time}", reading = &text, time = clock(at)))
             .absolute()
             .top_1()
             .gap_2()
@@ -385,10 +394,10 @@ fn shade(color: Hsla) -> Background {
     )
 }
 
-fn ago(time: Duration) -> String {
+fn ago(time: Duration) -> Text {
     match time.as_secs() {
-        seconds if seconds >= 60 => format!("{} min ago", seconds / 60),
-        seconds => format!("{seconds} s ago"),
+        seconds if seconds >= 60 => t!("{minutes} min ago", minutes = seconds / 60),
+        seconds => t!("{seconds} s ago", seconds),
     }
 }
 

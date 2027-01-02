@@ -9,6 +9,8 @@ use obdii::{ObdClient, ObdError};
 
 use crate::codes::Ending;
 use crate::failure::reason;
+use crate::t;
+use crate::words::Text;
 pub use clearing::CommandClear;
 use clearing::{ClearingCommand, clear_from_reply};
 use settings::Settings;
@@ -31,7 +33,7 @@ pub struct Console {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Line {
     pub kind: LineKind,
-    pub text: String,
+    pub text: Text,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,27 +50,29 @@ pub enum LineKind {
 pub struct Question {
     pub command: String,
     /// Where it goes, as a sentence, if the command itself doesn't say so.
-    destination: Option<String>,
+    destination: Option<Text>,
     /// Whether the app knows that it changes something, as opposed to knowing nothing about it.
     is_known: bool,
 }
 
 impl Question {
-    pub fn text(&self) -> String {
+    pub fn text(&self) -> Text {
         let command = &self.command;
         let what = if self.is_known {
-            format!(
+            t!(
                 "{command} can change something in the car, such as its fault codes or its settings. Only send it if \
-                 you know what it does."
+                 you know what it does.",
+                command
             )
         } else {
-            format!(
+            t!(
                 "The app doesn't know what {command} does: it may change something in the car. Only send it if you \
-                 know."
+                 know.",
+                command
             )
         };
         match &self.destination {
-            Some(destination) => format!("{what} {destination}"),
+            Some(destination) => what.then(destination.clone()),
             None => what,
         }
     }
@@ -114,20 +118,22 @@ impl Console {
     /// The commands sent before, the oldest first.
     pub fn history(&self) -> impl DoubleEndedIterator<Item = &str> {
         let sent = self.lines.iter().filter(|line| line.kind == LineKind::Sent);
-        sent.map(|line| line.text.as_str())
+        sent.filter_map(|line| match &line.text {
+            Text::Raw(command) => Some(command.as_str()),
+            _ => None,
+        })
     }
 
     /// Everything on the page, to be copied.
     pub fn text(&self) -> String {
         let lines = self.lines.iter().map(|line| match line.kind {
             LineKind::Sent => format!("> {}", line.text),
-            _ => line.text.clone(),
+            _ => line.text.to_string(),
         });
         lines.collect::<Vec<_>>().join("\n")
     }
 
-    fn say(&mut self, kind: LineKind, text: impl Into<String>) {
-        let text = text.into();
+    fn say(&mut self, kind: LineKind, text: Text) {
         self.lines.push(Line { kind, text });
         self.said += 1;
         let extra = self.lines.len().saturating_sub(MOST_LINES);
@@ -138,12 +144,17 @@ impl Console {
     pub fn consider(&mut self, command: &str) -> Verdict {
         if self.settings.holds_back(command) {
             let lost = self.settings.take_lost();
-            let to = self.settings.destination(command).unwrap_or_default();
-            let text = format!(
+            let text = t!(
                 "{command} was not sent: these settings, typed before the connection was lost, no longer apply: \
-                 {lost}. Type them again first, or send {command} again to send it without them. {to}"
+                 {lost}. Type them again first, or send {command} again to send it without them.",
+                command,
+                lost
             );
-            self.say(LineKind::Problem, text.trim_end());
+            let to = self.settings.destination(command);
+            self.say(
+                LineKind::Problem,
+                Text::joined([text].into_iter().chain(to), " "),
+            );
             return Verdict::HoldBack;
         }
         if may_change_car(command) {
@@ -158,7 +169,7 @@ impl Console {
     }
 
     pub fn sending(&mut self, command: String, task: Task<()>) {
-        self.say(LineKind::Sent, command.clone());
+        self.say(LineKind::Sent, Text::raw(&command));
         self.sending = Some(Sending {
             command,
             _task: task,
@@ -180,9 +191,9 @@ impl Console {
             Ok(reply) => {
                 let empty = reply.iter().all(|line| line.trim().is_empty());
                 let text = if empty {
-                    "(empty reply)".into()
+                    t!("(empty reply)")
                 } else {
-                    reply.join("\n")
+                    Text::raw(reply.join("\n"))
                 };
                 self.say(LineKind::Reply, text);
                 let clearing = clearing?;
@@ -197,9 +208,9 @@ impl Console {
                 // It may have been a setting before the command that got no reply: then it wasn't sent.
                 let was_sent = matches!(error, ObdError::Timeout { command: late } if *late == plain(&command));
                 if was_sent && may_change_car(&command) {
-                    let text = format!(
-                        "The car didn't confirm the command: {}. It isn't known whether the car carried it out.",
-                        reason(error)
+                    let text = t!(
+                        "The car didn't confirm the command: {reason}. It isn't known whether the car carried it out.",
+                        reason = reason(error)
                     );
                     self.say(LineKind::Problem, text);
                     return clearing.map(|clearing| clearing.unconfirmed());
@@ -216,28 +227,32 @@ impl Console {
         let asked = self.asking.take();
         let sending = self.sending.take().map(|sending| sending.command);
         let what = match how {
-            Ending::Lost => "Connection lost.",
-            Ending::ByUser => "You disconnected.",
+            Ending::Lost => t!("Connection lost."),
+            Ending::ByUser => t!("You disconnected."),
         };
         if let Some(command) = &sending {
-            let unknown = if may_change_car(command) {
-                " It isn't known whether the car carried out the command."
+            let text = if may_change_car(command) {
+                what.then(t!(
+                    "It isn't known whether the car carried out the command."
+                ))
             } else {
-                ""
+                what
             };
-            self.say(LineKind::Problem, format!("{what}{unknown}"));
+            self.say(LineKind::Problem, text);
         }
         if how == Ending::Lost {
             if let Some(Question { command, .. }) = asked {
-                let text = format!(
-                    "{command} was not sent: the connection was lost before you confirmed it."
+                let text = t!(
+                    "{command} was not sent: the connection was lost before you confirmed it.",
+                    command
                 );
                 self.say(LineKind::Problem, text);
             }
             if let Some(applied) = self.settings.applied() {
-                let text = format!(
+                let text = t!(
                     "The connection was lost. These settings typed before no longer apply: {applied}. Type them again \
-                     once the app has reconnected, if you still need them."
+                     once the app has reconnected, if you still need them.",
+                    applied
                 );
                 self.say(LineKind::Problem, text);
             }
@@ -254,15 +269,20 @@ fn plain(command: &str) -> String {
 }
 
 /// Nothing in the car has changed.
-fn not_done(command: &str, error: &ObdError) -> String {
+fn not_done(command: &str, error: &ObdError) -> Text {
     match error {
         // The library says it to programs.
-        ObdError::InvalidCommand { reason, .. } if reason.contains("reconnect") => format!(
+        ObdError::InvalidCommand { reason, .. } if reason.contains("reconnect") => t!(
             "{command} wasn't sent: it would change adapter settings that the app relies on. To reset the adapter, \
-             disconnect and connect again."
+             disconnect and connect again.",
+            command
         ),
-        ObdError::InvalidCommand { reason, .. } => format!("{command} wasn't sent: {reason}."),
-        error => format!("The command failed: {}.", reason(error)),
+        ObdError::InvalidCommand { reason, .. } => t!(
+            "{command} wasn't sent: {reason}.",
+            command,
+            reason = Text::known(*reason)
+        ),
+        error => t!("The command failed: {reason}.", reason = reason(error)),
     }
 }
 
