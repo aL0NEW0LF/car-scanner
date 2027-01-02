@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::task::{Context, Poll};
+use std::task::{Context, Poll, Waker};
 use std::time::Instant;
 
 use gpui_kit::{Entity, TestAppContext};
@@ -25,11 +25,14 @@ struct State {
     replies: HashMap<String, Option<String>>,
     /// Commands that the car gets even if its reply is another.
     carried_out: HashSet<String>,
+    /// The reply to this comes once the car is woken up.
+    hangs_at: Option<String>,
     /// The connection drops while waiting for the next reply to this.
     drops_at: Option<String>,
     unplugged: bool,
     opened: usize,
     sent: Vec<String>,
+    waker: Option<Waker>,
 }
 
 impl Faults {
@@ -48,7 +51,17 @@ impl Faults {
     }
 
     pub fn wake_up(&self) {
-        self.state().silence = None;
+        let mut state = self.state();
+        state.silence = None;
+        state.hangs_at = None;
+        if let Some(waker) = state.waker.take() {
+            waker.wake();
+        }
+    }
+
+    /// The reply to `command` doesn't come until [`wake_up`](Self::wake_up).
+    pub fn hang_at(&self, command: &str) {
+        self.state().hangs_at = Some(command.into());
     }
 
     /// The links to the adapter drop, and there won't be another one.
@@ -173,6 +186,10 @@ impl ObdTransport for FakeLink {
             if self.dropped {
                 return Poll::Ready(Err(LOST));
             }
+            if state.hangs_at.as_ref() == Some(&self.command) {
+                state.waker = Some(cx.waker().clone());
+                return Poll::Pending;
+            }
         }
         while self.discards {
             let mut byte = [0];
@@ -227,6 +244,10 @@ impl ObdTransport for FakeLink {
     }
 
     fn poll_time(&mut self, cx: &mut Context<'_>, deadline: Instant) -> Option<Poll<()>> {
+        if self.faults.state().hangs_at.as_ref() == Some(&self.command) {
+            // No time passes: otherwise it would be over at once.
+            return Some(Poll::Pending);
+        }
         self.car.poll_time(cx, deadline)
     }
 }

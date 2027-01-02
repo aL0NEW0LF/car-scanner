@@ -1,6 +1,8 @@
 //! Android's `DtcActionsTest`, `UnansweredClearTest`, `MissingAnswersTest`, `ReadinessVerdictTest`
 //! and `FreezeFrameValuesTest`, as the user meets them: through the scanner.
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
@@ -10,7 +12,8 @@ use obdii::simulator::DemoScenario;
 use super::texts::{self, CodeList, Verdict};
 use super::{FaultCodes, Report};
 use crate::adapter::Adapter;
-use crate::fake_link::Faults;
+use crate::fake_link::{Faults, vin_frames};
+use crate::monitor_tests::{Groups, Progress};
 use crate::scanner::{Connection, Scanner};
 
 const DEMO: Adapter = Adapter::Demo(DemoScenario::IbizaRunning);
@@ -399,6 +402,193 @@ fn the_codes_stay_for_the_same_car_only(cx: &mut TestAppContext) {
     scanner.update(cx, |scanner, cx| scanner.connect(DEMO, cx));
     cx.run_until_parked();
     assert_eq!(stored(&scanner, cx), None, "it may be another car");
+}
+
+fn read_tests(scanner: &Entity<Scanner>, cx: &mut TestAppContext) {
+    scanner.update(cx, Scanner::read_tests);
+    cx.run_until_parked();
+}
+
+/// What is said instead of the detailed test results.
+fn told_about_tests(scanner: &Entity<Scanner>, cx: &TestAppContext) -> String {
+    with_codes(scanner, cx, |codes| {
+        assert!(codes.tests.progress.is_none(), "still at it");
+        assert!(codes.tests.results.is_none());
+        codes.tests.message.clone().unwrap_or_default()
+    })
+}
+
+fn has_tests(scanner: &Entity<Scanner>, cx: &TestAppContext) -> bool {
+    with_codes(scanner, cx, |codes| codes.tests.results.is_some())
+}
+
+/// Reads the detailed test results until the car is asked about the first catalyst, which it never
+/// answers.
+fn stuck_in_tests(cx: &mut TestAppContext) -> (Entity<Scanner>, Faults) {
+    let (scanner, faults) = connected(cx);
+    faults.hang_at("0621");
+    read_tests(&scanner, cx);
+    with_codes(&scanner, cx, |codes| {
+        assert!(codes.tests.progress.is_some_and(|it| it.done > 0));
+    });
+    (scanner, faults)
+}
+
+const TESTS_CLEARED: &str = "Fault codes were cleared, which resets these results too";
+const TESTS_MAYBE_CLEARED: &str = "Fault codes may have been cleared, which resets";
+
+#[gpui_kit::test]
+fn the_detailed_tests_show_their_progress_then_the_results(cx: &mut TestAppContext) {
+    let (scanner, faults) = connected(cx);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let steps = seen.clone();
+    let _observing = cx.update(|cx| {
+        cx.observe(&scanner, move |scanner, cx| {
+            steps
+                .borrow_mut()
+                .extend(scanner.read(cx).codes().tests.progress);
+        })
+    });
+    faults.hang_at("0621");
+    read_tests(&scanner, cx);
+    read_tests(&scanner, cx); // a second click changes nothing
+    faults.wake_up();
+    cx.run_until_parked();
+
+    assert_eq!(faults.times_sent("0600"), 1);
+    let seen = seen.borrow();
+    assert_eq!(seen[0], Progress::default());
+    assert_eq!(
+        *seen.last().unwrap(),
+        Progress {
+            done: 12,
+            total: 12
+        }
+    );
+    with_codes(&scanner, cx, |codes| {
+        assert!(codes.tests.progress.is_none() && codes.tests.message.is_none());
+        let tests = codes.tests.results.as_ref().unwrap();
+        let groups = Groups::of(&tests.results);
+        let failed = groups.failed.iter().map(|test| groups.system(test));
+        assert!(
+            failed
+                .collect::<Vec<_>>()
+                .contains(&"Catalyst, bank 1".into())
+        );
+        assert!(!groups.others.is_empty());
+        assert!(codes.report.is_none(), "only these were asked for");
+    });
+}
+
+#[gpui_kit::test]
+fn a_car_without_detailed_tests_is_told_from_one_that_is_silent(cx: &mut TestAppContext) {
+    let (scanner, faults) = connected(cx);
+    faults.reply("0600", "7E8037F0611");
+    read_tests(&scanner, cx);
+    let text = told_about_tests(&scanner, cx);
+    assert!(
+        text.starts_with("The car doesn't report detailed"),
+        "{text}"
+    );
+
+    faults.reply("0600", "BUFFER FULL");
+    read_tests(&scanner, cx);
+    let text = told_about_tests(&scanner, cx);
+    assert_eq!(text, "The adapter replied \"BUFFER FULL\".");
+
+    faults.reply("0600", "NO DATA");
+    faults.fall_asleep();
+    read_tests(&scanner, cx);
+    let text = told_about_tests(&scanner, cx);
+    assert!(text.contains("Turn the ignition ON"), "{text}");
+}
+
+#[gpui_kit::test]
+fn a_system_that_does_not_answer_is_named(cx: &mut TestAppContext) {
+    let (scanner, faults) = connected(cx);
+    faults.reply("0621", "NO DATA");
+    read_tests(&scanner, cx);
+    with_codes(&scanner, cx, |codes| {
+        let tests = codes.tests.results.as_ref().unwrap();
+        assert_eq!(tests.unread, [0x21]);
+        assert!(!tests.results.is_empty());
+    });
+}
+
+#[gpui_kit::test]
+fn the_detailed_tests_can_be_stopped(cx: &mut TestAppContext) {
+    let (scanner, faults) = stuck_in_tests(cx);
+    scanner.update(cx, Scanner::stop_tests);
+    faults.wake_up();
+    cx.run_until_parked();
+    assert_eq!(told_about_tests(&scanner, cx), "Reading stopped.");
+    read_tests(&scanner, cx);
+    assert!(has_tests(&scanner, cx), "the next read works");
+}
+
+#[gpui_kit::test]
+fn a_clear_resets_the_detailed_tests_too(cx: &mut TestAppContext) {
+    let (scanner, faults) = connected(cx);
+    clear(&scanner, cx);
+    assert_eq!(told_about_tests(&scanner, cx), "", "nothing was read");
+
+    read_tests(&scanner, cx);
+    faults.reply("04", "7E8037F0422");
+    clear(&scanner, cx);
+    assert!(has_tests(&scanner, cx), "a refusal changes nothing");
+
+    faults.reply("04", "NO DATA");
+    clear(&scanner, cx);
+    let text = told_about_tests(&scanner, cx);
+    assert!(text.starts_with(TESTS_MAYBE_CLEARED), "{text}");
+
+    read_tests(&scanner, cx);
+    faults.reply("04", "7E80144");
+    clear(&scanner, cx);
+    let text = told_about_tests(&scanner, cx);
+    assert!(text.starts_with(TESTS_CLEARED), "{text}");
+
+    // The connection is lost before the car confirms anything.
+    read_tests(&scanner, cx);
+    faults.drop_at("04");
+    clear(&scanner, cx);
+    let text = told_about_tests(&scanner, cx);
+    assert!(text.starts_with(TESTS_MAYBE_CLEARED), "{text}");
+}
+
+#[gpui_kit::test]
+fn a_clear_ends_a_read_of_the_detailed_tests(cx: &mut TestAppContext) {
+    let (scanner, faults) = stuck_in_tests(cx);
+    scanner.update(cx, |scanner, cx| {
+        scanner.ask_to_clear_codes(cx);
+        scanner.clear_codes(cx);
+    });
+    faults.wake_up();
+    cx.run_until_parked();
+    // The results from before the clear and those from after it must not be mixed.
+    let text = told_about_tests(&scanner, cx);
+    assert!(text.starts_with(TESTS_CLEARED), "{text}");
+}
+
+#[gpui_kit::test]
+fn the_detailed_tests_go_with_their_connection_and_car(cx: &mut TestAppContext) {
+    let (scanner, faults) = connected(cx);
+    faults.drop_at("0621");
+    read_tests(&scanner, cx);
+    let text = told_about_tests(&scanner, cx);
+    assert!(
+        text.starts_with("The connection was lost before all"),
+        "{text}"
+    );
+    let_pass(Duration::from_secs(1), cx);
+
+    read_tests(&scanner, cx);
+    scanner.update(cx, Scanner::disconnect);
+    assert!(has_tests(&scanner, cx), "they can still be looked at");
+    faults.reply("0902", &vin_frames("7E8", "TESTVIN0123456780"));
+    scanner.update(cx, |scanner, cx| scanner.connect(DEMO, cx));
+    cx.run_until_parked();
+    assert_eq!(told_about_tests(&scanner, cx), "", "it is another car");
 }
 
 /// The verdict for the four data bytes of PID 01.

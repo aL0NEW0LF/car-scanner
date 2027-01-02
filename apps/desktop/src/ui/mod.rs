@@ -594,6 +594,31 @@ mod tests {
         });
     }
 
+    #[gpui_kit::test]
+    async fn the_detailed_tests_have_their_own_button(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        let scanner = workspace.read_with(cx, |workspace, _| workspace.scanner.clone());
+        Faults::connect(&scanner, DemoScenario::IbizaRunning, cx);
+        workspace.update(cx, |workspace, cx| workspace.open(Page::Codes, cx));
+        for id in ["read-tests", "other-tests"] {
+            wait_for(window, id, cx).await;
+            click(window, id, cx);
+            cx.run_until_parked();
+        }
+        workspace.read_with(cx, |workspace, cx| {
+            assert!(workspace.codes.read(cx).shows_all_tests());
+            let codes = scanner.read(cx).codes();
+            assert!(codes.report.is_none() && codes.tests.results.is_some());
+        });
+        cx.simulate_window_resize(window, size(px(560.), px(1180.)));
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let button = window.find("read-tests").bounds();
+            assert!(button.right() <= px(560. - 24.), "{button:?}");
+        })
+        .unwrap();
+    }
+
     fn click_in_dialog(window: AnyWindowHandle, id: &'static str, cx: &mut TestAppContext) {
         cx.update_window(window, |_, window, cx| {
             window.within("dialog").click(id, cx);
