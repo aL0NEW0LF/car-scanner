@@ -139,6 +139,9 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
   connection, and `clear_codes` without it sends nothing. The Enter key doesn't answer it. What is known about a clear
   is kept in `Work::Clearing`, so that whatever ends the connection can say it. The codes stay after the connection, and
   for the next one only if the VIN is the same.
+- `src/monitor_tests.rs` (`MonitorTestList.kt`, `MonitorTestsReader.kt`): the detailed test results (mode 06) in order and
+  in words. They are `FaultCodes::tests`, so what ends the codes ends them too, and **whatever may have cleared the codes
+  must `forget` them**. Their read is a task of its own, `Scanner::testing`, which takes dozens of requests.
 - `src/fake_link.rs` (tests only): an adapter in a simulated car whose replies get lost, or whose connection drops at a
   given command. `Faults::connect` puts it in the place of `Adapter::open`, for reconnections too.
 - `src/adapter.rs` (which adapters, and opening them), `src/failure.rs` (why it failed, in the user's words; the texts are
