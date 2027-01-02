@@ -485,7 +485,7 @@ mod tests {
     const SECOND: Duration = Duration::from_secs(1);
 
     fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Workspace>) {
-        cx.update(|cx| {
+        let opened = cx.update(|cx| {
             gpui_kit::init(cx);
             crate::theme::init(cx);
             crate::actions::init(cx);
@@ -498,8 +498,9 @@ mod tests {
             gpui_kit::open_window(options, cx, |window, cx| {
                 cx.new(|cx| Workspace::new(window, cx))
             })
-            .expect("a test window")
-        })
+        });
+        let window = cx.foreground_executor().block_test(opened);
+        window.expect("a test window")
     }
 
     fn click(window: AnyWindowHandle, id: &'static str, cx: &mut TestAppContext) {

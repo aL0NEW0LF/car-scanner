@@ -121,7 +121,7 @@ fn distance(times: &Times, longest_pause: Duration) -> Option<f64> {
         };
         let time = *to - *from;
         let speed = f64::midpoint((*before)?, (*after)?);
-        (time <= longest_pause).then(|| speed * time.as_secs_f64() / 3600.)
+        (time <= longest_pause).then_some(speed * time.as_secs_f64() / 3600.)
     });
     parts.fold(None, |km, part| Some(km.unwrap_or(0.) + part))
 }
