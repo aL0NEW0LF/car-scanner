@@ -28,6 +28,63 @@ pub fn header(value: LiveValue) -> String {
     format!("{} ({unit})", value.name())
 }
 
+/// The name and the unit in a header, as the app writes them: the other way round from [`header`].
+/// Files of the Android app can also have values of a manufacturer.
+pub fn name_and_unit(text: &str) -> (String, String) {
+    // Ignoring case: units were once written "RPM" and "Km/h".
+    let known = LiveValue::ALL
+        .into_iter()
+        .find(|value| header(*value).eq_ignore_ascii_case(text));
+    if let Some(value) = known {
+        return (value.name().to_owned(), value.decoded_unit().to_owned());
+    }
+    let parts = text
+        .strip_suffix(')')
+        .and_then(|text| text.rsplit_once(" ("));
+    match parts {
+        // "Tyre pressure (front left)" has no unit, but "kWh/100 km" is one.
+        Some((name, unit))
+            if !name.is_empty()
+                && !unit.is_empty()
+                && (!unit.contains(' ') || unit.contains('/')) =>
+        {
+            (name.to_owned(), symbols(unit))
+        }
+        _ => (text.to_owned(), String::new()),
+    }
+}
+
+/// "degC" is "°C", "N.m" is "N·m", "uV" is "µV".
+fn symbols(unit: &str) -> String {
+    let mut unit = unit
+        .replace("deg", "°")
+        .replace("Ohm", "Ω")
+        .replace("/s2", "/s²");
+    let between_letters = unit.split_once('.').is_some_and(|(before, after)| {
+        before.ends_with(char::is_alphabetic) && after.starts_with(char::is_alphabetic)
+    });
+    if between_letters {
+        unit = unit.replace('.', "·");
+    }
+    match unit.strip_prefix('u') {
+        Some("Hz" | "Ω" | "A" | "V" | "W" | "F" | "H" | "s" | "g" | "m") => {
+            unit.replacen('u', "µ", 1)
+        }
+        _ => unit,
+    }
+}
+
+/// What a header says, without the mark that a program may have put in front of the file.
+pub fn column_name(header: &Row, index: usize) -> String {
+    let text = header.text(index);
+    text.trim_start_matches('\u{feff}').to_owned()
+}
+
+/// Whether a column has the time and not a value.
+pub fn is_time(header: &str) -> bool {
+    header == TIMESTAMP || header == ELAPSED
+}
+
 pub fn header_line(columns: &[LiveValue]) -> String {
     let names = [TIMESTAMP, ELAPSED].map(str::to_owned).into_iter();
     line(names.chain(columns.iter().map(|value| header(*value))))
@@ -180,11 +237,7 @@ impl RowClock {
 
     /// `None` if `header` isn't that of a trip.
     pub fn of(header: &Row) -> Option<Self> {
-        let is_elapsed = |column: &usize| {
-            // A program that changed the file may have put a mark in front.
-            header.text(*column).trim_start_matches('\u{feff}') == ELAPSED
-        };
-        let column = (0..header.len()).find(is_elapsed)?;
+        let column = (0..header.len()).find(|column| column_name(header, *column) == ELAPSED)?;
         Some(Self {
             column,
             last: Duration::ZERO,
@@ -212,7 +265,7 @@ mod tests {
 
     use chrono::DateTime;
 
-    use super::{Reader, Row, RowClock, escaped, header_line, row_line};
+    use super::{Reader, Row, RowClock, escaped, header, header_line, name_and_unit, row_line};
     use crate::live::LiveValue;
 
     /// The phone knows its columns by these names, and older files have them.
@@ -226,6 +279,42 @@ mod tests {
                         Ambient temp (degC),Barometric pressure (kPa),Fuel level (%),Oil temp (degC),\
                         Time since start (s)\r\n";
         assert_eq!(header_line(&LiveValue::ALL), expected);
+    }
+
+    #[test]
+    fn a_header_says_the_name_and_the_unit() {
+        for value in LiveValue::ALL {
+            let expected = (value.name().to_owned(), value.decoded_unit().to_owned());
+            assert_eq!(name_and_unit(&header(value)), expected);
+        }
+        let cases = [
+            ("Engine speed (RPM)", "Engine speed", "rpm"),
+            ("Oil temp [CAR_EOT] (degC)", "Oil temp [CAR_EOT]", "°C"),
+            ("Average use (kWh/100 km)", "Average use", "kWh/100 km"),
+            (
+                "Tyre pressure (front left)",
+                "Tyre pressure (front left)",
+                "",
+            ),
+            (
+                "Tyre pressure (front left) (bar)",
+                "Tyre pressure (front left)",
+                "bar",
+            ),
+            ("Torque (N.m)", "Torque", "N·m"),
+            ("Bus (uOhm)", "Bus", "µΩ"),
+            ("Fuel (us gal)", "Fuel (us gal)", ""),
+            ("Acceleration (m/s2)", "Acceleration", "m/s²"),
+            ("Isolation (kOhm)", "Isolation", "kΩ"),
+            ("Gear", "Gear", ""),
+            ("(x)", "(x)", ""),
+            ("Odd ()", "Odd ()", ""),
+            ("Odd (x) y", "Odd (x) y", ""),
+            ("", "", ""),
+        ];
+        for (text, name, unit) in cases {
+            assert_eq!(name_and_unit(text), (name.into(), unit.into()), "{text}");
+        }
     }
 
     #[test]

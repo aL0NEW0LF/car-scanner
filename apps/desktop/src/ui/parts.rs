@@ -121,11 +121,14 @@ pub fn row(
         .min_h(px(52.))
         .px_4()
         .py_2p5()
-        .gap_4()
+        // In a small window, the control goes below.
+        .flex_wrap()
+        .gap_x_4()
+        .gap_y_2()
         .child(
             v_flex()
                 .flex_1()
-                .min_w_0()
+                .min_w(px(140.))
                 .gap_0p5()
                 .text_sm()
                 .child(title.into())

@@ -6,6 +6,7 @@ mod connection;
 mod live;
 mod parts;
 mod recording;
+mod trip_view;
 mod trips;
 
 use gpui_kit::assets::IconName;
@@ -69,14 +70,6 @@ impl Page {
             Self::Live => IconName::Gauge,
             Self::Codes => IconName::Engine,
             Self::Trips => IconName::Route,
-        }
-    }
-
-    /// The widest that it gets.
-    fn width(self) -> Pixels {
-        match self {
-            Self::Live => live::MAX_WIDTH,
-            Self::Connection | Self::Codes | Self::Trips => PAGE_WIDTH,
         }
     }
 }
@@ -149,6 +142,9 @@ impl Workspace {
     }
 
     fn open(&mut self, page: Page, cx: &mut Context<Self>) {
+        if (self.page, page) == (Page::Trips, Page::Trips) {
+            self.trips.update(cx, TripsPage::close_trip);
+        }
         self.page = page;
         self.scanner.update(cx, |scanner, cx| {
             scanner.set_live_visible(page == Page::Live, cx);
@@ -157,6 +153,15 @@ impl Workspace {
             }
         });
         cx.notify();
+    }
+
+    /// The widest that the page gets.
+    fn page_width(&self, cx: &App) -> Pixels {
+        match self.page {
+            Page::Live => live::MAX_WIDTH,
+            Page::Trips if self.trips.read(cx).shows_trip() => live::MAX_WIDTH,
+            Page::Connection | Page::Codes | Page::Trips => PAGE_WIDTH,
+        }
     }
 
     fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
@@ -333,7 +338,7 @@ impl Workspace {
             .test_support()
             .flex_shrink_0()
             .w_full()
-            .max_w(self.page.width())
+            .max_w(self.page_width(cx))
             // The page must stay usable in the smallest window.
             .max_h(relative(0.5))
             .overflow_y_scroll()
@@ -370,6 +375,8 @@ impl Render for Workspace {
         };
         let width = window.viewport_size().width - sidebar;
         self.live.update(cx, |live, _| live.set_width(width));
+        self.trips
+            .update(cx, |trips, cx| trips.set_width(width, cx));
         let page = match self.page {
             Page::Connection => self.connection.clone().into_any_element(),
             Page::Live => self.live.clone().into_any_element(),
@@ -413,12 +420,14 @@ fn drags_window(element: Stateful<Div>) -> Stateful<Div> {
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write as _;
+    use std::fs;
     use std::time::Duration;
 
     use gpui_kit::test::{TestAppContextExt as _, TestWindowExt as _};
     use gpui_kit::{
-        AnyWindowHandle, AppContext as _, Bounds, Entity, TestAppContext, WindowBounds,
-        WindowOptions, point, px, size,
+        AnyWindowHandle, AppContext as _, Bounds, Entity, InputEvent as _, MouseMoveEvent, Pixels,
+        Point, TestAppContext, WindowBounds, WindowOptions, point, px, size,
     };
     use obdii::simulator::DemoScenario;
 
@@ -750,6 +759,145 @@ mod tests {
             assert_eq!(count(cx), usize::from(how != "delete"), "{how}");
         }
         assert!(shows("record-trip", cx) && shows("nothing-here", cx));
+    }
+
+    /// What every chart says about the moment under the mouse.
+    fn readings(window: AnyWindowHandle, cx: &mut TestAppContext) -> Vec<String> {
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let readings = (0..20_usize).filter_map(|i| window.try_find(("reading", i)));
+            let text = readings.map(|reading| reading.label().unwrap().to_owned());
+            text.collect()
+        })
+        .unwrap()
+    }
+
+    fn move_mouse(window: AnyWindowHandle, to: Point<Pixels>, cx: &mut TestAppContext) {
+        let event = MouseMoveEvent {
+            position: to,
+            ..Default::default()
+        };
+        cx.update_window(window, |_, window, cx| {
+            window.dispatch_event(event.to_platform_input(), cx);
+        })
+        .unwrap();
+    }
+
+    /// Moves the mouse to a part of the width of a chart.
+    fn point_at(window: AnyWindowHandle, chart: usize, part: f32, cx: &mut TestAppContext) {
+        let at = cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let bounds = window.find(("trip-chart", chart)).bounds();
+            point(bounds.left() + bounds.size.width * part, bounds.center().y)
+        });
+        move_mouse(window, at.unwrap(), cx);
+    }
+
+    #[gpui_kit::test]
+    async fn a_trip_is_shown_with_what_was_read_at_each_moment(cx: &mut TestAppContext) {
+        let (window, workspace) = open(cx);
+        let scanner = workspace.read_with(cx, |workspace, _| workspace.scanner.clone());
+        let folder = scanner.read_with(cx, |scanner, _| scanner.trips().store.folder().to_owned());
+        fs::create_dir_all(&folder).unwrap();
+        // The adapter is away from 0:10 to 0:50, and the fuel system is no number.
+        let mut text =
+            "timestamp,elapsed_s,Engine speed (rpm),Lambda (V),Fuel system\r\n".to_owned();
+        for i in (0..=10).chain(50..=60) {
+            let lambda = if i == 5 { "" } else { "0.45" };
+            write!(text, "now,{i}.0,{},{lambda},Closed loop\r\n", 1000 + i).unwrap();
+        }
+        let path = folder.join("trip_2026-12-17_14-03-22.csv");
+        fs::write(&path, &text).unwrap();
+        // Without rows there is nothing to view.
+        fs::write(folder.join("trip_2026-12-16_10-00-00.csv"), &text[..70]).unwrap();
+
+        let show = |index: usize, cx: &mut TestAppContext| {
+            workspace.update(cx, |workspace, cx| workspace.open(Page::Trips, cx));
+            cx.run_until_parked();
+            cx.update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                window.click(("view-trip", index), cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+        };
+        let is_shown = |cx: &TestAppContext| {
+            workspace.read_with(cx, |workspace, cx| workspace.trips.read(cx).shows_trip())
+        };
+        show(1, cx);
+        assert!(!is_shown(cx));
+        show(0, cx);
+        assert!(is_shown(cx));
+        wait_for(window, "close-trip", cx).await;
+
+        assert!(readings(window, cx).is_empty());
+        point_at(window, 1, 0.1, cx);
+        assert_eq!(readings(window, cx), ["1006 rpm at 0:06", "0.45 V at 0:06"]);
+        point_at(window, 0, 0.5, cx);
+        assert_eq!(readings(window, cx), ["No reading at 0:30"; 2]);
+        point_at(window, 0, 0.999, cx);
+        assert_eq!(readings(window, cx), ["1060 rpm at 1:00", "0.45 V at 1:00"]);
+        let beside = point(px(1000.), px(20.));
+        move_mouse(window, beside, cx);
+        assert!(readings(window, cx).is_empty());
+
+        // It also fits into the smallest window.
+        cx.simulate_window_resize(window, size(px(560.), px(420.)));
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let chart = window.find(("trip-chart", 0_usize)).bounds();
+            assert!(
+                chart.size.width > px(150.) && chart.right() < px(560.),
+                "{chart:?}"
+            );
+        })
+        .unwrap();
+        cx.simulate_window_resize(window, size(px(1024.), px(1400.)));
+
+        // It stays while the user looks at another page, until they want the list.
+        for (page, stays) in [
+            (Page::Live, true),
+            (Page::Trips, true),
+            (Page::Trips, false),
+        ] {
+            workspace.update(cx, |workspace, cx| workspace.open(page, cx));
+            assert_eq!(is_shown(cx), stays);
+        }
+        show(0, cx);
+        cx.update_window(window, |_, window, cx| window.render_frame(cx))
+            .unwrap();
+        click(window, "close-trip", cx);
+        assert!(!is_shown(cx));
+
+        // The list is older than what became of the file.
+        for what in ["is no trip", "is gone"] {
+            cx.run_until_parked();
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .unwrap();
+            if what == "is gone" {
+                fs::remove_file(&path).unwrap();
+            } else {
+                fs::write(&path, "name,price\r\nbolt,2\r\n").unwrap();
+            }
+            cx.update_window(window, |_, window, cx| {
+                window.click(("view-trip", 0_usize), cx);
+            })
+            .unwrap();
+            wait_for(window, "nothing-here", cx).await;
+            assert!(is_shown(cx), "{what}");
+            if what == "is no trip" {
+                fs::write(&path, &text).unwrap();
+            }
+            click(window, "close-trip", cx);
+        }
+        cx.run_until_parked();
+        scanner.read_with(cx, |scanner, _| {
+            assert_eq!(
+                scanner.trips().finished().count(),
+                1,
+                "the list is a new one"
+            );
+        });
     }
 
     fn click_in_dialog(window: AnyWindowHandle, id: &'static str, cx: &mut TestAppContext) {

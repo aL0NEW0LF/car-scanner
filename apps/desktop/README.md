@@ -39,13 +39,15 @@ What it does so far:
   meanwhile. Each trip is a CSV file with the same columns as those of the Android app, which you can save where you
   want. A trip goes on after a lost connection comes back, and ends by itself once the car hasn't answered for five
   minutes. Each row is written at once, so closing the app, or a crash, loses at most the last one.
+- **Viewing a trip**: a chart of each value over the whole drive, with its minimum, average and maximum. Point at one to
+  see what every value was at that moment. A line stops where the car gave no reading. It says about how far you drove,
+  too, if the vehicle speed was recorded.
 
 It follows the light or dark mode of your system. Ctrl+B (Cmd+B on macOS) hides the sidebar.
 
 Planned, following the Android app:
 
 - **Bluetooth LE** adapters.
-- **A viewer for trips**, with a chart of each value over the whole trip.
 - **Console**: send raw ELM327 / OBD requests (e.g. `010C`).
 - **Updates**: the app tells you when a new version is released and installs it in one click.
 

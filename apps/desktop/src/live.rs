@@ -20,6 +20,8 @@ pub enum LiveValue {
 const RUN_TIME: LiveValue = LiveValue::Pid(0x1F);
 
 impl LiveValue {
+    pub const VEHICLE_SPEED: Self = Self::Pid(0x0D);
+
     /// The values that can be shown, in their order on the page: the same as in the Android app.
     pub const ALL: [Self; 21] = [
         Self::Pid(0x0C),

@@ -9,7 +9,7 @@ use gpui_kit::{
     AnyElement, App, Context, Entity, Pixels, Subscription, TestSupportExt as _, Window, div, px,
 };
 
-use super::chart::{history_chart, sparkline, tabular};
+use super::chart::{chart_header, history_chart, sparkline, tabular};
 use super::parts::{Tone, card, column, icon, nothing_here, notice};
 use super::recording::recording_bar;
 use crate::chart_math::{Summary, lines, window};
@@ -146,47 +146,20 @@ impl LivePage {
 
 /// The large chart, with the numbers of what it shows.
 fn chart(car: &Car, value: LiveValue, cx: &App) -> impl IntoElement {
-    let muted = cx.theme().muted_foreground;
     let now = cx.background_executor().now();
     let samples: Vec<Sample> = car.live.history(value);
     let summary = Summary::of(&lines(&samples, now, window(&samples, now)));
     let decimals = decimals(car, value);
-    let number = |number: f64| format!("{number:.decimals$}");
-    let fact = |name: &'static str, text: String| {
-        h_flex()
-            .gap_1p5()
-            .child(div().text_color(muted).child(name))
-            .child(div().font_features(tabular()).child(text))
-    };
-    let facts = summary.map(|summary| {
-        [
-            fact("Min", number(summary.min)),
-            fact("Avg", number(summary.average)),
-            fact("Max", number(summary.max)),
-        ]
-    });
-    let title = if value.unit().is_empty() {
-        value.name().to_owned()
-    } else {
-        format!("{} ({})", value.name(), value.unit())
-    };
     card(cx)
         .p_4()
         .gap_4()
-        .child(
-            h_flex()
-                .flex_wrap()
-                .justify_between()
-                .gap_x_4()
-                .gap_y_1()
-                .child(div().text_sm().font_medium().child(title))
-                .child(
-                    h_flex()
-                        .gap_4()
-                        .text_xs()
-                        .children(facts.into_iter().flatten()),
-                ),
-        )
+        .child(chart_header(
+            value.name(),
+            value.unit(),
+            summary,
+            decimals,
+            cx,
+        ))
         .child(history_chart(samples, now, CHART_HEIGHT, cx))
 }
 

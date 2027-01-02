@@ -6,10 +6,11 @@ use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Entity, Subscription, Window, div};
+use gpui_kit::{AnyElement, App, Context, Entity, Pixels, Subscription, Window, div};
 
 use super::parts::{PAGE_WIDTH, Section, column, icon, nothing_here, row};
 use super::recording::{record_button, recording_bar};
+use super::trip_view::TripView;
 use crate::scanner::Scanner;
 use crate::trips::{self, TripSummary};
 
@@ -21,6 +22,8 @@ type Handler = Box<dyn Fn(&mut Window, &mut App)>;
 pub struct TripsPage {
     scanner: Entity<Scanner>,
     open_connection: Handler,
+    /// The trip that is shown in the place of the list.
+    shown: Option<Entity<TripView>>,
     _subscription: Subscription,
 }
 
@@ -32,8 +35,35 @@ impl TripsPage {
     ) -> Self {
         Self {
             open_connection: Box::new(open_connection),
+            shown: None,
             _subscription: cx.observe(&scanner, |_, _, cx| cx.notify()),
             scanner,
+        }
+    }
+
+    pub fn shows_trip(&self) -> bool {
+        self.shown.is_some()
+    }
+
+    /// Before the page is drawn.
+    pub fn set_width(&self, width: Pixels, cx: &mut Context<Self>) {
+        if let Some(trip) = &self.shown {
+            trip.update(cx, |trip, _| trip.set_width(width));
+        }
+    }
+
+    fn show_trip(&mut self, trip: &TripSummary, cx: &mut Context<Self>) {
+        let close = cx.listener(|this, _: &(), _, cx| this.close_trip(cx));
+        self.shown =
+            Some(cx.new(|cx| TripView::new(trip, move |window, cx| close(&(), window, cx), cx)));
+        cx.notify();
+    }
+
+    /// Back to the list, which may be another one by now.
+    pub fn close_trip(&mut self, cx: &mut Context<Self>) {
+        if self.shown.take().is_some() {
+            self.scanner.update(cx, Scanner::list_trips);
+            cx.notify();
         }
     }
 
@@ -74,9 +104,16 @@ impl TripsPage {
             Some(trips::file_size(trip.size)),
         ];
         let details: Vec<String> = details.into_iter().flatten().collect();
-        let (export, delete) = (trip.clone(), trip.clone());
+        let (view, export, delete) = (trip.clone(), trip.clone(), trip.clone());
         let buttons = h_flex()
             .gap_2()
+            .child(
+                Button::new(("view-trip", index))
+                    .small()
+                    .label("View")
+                    .disabled(trip.rows == 0)
+                    .on_click(cx.listener(move |this, _, _, cx| this.show_trip(&view, cx))),
+            )
             .child(
                 Button::new(("export-trip", index))
                     .small()
@@ -135,6 +172,9 @@ fn ask_to_delete(scanner: &Entity<Scanner>, trip: &TripSummary, window: &mut Win
 impl Render for TripsPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let cx = &*cx;
+        if let Some(trip) = &self.shown {
+            return trip.clone().into_any_element();
+        }
         let trips = self.scanner.read(cx).trips();
         let bar = recording_bar(&self.scanner, cx);
         let rows = trips.finished().enumerate();

@@ -148,6 +148,10 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
   and in the background, never the whole trip kept in memory. A trip without rows deletes its file. It ends with the
   connection, in another car, or after `SILENCE_LIMIT` without an answer (`src/silence.rs`, `CarSilence.kt`), and every such
   end goes through `end_recording`. In tests each `TripStore` has a temporary folder: they must never touch the user's trips.
+- `src/trips/reader.rs` and `src/trips/series.rs` (`TripReader.kt`, `SeriesBuilder.kt`) read a trip for its viewer in one go,
+  whatever its columns, and keep at most a few thousand points per value, with the peaks and the gaps: **never load a whole
+  trip into memory**. The viewer, `src/ui/trip_view.rs`, belongs to the Trips page and not to the scanner: it has nothing to
+  do with the connection. Unlike Android's, it shows all charts at once, and the moment under the mouse in all of them.
 - `src/fake_link.rs` (tests only): an adapter in a simulated car whose replies get lost, or whose connection drops at a
   given command. `Faults::connect` puts it in the place of `Adapter::open`, for reconnections too.
 - `src/adapter.rs` (which adapters, and opening them), `src/failure.rs` (why it failed, in the user's words; the texts are
