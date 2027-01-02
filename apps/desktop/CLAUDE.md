@@ -115,7 +115,7 @@ What differs on purpose:
 
 ## Layout (app)
 
-The pages so far are Connection, Live values and Fault codes. The look is T3 Code's (github.com/pingdotgg/t3code), made with the
+The pages so far are Connection, Live values, Fault codes and Trips. The look is T3 Code's (github.com/pingdotgg/t3code), made with the
 components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs` before new markup.
 
 - `src/main.rs`: DPI setup, then application and window only.
@@ -126,7 +126,7 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
 - `src/assets.rs`: the icons. One that isn't in the kit's default set must be listed there, or it stays invisible.
 - `src/scanner.rs`: `Scanner`, the only state and the only one that talks to the adapter, like Android's `CarScanner`;
   pages observe it. Dropping a task is how a connection attempt or the polling ends. It polls only while the
-  Live values page is open. Its client has `allow_writes`, for clearing the fault codes only: **anything else that
+  Live values page is open or a trip is recorded. Its client has `allow_writes`, for clearing the fault codes only: **anything else that
   changes the car needs a question of its own first.** When the connection drops, it opens the same adapter again with a
   new client and the whole handshake (`AdapterLink.kt`). Meanwhile the connection is `Reconnecting`: `car()` is the car
   that can be asked for something, `shown_car()` also the one that the app tries to get back to. What is true of one car
@@ -142,6 +142,12 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
 - `src/monitor_tests.rs` (`MonitorTestList.kt`, `MonitorTestsReader.kt`): the detailed test results (mode 06) in order and
   in words. They are `FaultCodes::tests`, so what ends the codes ends them too, and **whatever may have cleared the codes
   must `forget` them**. Their read is a task of its own, `Scanner::testing`, which takes dozens of requests.
+- `src/trips.rs` and `src/trips/` (`TripCsv.kt`, `CsvReader.kt`, `TripRecorder.kt`, `TripStore.kt`): the files, what is known
+  about them and what the page says; `src/scanner/recording.rs` does the recording. **The columns are the Android app's**:
+  files are recognised by them, so a change to a name or unit breaks older ones on both sides. Each row is written at once
+  and in the background, never the whole trip kept in memory. A trip without rows deletes its file. It ends with the
+  connection, in another car, or after `SILENCE_LIMIT` without an answer (`src/silence.rs`, `CarSilence.kt`), and every such
+  end goes through `end_recording`. In tests each `TripStore` has a temporary folder: they must never touch the user's trips.
 - `src/fake_link.rs` (tests only): an adapter in a simulated car whose replies get lost, or whose connection drops at a
   given command. `Faults::connect` puts it in the place of `Adapter::open`, for reconnections too.
 - `src/adapter.rs` (which adapters, and opening them), `src/failure.rs` (why it failed, in the user's words; the texts are
@@ -150,7 +156,8 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
 - `src/ui/mod.rs`: `Workspace`, the sidebar and the header, which is the title bar too. What is at its right must leave
   room for the window buttons in the smallest window (560 x 420). A control in it needs a parent with `occlude()`, or
   Windows drags the window instead of clicking it; clicks in headless tests and posted ones don't show that.
-  `notices()` is what stands above every page: that the app reconnects, and that the car may be another one.
+  `notices()` is what stands above every page: that the app reconnects, that the car may be another one, and what became
+  of a trip.
 - The app speaks English only for now.
 
 The time comes from `cx.background_executor().now()`, not `Instant::now()`, so that tests can move it on. Demo adapters

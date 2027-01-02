@@ -4,8 +4,8 @@ A desktop OBD-II scanner for Windows, Linux and macOS, and the open-source Rust 
 built on, for cheap ELM327-compatible adapters (USB, Bluetooth and Wi-Fi). It is the desktop
 sibling of the Android app and Kotlin library in the [same repository](https://github.com/aL0NEW0LF/car-scanner).
 
-> Work in progress: it connects to adapters, shows live values, and reads and clears fault codes. Trips and the
-> rest come next, and there is no release yet.
+> Work in progress: it connects to adapters, shows live values, records trips, and reads and clears fault codes. The
+> rest comes next, and there is no release yet.
 
 ## Where things are
 
@@ -35,13 +35,17 @@ What it does so far:
 - **Detailed test results** (mode 06), on the same page: what the car last measured in its self-tests, next to its own
   limits. Results outside the limits, or close to one, come first: a weak part can show there before there is a fault
   code.
+- **Trips**: records the live values while you drive, whatever page is open, and keeps the computer from falling asleep
+  meanwhile. Each trip is a CSV file with the same columns as those of the Android app, which you can save where you
+  want. A trip goes on after a lost connection comes back, and ends by itself once the car hasn't answered for five
+  minutes. Each row is written at once, so closing the app, or a crash, loses at most the last one.
 
 It follows the light or dark mode of your system. Ctrl+B (Cmd+B on macOS) hides the sidebar.
 
 Planned, following the Android app:
 
 - **Bluetooth LE** adapters.
-- **Trips**: record a trip and export it as CSV.
+- **A viewer for trips**, with a chart of each value over the whole trip.
 - **Console**: send raw ELM327 / OBD requests (e.g. `010C`).
 - **Updates**: the app tells you when a new version is released and installs it in one click.
 
@@ -109,6 +113,10 @@ The app doesn't send any information over the network unless you ask it to. The 
 once in-app updates are added, is the update check: it asks this repository's GitHub Releases for
 new versions, which gives GitHub the usual request data (your IP address, the app version), and it
 can be turned off in the settings. Everything else stays between the app and your adapter.
+
+Recorded trips stay on your computer until you save or delete them: in `%LOCALAPPDATA%\Car Scanner\trips` on Windows,
+`~/Library/Application Support/Car Scanner/trips` on macOS and `~/.local/share/car-scanner/trips` on Linux. They don't
+contain the VIN.
 
 The VIN is personal data in the EU, so redact it when you share logs, screenshots or trip files.
 
