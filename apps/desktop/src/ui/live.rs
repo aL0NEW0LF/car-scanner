@@ -11,6 +11,7 @@ use gpui_kit::{
 
 use super::chart::{history_chart, sparkline, tabular};
 use super::parts::{Tone, card, column, icon, nothing_here, notice};
+use super::recording::recording_bar;
 use crate::chart_math::{Summary, lines, window};
 use crate::live::{LiveValue, Sample};
 use crate::scanner::{Car, Connection, Scanner};
@@ -241,6 +242,7 @@ impl Render for LivePage {
                 column(MAX_WIDTH)
                     .gap_4()
                     .children(silent)
+                    .children(recording_bar(&self.scanner, cx))
                     .child(chart(car, selected, cx))
                     .child(
                         div()

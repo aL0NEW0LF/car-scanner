@@ -78,6 +78,11 @@ impl Faults {
         self.state().replies.insert(command.into(), reply);
     }
 
+    /// Takes [`reply`](Self::reply) back.
+    pub fn own_reply(&self, command: &str) {
+        self.state().replies.remove(command);
+    }
+
     pub fn never_finish(&self, command: &str) {
         self.state().replies.insert(command.into(), None);
     }

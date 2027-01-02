@@ -60,14 +60,14 @@ pub struct Notice {
 }
 
 impl Notice {
-    fn good(title: impl Into<String>, text: impl Into<String>) -> Self {
+    pub fn good(title: impl Into<String>, text: impl Into<String>) -> Self {
         Self {
             is_good: true,
             ..Self::bad(title, text)
         }
     }
 
-    fn bad(title: impl Into<String>, text: impl Into<String>) -> Self {
+    pub fn bad(title: impl Into<String>, text: impl Into<String>) -> Self {
         Self {
             is_good: false,
             title: title.into(),
