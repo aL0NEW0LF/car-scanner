@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 
 use super::chart::{history_chart, sparkline, tabular};
-use super::parts::{card, column, icon, nothing_here, notice};
+use super::parts::{Tone, card, column, icon, nothing_here, notice};
 use crate::chart_math::{Summary, lines, window};
 use crate::live::{LiveValue, Sample};
 use crate::scanner::{Car, Scanner};
@@ -216,7 +216,7 @@ impl Render for LivePage {
         let selected = selected.unwrap_or(*first);
         let silent = car.is_silent.then(|| {
             notice(
-                cx.theme().warning,
+                Tone::Warning,
                 "The car doesn't answer",
                 "The ignition is probably off: turn it ON, or start the engine. The values come back by themselves.",
                 None,

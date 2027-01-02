@@ -5,7 +5,10 @@ mod actions;
 mod adapter;
 mod assets;
 mod chart_math;
+mod codes;
 mod failure;
+#[cfg(test)]
+mod fake_link;
 mod live;
 mod scanner;
 mod theme;

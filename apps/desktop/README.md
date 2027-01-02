@@ -4,8 +4,8 @@ A desktop OBD-II scanner for Windows, Linux and macOS, and the open-source Rust 
 built on, for cheap ELM327-compatible adapters (USB, Bluetooth and Wi-Fi). It is the desktop
 sibling of the Android app and Kotlin library in the [same repository](https://github.com/aL0NEW0LF/car-scanner).
 
-> Work in progress: it connects to adapters and shows live values. Fault codes, trips and the rest come next,
-> and there is no release yet.
+> Work in progress: it connects to adapters, shows live values, and reads and clears fault codes. Trips and the
+> rest come next, and there is no release yet.
 
 ## Where things are
 
@@ -26,14 +26,17 @@ What it does so far:
   doing while it connects, what to do when that fails, and what it found out about the car and the adapter.
 - **Live values**: the standard values that the car has, each with a small chart, and a large chart of one of
   them with its minimum, average and maximum.
+- **Fault codes**: stored, pending and permanent codes with what they mean, the engine conditions saved with a
+  fault (freeze frame), and whether the car is ready for an emissions inspection. If one of the car's computers
+  doesn't answer, it says so instead of "No codes". Clearing asks for confirmation first, then reads the codes
+  again and says what the car confirmed. This is the only thing in the app that changes something in the car.
 
 It follows the light or dark mode of your system. Ctrl+B (Cmd+B on macOS) hides the sidebar.
 
 Planned, following the Android app:
 
 - **Bluetooth LE** adapters, and connecting again by itself when the connection is lost.
-- **Codes**: stored, pending and permanent fault codes, with descriptions; clearing asks for
-  confirmation first.
+- **Detailed test results** of the car's self-tests (mode 06).
 - **Trips**: record a trip and export it as CSV.
 - **Console**: send raw ELM327 / OBD requests (e.g. `010C`).
 - **Updates**: the app tells you when a new version is released and installs it in one click.

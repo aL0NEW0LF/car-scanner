@@ -115,7 +115,7 @@ What differs on purpose:
 
 ## Layout (app)
 
-The pages so far are Connection and Live values. The look is T3 Code's (github.com/pingdotgg/t3code), made with the
+The pages so far are Connection, Live values and Fault codes. The look is T3 Code's (github.com/pingdotgg/t3code), made with the
 components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs` before new markup.
 
 - `src/main.rs`: DPI setup, then application and window only.
@@ -126,7 +126,15 @@ components of `gpui-kit`: use one of those before writing one, and `ui/parts.rs`
 - `src/assets.rs`: the icons. One that isn't in the kit's default set must be listed there, or it stays invisible.
 - `src/scanner.rs`: `Scanner`, the only state and the only one that talks to the adapter, like Android's `CarScanner`;
   pages observe it. Dropping a task is how a connection attempt or the polling ends. It polls only while the
-  Live values page is open. Its client has no `allow_writes`: when a feature needs it, the app must ask first.
+  Live values page is open. Its client has `allow_writes`, for clearing the fault codes only: **anything else that
+  changes the car needs a question of its own first.**
+- `src/codes.rs` (`DtcActions.kt`) reads and clears the fault codes, `src/codes/texts.rs` has what the page says about
+  them (`MissingAnswers.kt`, `FreezeFrameValues.kt`, `DtcScreen.kt`); tests go through the scanner. The question whether
+  to clear is `FaultCodes::asking`, in the scanner and not in the dialog, which only follows it: it ends with the
+  connection, and `clear_codes` without it sends nothing. The Enter key doesn't answer it. What is known about a clear
+  is kept in `Work::Clearing`, so that whatever ends the connection can say it. The codes stay after the connection, and
+  for the next one only if the VIN is the same.
+- `src/fake_link.rs` (tests only): a simulated car whose replies get lost, or whose connection drops at a given command.
 - `src/adapter.rs` (which adapters, and opening them), `src/failure.rs` (why it failed, in the user's words; the texts are
   those of Android's `FailureReasons.kt`), `src/live.rs` (which values, readings, two minutes of history; the order is
   that of Android's `DASHBOARD_PIDS`), `src/chart_math.rs`: pure and unit-tested.

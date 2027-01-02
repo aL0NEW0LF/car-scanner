@@ -200,14 +200,27 @@ pub fn icon(name: IconName) -> Icon {
     Icon::new(name).size_4()
 }
 
+/// What kind of news a [`notice`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Success,
+    Warning,
+    Danger,
+}
+
 /// Something that the user should know, above the rest of a page.
 pub fn notice(
-    color: Hsla,
+    tone: Tone,
     title: impl Into<SharedString>,
     message: impl Into<SharedString>,
     action: Option<AnyElement>,
     cx: &App,
 ) -> Div {
+    let (symbol, color) = match tone {
+        Tone::Success => (IconName::CircleCheck, cx.theme().success),
+        Tone::Warning => (IconName::CircleAlert, cx.theme().warning),
+        Tone::Danger => (IconName::CircleAlert, cx.theme().danger),
+    };
     h_flex()
         .w_full()
         .items_start()
@@ -219,12 +232,7 @@ pub fn notice(
         .border_color(color.opacity(0.32))
         .bg(color.opacity(0.06))
         .text_sm()
-        .child(
-            Icon::new(IconName::CircleAlert)
-                .size_4()
-                .mt_0p5()
-                .text_color(color),
-        )
+        .child(Icon::new(symbol).size_4().mt_0p5().text_color(color))
         .child(
             v_flex()
                 .flex_1()

@@ -1,4 +1,4 @@
-//! Why a connection failed, in the user's words, and what to do about it. The texts are those of the
+//! Why a connection or a request failed, in the user's words, and what to do about it. The texts are those of the
 //! Android app (`FailureReasons.kt`), where they apply to a computer.
 
 use std::io::{self, ErrorKind};
@@ -111,6 +111,30 @@ fn nothing_answered(error: &ObdError) -> bool {
     }
 }
 
+/// On a connection where the car has answered before: it probably fell asleep. With the ignition off,
+/// no module is awake to acknowledge a CAN frame or to answer the start of a K-line connection, and
+/// the adapter says so in these words.
+pub fn car_may_be_asleep(error: &ObdError) -> bool {
+    let nobody_there = |reply: &str| {
+        let bus_init = reply.split_once("BUS INIT:");
+        reply.contains("CAN ERROR") || bus_init.is_some_and(|(_, rest)| rest.contains("ERROR"))
+    };
+    nothing_answered(error)
+        || matches!(error, ObdError::Adapter { reply, .. } if nobody_there(reply))
+}
+
+/// The car said that its answer would take longer (`7F xx 78`, "response pending"), and nothing else
+/// came. Many clones stop listening then, also those that claim to be a version that waits.
+fn answer_never_came(command: &str, reply: &str) -> bool {
+    let Some(service) = command.get(..2) else {
+        return false;
+    };
+    let pending = format!("7F{service}78");
+    reply
+        .split(" / ")
+        .all(|line| line.replace(' ', "").contains(&pending))
+}
+
 /// Whether every attempt fits a car that is asleep. With the ignition off, no module is awake to
 /// acknowledge a frame, which the adapter may report as `CAN ERROR` on a fixed protocol. That only
 /// counts as silence if the automatic search heard nothing either.
@@ -126,13 +150,16 @@ fn car_is_silent(attempts: &[ProtocolAttempt]) -> bool {
 }
 
 /// Why one request failed, as part of a sentence. The adapter's own words are kept as they are.
-fn reason(error: &ObdError) -> String {
+pub fn reason(error: &ObdError) -> String {
     match error {
         ObdError::NoData { .. } => "no answer".into(),
         ObdError::Timeout { .. } => "the adapter didn't finish its reply".into(),
         // The library's words, not the adapter's.
         ObdError::Adapter { reply, .. } if reply == "(empty reply)" => {
             "the adapter sent an empty reply".into()
+        }
+        ObdError::Adapter { command, reply } if answer_never_came(command, reply) => {
+            "the car asked for more time, but its answer never came".into()
         }
         ObdError::Adapter { reply, .. } => {
             let reply = reply.strip_prefix("unexpected reply: ").unwrap_or(reply);
@@ -149,7 +176,7 @@ mod tests {
     use obdii::simulator::DemoScenario;
     use obdii::{ObdError, ObdProtocol, ProtocolAttempt};
 
-    use super::{ConnectError, car_not_reached};
+    use super::{ConnectError, car_may_be_asleep, car_not_reached, reason};
     use crate::adapter::Adapter;
 
     fn adapter_error(reply: &str) -> ObdError {
@@ -198,6 +225,27 @@ mod tests {
         };
         let text = car_not_reached(&attempts([(CAN, hangs()), (ObdProtocol::Auto, hangs())]));
         assert!(text.contains("didn't finish its replies"), "{text}");
+    }
+
+    #[test]
+    fn a_car_that_answered_before_may_be_asleep() {
+        let asleep = |reply: &str| car_may_be_asleep(&adapter_error(reply));
+        assert!(asleep("CAN ERROR"));
+        assert!(asleep("UNABLE TO CONNECT"));
+        assert!(asleep("BUS INIT: ...ERROR"));
+        assert!(!asleep("BUFFER FULL"));
+        assert!(!asleep("?"));
+        assert!(car_may_be_asleep(&ObdError::NoData {
+            command: "03".into()
+        }));
+    }
+
+    #[test]
+    fn an_answer_that_was_announced_but_never_came_is_not_garbage() {
+        let text = reason(&adapter_error("7E8 03 7F 01 78"));
+        assert!(text.contains("asked for more time"), "{text}");
+        let text = reason(&adapter_error("7E8037F0178 / BUFFER FULL"));
+        assert!(text.contains("the adapter replied"), "{text}");
     }
 
     #[test]

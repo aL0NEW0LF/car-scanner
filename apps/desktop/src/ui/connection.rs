@@ -14,7 +14,7 @@ use gpui_kit::{AnyElement, App, Context, Entity, SharedString, Subscription, Win
 use obdii::simulator::DemoScenario;
 use obdii::{AdapterFamily, AdapterIdentity, SerialTransport};
 
-use super::parts::{Section, column, fact, icon, nothing_here, notice, row};
+use super::parts::{Section, Tone, column, fact, icon, nothing_here, notice, row};
 use crate::adapter::{Adapter, DEFAULT_WIFI_ADDRESS, serial_ports};
 use crate::scanner::{Car, Connection, Scanner};
 
@@ -236,7 +236,7 @@ impl ConnectionPage {
             .label("Retry")
             .on_click(cx.listener(move |this, _, _, cx| this.connect(adapter.clone(), cx)));
         notice(
-            cx.theme().danger,
+            Tone::Danger,
             "Not connected",
             message.clone(),
             Some(retry.into_any_element()),
